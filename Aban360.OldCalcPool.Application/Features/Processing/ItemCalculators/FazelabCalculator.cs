@@ -191,7 +191,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
                  }*/
                 double fazelabDiscount = abBahaDiscount * GetMultiplier(false, customerInfo.UsageId);
                 double virtualDiscount = CalculateDiscountByVirtualCapacity(customerInfo, consumptionPartialInfo.Consumption, consumptionPartialInfo.Duration, fazelabDiscount, consumptionPartialInfo);
-                double finalDiscount = virtualDiscount > 0 ? virtualDiscount : fazelabDiscount;//fazelabAmount
+                double finalDiscount = Math.Min(virtualDiscount > 0 ? virtualDiscount : fazelabDiscount, fazelabAmount);
                 return new TariffItemResult(finalDiscount);
             }
             else
