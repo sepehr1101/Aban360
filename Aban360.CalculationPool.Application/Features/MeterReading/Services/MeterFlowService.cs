@@ -396,7 +396,9 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
             s.Elat = 0;
             s.Serial = 0;
             s.Ser = 0;
-            s.ZaribFasl = (decimal)meterReading.ZaribFasl;
+            s.ZaribFasl = meterReading.CurrentCounterStateCode is (int)CounterStateCodeEnum.Close or (int)CounterStateCodeEnum.Block
+                ? 0
+                : (decimal)meterReading.ZaribFasl;
             s.Ab10 = 0;
             s.Ab20 = 0;
             s.TedadVahd = meterReading.OtherUnit;

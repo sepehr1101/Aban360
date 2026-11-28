@@ -461,7 +461,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
                     }
                 }
             }
-            else if (meterReadingDetailUpdate.CurrentCounterStateCode == (int)CounterStateCodeEnum.Close)
+            else if (meterReadingDetailUpdate.CurrentCounterStateCode is (int)CounterStateCodeEnum.Close or (int)CounterStateCodeEnum.Block)
             {
                 abBaha = MeterReadingDetailUpdateGetAbBahaCalcWithZeroValues(meterReadingDetailUpdate, customerInfo);
             }
