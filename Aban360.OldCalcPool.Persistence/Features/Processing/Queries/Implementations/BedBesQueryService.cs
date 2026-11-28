@@ -417,7 +417,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
         public async Task<IEnumerable<BillReadingListDataOutputDto>> Get(BillReadingListInputDto input)
         {
             string dbName = GetDbName(input.ZoneId);
-            string query = GetBillReadingListQuery(dbName);
+            string query = GetBillReadingListQuery(dbName, input.ZoneId);
             IEnumerable<BillReadingListDataOutputDto> data = await _sqlReportConnection.QueryAsync<BillReadingListDataOutputDto>(query, input);
             return data;
         }
@@ -1032,7 +1032,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
                         RemoveDateTime IS NULL AND
                         IsLastMeterValid = 1";
         }
-        private string GetBillReadingListQuery(string dbName)
+        private string GetBillReadingListQuery(string dbName, int zoneId)
         {
             return $@";With Bills As
                     (
@@ -1070,10 +1070,11 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
 	                    Join [Db70].dbo.DeletionState d
 	                    	ON m.hasf=d.Id
                     	Where 
+                            m.town={zoneId}
                             (TRIM(b.eshtrak) BETWEEN @FromReadingNumber AND @ToReadingNumber ) AND
 		                    m.hasf IN (0,5)
                     )
-                    Select Top 500 * 
+                    Select Top 5000 * 
                     From Bills
                     Where Rn=1";
         }

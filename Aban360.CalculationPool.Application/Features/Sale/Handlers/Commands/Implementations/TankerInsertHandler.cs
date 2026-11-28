@@ -211,7 +211,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
                 Mamor = 0,
                 TavizDate = string.Empty,
                 ZaribCntr = 0,
-                Zabresani = 0,
+                Zabresani = calcResult.Delivery,
                 ZaribD = 0,
                 Tafavot = 0,
                 KasrHa = 0,
