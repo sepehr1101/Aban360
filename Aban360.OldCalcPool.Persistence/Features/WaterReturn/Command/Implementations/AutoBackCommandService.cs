@@ -92,7 +92,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Command.Implement
         {
             return $@"Update [{dbName}].dbo.autoback
                     Set IsConfirmed=1
-                    Where jalase_no=@confirmedNumber";
+                    Where jalase_no=@confirmedNumber
+                        AND (IsConfirmed=0 OR IsConfirmed IS NULL)";
         }
         private string GetIsDeletedUpdateCommand(string dbName)
         {

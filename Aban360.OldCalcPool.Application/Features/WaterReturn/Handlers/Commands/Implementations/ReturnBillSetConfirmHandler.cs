@@ -22,6 +22,7 @@ using Aban360.OldCalcPools.Persistence.Features.WaterReturn.Queries.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using Aban360.ReportPool.Domain.Features.InvoiceInfo.Dto;
 using Aban360.ReportPool.Persistence.Features.WaterInvoice.Contracts;
+using Aban360.UserPool.Persistence.Features.Auth.Queries.Contracts;
 using DNTPersianUtils.Core;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
@@ -32,6 +33,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 {
     internal sealed class ReturnBillSetConfirmHandler : AbstractBaseConnection, IReturnBillSetConfirmHandler
     {
+        private const int RepeatReturnRoleId = 64;
         private readonly IHttpContextAccessor _contextAccessor;
         private readonly IAutoBackQueryService _autoBackQueryService;
         private readonly IRepairQueryService _repairQueryService;
@@ -39,6 +41,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         private readonly ICommonZoneService _commonZoneService;
         private readonly IBedBesQueryService _bedBesQueryService;
         private readonly IBillQueryService _billQueryService;
+        private readonly IUserRoleQueryService _userRoleQueryService;
         private readonly IVariabService _variabService;
         private static string _title = "تایید برگشتی";
         public ReturnBillSetConfirmHandler(
@@ -49,6 +52,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             ICommonZoneService commonZoneService,
             IBedBesQueryService bedBesQueryService,
             IBillQueryService billQueryService,
+            IUserRoleQueryService userRoleQueryService,
             IVariabService variabService,
             IConfiguration configuration)
             : base(configuration)
@@ -67,6 +71,9 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 
             _billQueryService = billQueryService;
             _billQueryService.NotNull(nameof(billQueryService));
+
+            _userRoleQueryService = userRoleQueryService;
+            _userRoleQueryService.NotNull(nameof(userRoleQueryService));
 
             _commonMemberQueryService = commonMemberQueryService;
             _commonMemberQueryService.NotNull(nameof(commonMemberQueryService));
@@ -101,21 +108,33 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             IEnumerable<BedBesUpdateDelDto> bedBesUpdateDelDto = bedBesIds.Where(s => s.IsReturned == false).Select(s => new BedBesUpdateDelDto((int)repairInfo.Town, s.Id, true));
             BillFindReturnedInputDto returnedValues = new(memberInfo.ZoneId, memberInfo.CustomerNumber, (int)repairInfo.PriNo, (int)repairInfo.TodayNo, repairInfo.PriDate, repairInfo.TodayDate);
             WaterReturnTransactionKind? transactionKind = autoBacksInfo.First().TransactionKind;
-            bool catchDuplicate = transactionKind == WaterReturnTransactionKind.SystemReturn;
-            IEnumerable<BillsOldDbDelUpdateDto> billsIdToReturn = await GetBillsToReturn(returnedValues, catchDuplicate);
+            IEnumerable<BillsOldDbDelUpdateDto> billsIdToReturn = await _billQueryService.GetReturnedId(returnedValues);
 
             if (transactionKind is not (WaterReturnTransactionKind.ManualReturn or WaterReturnTransactionKind.PositiveModification))
             {
-                if ((billsIdToReturn?.Count() ?? 0) != (bedBesUpdateDelDto?.Count() ?? 0))
+                bool alreadyReturnedInWarehouse = transactionKind == WaterReturnTransactionKind.SystemReturn &&
+                    billsIdToReturn.Any(bill => bill.OldDbDel == true);
+                if ((alreadyReturnedInWarehouse || bedBesIds.Any(bill => bill.IsReturned)) &&
+                    !appUser.IsAdmin &&
+                    !(await _userRoleQueryService.GetIncludeRoles(appUser.UserId))
+                        .Any(userRole => userRole.RoleId == RepeatReturnRoleId && userRole.Role is { ValidTo: null }))
+                {
+                    throw new ReturnedBillException(alreadyReturnedInWarehouse
+                        ? ExceptionLiterals.InvalidBillIdToReturn
+                        : ExceptionLiterals.InvalidReturnDuplicate);
+                }
+
+                if (billsIdToReturn.Count() != bedBesIds.Count())
                 {
                     throw new ReturnedBillException(ExceptionLiterals.InvalidBillIdToReturn);
                 }
-
-                if (bedBesIds.Any(b => b.IsReturned))
-                {
-                    throw new ReturnedBillException(ExceptionLiterals.InvalidReturnDuplicate);
-                }
             }
+
+            foreach (BillsOldDbDelUpdateDto bill in billsIdToReturn)
+            {
+                bill.OldDbDel = true;
+            }
+
             IEnumerable<AutoBackCreateDto> autoBackCreate = autoBacksInfo.Select(GetAutoBackCreateDto);
             RepairCreateDto repairCreate = GetRepairCreateDto(repairInfo);
             string logText = string.Format(OpLogLiterals.BillReturnConfirmedOpLog, memberInfo.BillId, autoBackCreate?.FirstOrDefault()?.TedGhabs ?? 0, autoBackCreate?.FirstOrDefault()?.PriDate ?? string.Empty, autoBackCreate?.FirstOrDefault()?.TodayDate ?? string.Empty, autoBackCreate?.ElementAt(2)?.Baha ?? 0, input.ConfirmedNumber);
@@ -469,20 +488,6 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 
             FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = new(_title, header, data);
             return result;
-        }
-        private async Task<IEnumerable<BillsOldDbDelUpdateDto>> GetBillsToReturn(BillFindReturnedInputDto returnedValues, bool catchDuplicate=true)
-        {
-            IEnumerable<BillsOldDbDelUpdateDto> billsIdToReturn = await _billQueryService.GetReturnedId(returnedValues);
-            if (catchDuplicate && billsIdToReturn.Where(b => b.OldDbDel == true).Any())
-            {
-                throw new ReturnedBillException(ExceptionLiterals.InvalidBillIdToReturn);
-            }
-            foreach (var item in billsIdToReturn)
-            {
-                item.OldDbDel = true;
-            }
-
-            return billsIdToReturn;
         }
     }
 }
