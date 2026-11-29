@@ -11,6 +11,7 @@ using Aban360.UserPool.Domain.Features.Ticketing.Dto.Queries;
 
 namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
 {
+    [Route("v1/ticket")]
     public class TicketController : BaseController
     {
         private readonly IUnitOfWork _uow;
@@ -27,7 +28,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket/create")]
+        [Route("create")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(TicketFileFormMapper.MaxRequestBodySize)]
         [RequestFormLimits(MultipartBodyLengthLimit = TicketFileCreateValidator.MaxFileSizeBytes)]
@@ -52,7 +53,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost, HttpPatch]
-        [Route("~/v1/ticket/update")]
+        [Route("update")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<bool>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Update([FromBody] TicketUpdateDto inputDto, CancellationToken cancellationToken)
         {
@@ -62,7 +63,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket/list")]
+        [Route("list")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketPage<TicketGetDto>>), StatusCodes.Status200OK)]
         [ActionName("ReadFromQuery")]
         public Task<IActionResult> ReadFromQueryFromTicketGetList([FromQuery] TicketSearchInput inputDto, CancellationToken cancellationToken)
@@ -71,7 +72,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket/list")]
+        [Route("list")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketPage<TicketGetDto>>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketGetList([FromBody] TicketSearchInput inputDto, CancellationToken cancellationToken)
@@ -81,7 +82,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket/my-list")]
+        [Route("my-list")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketPage<TicketGetDto>>), StatusCodes.Status200OK)]
         [ActionName("ReadFromQuery")]
         public Task<IActionResult> ReadFromQueryFromTicketGetMyList([FromQuery] TicketMySearchInput inputDto, CancellationToken cancellationToken)
@@ -90,7 +91,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket/my-list")]
+        [Route("my-list")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketPage<TicketGetDto>>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketGetMyList([FromBody] TicketMySearchInput inputDto, CancellationToken cancellationToken)
@@ -100,7 +101,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket/read/{id:long}")]
+        [Route("read/{id:long}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketGetDto>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketGetSingle([FromRoute] long id, CancellationToken cancellationToken)
@@ -110,7 +111,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket/report")]
+        [Route("report")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketReportOutput>), StatusCodes.Status200OK)]
         public Task<IActionResult> ReportFromQuery([FromQuery] TicketSearchInput inputDto, CancellationToken cancellationToken)
         {
@@ -118,7 +119,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket/report")]
+        [Route("report")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketReportOutput>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Report([FromBody] TicketSearchInput inputDto, CancellationToken cancellationToken)
         {
@@ -127,7 +128,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket/my-report")]
+        [Route("my-report")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketReportOutput>), StatusCodes.Status200OK)]
         public Task<IActionResult> MyReportFromQuery([FromQuery] TicketMySearchInput inputDto, CancellationToken cancellationToken)
         {
@@ -135,7 +136,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket/my-report")]
+        [Route("my-report")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketReportOutput>), StatusCodes.Status200OK)]
         public async Task<IActionResult> MyReport([FromBody] TicketMySearchInput inputDto, CancellationToken cancellationToken)
         {
