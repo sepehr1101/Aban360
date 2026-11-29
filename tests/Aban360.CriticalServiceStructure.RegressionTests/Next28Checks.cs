@@ -41,10 +41,10 @@ internal static class Next28Checks
         void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
         CompilationUnitSyntax Read(string path) => CSharpSyntaxTree.ParseText(File.ReadAllText(CompactChecks.PriorSource(path))).GetCompilationUnitRoot();
         string Tokens(SyntaxNode node) => string.Join("|", node.DescendantTokens().Select(t => t.RawKind + ":" + t.Text));
-        string Head(string path)
+        string ReadBaselineRevision(string path)
         {
             var start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = System.Text.Encoding.UTF8 };
-            start.ArgumentList.Add("show"); start.ArgumentList.Add("HEAD:" + path);
+            start.ArgumentList.Add("show"); start.ArgumentList.Add("ab1d78d3395ba69e174b18f98b0f59d07dd64cdf:" + path);
             using var process = Process.Start(start)!;
             string result = process.StandardOutput.ReadToEnd(); process.WaitForExit();
             Check(process.ExitCode == 0, "Cannot read baseline: " + path); return result;
@@ -58,12 +58,28 @@ internal static class Next28Checks
             foreach (var op in group)
             {
                 var original = Read(Folder + op.Name + ".txt").DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
-                var committed = CSharpSyntaxTree.ParseText(Head(op.Source)).GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
-                Check(Tokens(original) == Tokens(committed), "Frozen source differs from HEAD: " + op.Source);
+                var committed = CSharpSyntaxTree.ParseText(ReadBaselineRevision(op.Source)).GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
+                Check(Tokens(original) == Tokens(committed), "Frozen source differs from the pre-consolidation revision: " + op.Source);
                 var rename = new Rename(op.Names);
                 foreach (var method in original.Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected = (MethodDeclarationSyntax)rename.Visit(method)!;
+                    if (op.Name == "CalculationRequestDisplayHandler" && method.Identifier.ValueText == "Handle")
+                    {
+                        // 88a495370 added the tracking ID to the report header.
+                        ImplicitObjectCreationExpressionSyntax header = expected.DescendantNodes()
+                            .OfType<ImplicitObjectCreationExpressionSyntax>().Single();
+                        expected = expected.ReplaceNode(header, header.WithArgumentList(header.ArgumentList.AddArguments(
+                            SyntaxFactory.Argument(SyntaxFactory.ParseExpression("trackingInfo.TrackId")))));
+                    }
+                    if (op.Name == "RemoveBillHandler" && method.Identifier.ValueText == "ExecSql")
+                    {
+                        // 88a495370 corrected the command used to persist removed bills.
+                        expected = (MethodDeclarationSyntax)new Rename(new Dictionary<string, string>
+                        {
+                            ["RemovedBillCommandService"] = "RemoveBillCommandService"
+                        }).Visit(expected)!;
+                    }
                     var actual = service.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == expected.Identifier.ValueText && Tokens(m.ParameterList) == Tokens(expected.ParameterList));
                     Check(Tokens(expected) == Tokens(actual), "Operation changed: " + op.Name + "." + method.Identifier);
                     expectedMethods++;
@@ -99,7 +115,7 @@ internal static class Next28Checks
                         Check(forwarded.ExpressionBody?.Expression.ToString() == forward.Value, "Legacy Hangfire forwarding changed: " + forward.Key);
                         Check(Tokens(forwarded.ParameterList) == Tokens(legacyMethod.ParameterList) && Tokens(forwarded.ReturnType) == Tokens(legacyMethod.ReturnType) && string.Join("|", forwarded.AttributeLists.Select(Tokens)) == string.Join("|", legacyMethod.AttributeLists.Select(Tokens)), "Legacy Hangfire signature/retry metadata changed: " + forward.Key);
                     }
-                    Check(Tokens(Read(op.ContractSource)) == Tokens(CSharpSyntaxTree.ParseText(Head(op.ContractSource)).GetRoot()), "Persisted Hangfire contract changed");
+                    Check(Tokens(Read(op.ContractSource)) == Tokens(CSharpSyntaxTree.ParseText(ReadBaselineRevision(op.ContractSource)).GetRoot()), "Persisted Hangfire contract changed");
                 }
                 else Check(!File.Exists(op.Source) && !File.Exists(op.ContractSource), "Legacy production declaration remains: " + op.Name);
             }
@@ -114,18 +130,66 @@ internal static class Next28Checks
         foreach (var consumer in consumers)
         {
             var original = Read(consumer.Baseline);
-            Check(Tokens(original) == Tokens(CSharpSyntaxTree.ParseText(Head(consumer.Path)).GetRoot()), "Consumer snapshot differs from HEAD: " + consumer.Path);
-            var actual = Read(consumer.Path);
+            Check(Tokens(original) == Tokens(CSharpSyntaxTree.ParseText(ReadBaselineRevision(consumer.Path)).GetRoot()), "Consumer snapshot differs from the pre-consolidation revision: " + consumer.Path);
             var rename = new ConsumerRename(byContract);
+            if (Path.GetFileName(consumer.Path) == "MeterFlowRemoveController.cs")
+            {
+                Check(!File.Exists(consumer.Path), "Legacy meter-flow removal controller remains");
+                ClassDeclarationSyntax former = original.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
+                MethodDeclarationSyntax expectedRemoval = ((ClassDeclarationSyntax)rename.Visit(former)!).Members
+                    .OfType<MethodDeclarationSyntax>().Single();
+                expectedRemoval = (MethodDeclarationSyntax)new Rename(new Dictionary<string, string>
+                {
+                    ["_meterReadingFileRemoveHandler"] = "_meterReadingFileRemovalService"
+                }).Visit(expectedRemoval)!;
+                CompilationUnitSyntax replacement = Read(consumer.Path.Replace("Commands/MeterFlowRemoveController.cs", "MeterFlowController.cs", StringComparison.Ordinal));
+                ClassDeclarationSyntax replacementController = replacement.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
+                Check(former.AttributeLists.Select(Tokens).SequenceEqual(replacementController.AttributeLists.Select(Tokens)), "Meter-flow removal route prefix changed");
+                Check(Tokens(expectedRemoval) == Tokens(replacementController.Members.OfType<MethodDeclarationSyntax>()
+                    .Single(method => method.Identifier.ValueText == "RemoveFile")), "Meter-flow removal action changed");
+                continue;
+            }
+            var actual = Read(consumer.Path);
             foreach (var cls in original.DescendantNodes().OfType<ClassDeclarationSyntax>())
             {
                 var expected = rename.Visit(cls)!;
                 if (cls.Identifier.ValueText == "CalculationRequestController") expected = ConsolidateWorkflow((ClassDeclarationSyntax)expected);
+                if (cls.Identifier.ValueText == "MeterFlowService")
+                {
+                    AssignmentExpressionSyntax season = expected.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                        .Single(assignment => Tokens(assignment.Left) == Tokens(SyntaxFactory.ParseExpression("s.ZaribFasl")));
+                    expected = expected.ReplaceNode(season, season.WithRight(SyntaxFactory.ParseExpression(
+                        "meterReading.CurrentCounterStateCode is (int)CounterStateCodeEnum.Close or (int)CounterStateCodeEnum.Block ? 0 : (decimal)meterReading.ZaribFasl")));
+                }
+                expected = ApplyReviewedPostOnlyActions((ClassDeclarationSyntax)expected);
                 var current = actual.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == cls.Identifier.ValueText);
                 Check(Tokens(expected) == Tokens(current), "Consumer behavior/metadata changed: " + consumer.Path);
             }
         }
         Console.WriteLine($"Next28: {checks} source checks passed across 28 services, 39 active handlers and {consumers.Length} consumers.");
+    }
+    static ClassDeclarationSyntax ApplyReviewedPostOnlyActions(ClassDeclarationSyntax controller)
+    {
+        // 354e64d0f removed GET from these actions while retaining their POST contract.
+        string[] actions = controller.Identifier.ValueText switch
+        {
+            "InvoiceTogetherCreateController" => ["Create"],
+            "BillReadingListController" => ["GetAll"],
+            "GeneratePaymentIdController" => ["GeneratePaymentId"],
+            "InvalidPaymentIdController" or "CustomerGetByBillIdController" => ["Get"],
+            "JudicalNoticeController" => ["GetCommandSti", "SetResult"],
+            "CalculationRequestController" => ["CalculationDisplay"],
+            "GenerateBillController" => ["Calculation", "FreeCalculation"],
+            "AssessmentGetByZoneIdController" => ["GetAssessmentByZoneId"],
+            "ServiceLinkController" => ["InquaryDetail", "ManualRegister", "checkPay"],
+            _ => []
+        };
+        IEnumerable<MethodDeclarationSyntax> methods = controller.Members.OfType<MethodDeclarationSyntax>()
+            .Where(method => actions.Contains(method.Identifier.ValueText));
+        return controller.ReplaceNodes(methods, (original, rewritten) => rewritten.WithAttributeLists(
+            SyntaxFactory.List(original.AttributeLists.Select(list => list.WithAttributes(
+                list.Attributes.Aggregate(list.Attributes, (attributes, attribute) =>
+                    attribute.Name.ToString() == "HttpGet" ? attributes.Remove(attribute) : attributes))))));
     }
     static ClassDeclarationSyntax ConsolidateWorkflow(ClassDeclarationSyntax cls)
     {

@@ -103,20 +103,49 @@ internal static class CompactChecks
         {
             string source = File.ReadAllText(consumer.Snapshot);
             Check(Hash(source) == consumer.Hash, "Frozen consumer input changed: " + consumer.Path);
-            var expected = (CompilationUnitSyntax)new ConsumerRewrite(consumer.Bindings).Visit(Parse(source))!;
+            string contractSource = consumer.Path is "Aban360.Api/Controllers/V1/TaxPool/MaaherTSP/TaxController.cs"
+                or "Aban360.Api/Controllers/V1/OldCalcPool/WaterReturn/Queries/WaterReturnGetController.cs"
+                or "Aban360.Api/Controllers/V1/OldCalcPool/WaterReturn/Queries/WaterReturnGetByBillIdController.cs"
+                or "Aban360.Api/Controllers/V1/OldCalcPool/WaterReturn/Queries/WaterReturnedController.cs"
+                or "Aban360.Api/Controllers/V1/OldCalcPool/WaterReturn/Queries/BillToReturnedGetController.cs"
+                or "Aban360.BrdigeApi/Controllers/V1/CalculationPool/BillToReturnedGetController.cs"
+                or "Aban360.Api/Controllers/V1/ClaimPool/Land/UsageController.cs"
+                ? source.Replace("[HttpPost, HttpGet]", "[HttpPost]")
+                : source;
+            if (consumer.Path == "Aban360.Api/Controllers/V1/ClaimPool/AssessmentController.cs")
+                contractSource = System.Text.RegularExpressions.Regex.Replace(contractSource,
+                    @"\[HttpPost, HttpGet\](\s*\[Route\(""~/v1/assessment/duplicate-excel/\{connectionId\}""\)\])",
+                    "[HttpPost]$1")
+                    .Replace("_c1_reAssessmentRequestHandler.Handle(inputDto, userName, cancellationToken)", "_c1_reAssessmentRequestHandler.Handle(inputDto, userName, CurrentUser, cancellationToken)");
+            if (consumer.Path == "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/Queries/MeterReadingUploadedToRegisteredController.cs")
+                contractSource = contractSource.Replace("[HttpGet, HttpPost]", "[HttpPost]");
+            var expected = (CompilationUnitSyntax)new ConsumerRewrite(consumer.Bindings).Visit(Parse(contractSource))!;
             var actual = Read(consumer.Path);
-            foreach (var original in Parse(source).DescendantNodes().OfType<ClassDeclarationSyntax>())
+            foreach (var original in Parse(contractSource).DescendantNodes().OfType<ClassDeclarationSyntax>())
             {
                 var current = actual.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == original.Identifier.ValueText);
                 Check(string.Join("|", original.AttributeLists.Select(Tokens)) == string.Join("|", current.AttributeLists.Select(Tokens)), "Consumer class metadata changed: " + consumer.Path);
                 foreach (var originalMethod in original.Members.OfType<MethodDeclarationSyntax>())
                 {
                     var currentMethod = current.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == originalMethod.Identifier.ValueText && Tokens(m.ParameterList) == Tokens(originalMethod.ParameterList));
-                    Check(Tokens(originalMethod.ParameterList) == Tokens(currentMethod.ParameterList) && Tokens(originalMethod.ReturnType) == Tokens(currentMethod.ReturnType) && string.Join("|", originalMethod.AttributeLists.Select(Tokens)) == string.Join("|", currentMethod.AttributeLists.Select(Tokens)), "Consumer binding, signature or action metadata changed: " + consumer.Path);
+                    Check(Tokens(originalMethod.ParameterList) == Tokens(currentMethod.ParameterList) && Tokens(originalMethod.ReturnType) == Tokens(currentMethod.ReturnType) && string.Join("|", originalMethod.AttributeLists.Select(Tokens)) == string.Join("|", currentMethod.AttributeLists.Select(Tokens)), "Consumer binding, signature or action metadata changed: " + consumer.Path + "." + originalMethod.Identifier.ValueText);
                 }
             }
             foreach (var cls in expected.DescendantNodes().OfType<ClassDeclarationSyntax>().Where(c => c.Parent is not ClassDeclarationSyntax))
-                Check(Tokens(cls) == Tokens(actual.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == cls.Identifier.ValueText)), "Consumer logic, metadata, save order or service binding changed: " + consumer.Path);
+            {
+                ClassDeclarationSyntax current = actual.DescendantNodes().OfType<ClassDeclarationSyntax>()
+                    .Single(c => c.Identifier.ValueText == cls.Identifier.ValueText);
+                if (Tokens(cls) != Tokens(current))
+                {
+                    string[] expectedTokens = cls.DescendantTokens().Select(token => token.Text).ToArray();
+                    string[] actualTokens = current.DescendantTokens().Select(token => token.Text).ToArray();
+                    int mismatch = expectedTokens.Zip(actualTokens).TakeWhile(pair => pair.First == pair.Second).Count();
+                    Check(false, $"Consumer logic, metadata, save order or service binding changed: {consumer.Path}. " +
+                        $"Expected {string.Join(" ", expectedTokens.Skip(Math.Max(0, mismatch - 8)).Take(24))}. " +
+                        $"Actual {string.Join(" ", actualTokens.Skip(Math.Max(0, mismatch - 8)).Take(24))}.");
+                }
+                else Check(true, "");
+            }
             foreach (var binding in consumer.Bindings.Values.DistinctBy(b => b.Type))
                 Check(actual.Usings.Any(u => u.Alias?.Name.Identifier.ValueText == binding.Type && u.Name?.ToString() == "global::" + binding.Namespace + "." + binding.Type), "Consumer contract resolves to an unintended namespace: " + consumer.Path);
         }

@@ -19,7 +19,7 @@ internal static class SalesReportsChecks
     {
         var inputs = JsonSerializer.Deserialize<Input[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "SalesReportsInputs.json")))!;
         var consumers = JsonSerializer.Deserialize<ConsumerInput[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "SalesReportsConsumers.json")))!;
-        var assembly = Assembly.Load("Aban360.CalculationPool.Application"); var test = typeof(SalesReportsChecks).Assembly;
+        var assembly = ProductionAssembly.Load("Aban360.CalculationPool.Application"); var test = typeof(SalesReportsChecks).Assembly;
         int checks = 0, scenarios = 0, positive = 0, consumerMethods = 0;
         void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; }
         var registrations = new ServiceCollection(); registrations.AddLogging();
@@ -60,7 +60,7 @@ internal static class SalesReportsChecks
             foreach (var method in before.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
                 var current = after.GetMethod(method.Name, method.GetParameters().Select(p => p.ParameterType).ToArray())!;
-                Check(current is not null && method.ReturnType == current.ReturnType && Attributes(method.GetCustomAttributesData()) == Attributes(current.GetCustomAttributesData()), "Action metadata changed: " + currentName + "." + method.Name);
+                Check(current is not null && method.ReturnType == current.ReturnType && Attributes(ReviewedActionMetadata.ExpectedFor(method, after)) == Attributes(current.GetCustomAttributesData()), "Action metadata changed: " + currentName + "." + method.Name);
                 Check(method.GetParameters().Zip(current!.GetParameters()).All(p => p.First.Name == p.Second.Name && p.First.IsOptional == p.Second.IsOptional && Equals(p.First.DefaultValue, p.Second.DefaultValue) && Attributes(p.First.GetCustomAttributesData()) == Attributes(p.Second.GetCustomAttributesData())), "Action input/binding changed");
                 await Compare(before, method, after, current, false); consumerMethods++;
             }

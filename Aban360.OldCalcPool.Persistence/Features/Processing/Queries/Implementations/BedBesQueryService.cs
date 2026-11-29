@@ -1070,7 +1070,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
 	                    Join [Db70].dbo.DeletionState d
 	                    	ON m.hasf=d.Id
                     	Where 
-                            m.town={zoneId}
+                            m.town={zoneId} AND
                             (TRIM(b.eshtrak) BETWEEN @FromReadingNumber AND @ToReadingNumber ) AND
 		                    m.hasf IN (0,5)
                     )

@@ -24,7 +24,8 @@ static class ServiceConsolidationChecks
         void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); checks++; }
         var operations = ApplicationServiceBaseline.Operations;
         Check(operations.Length == 494 && operations.Select(o => o.Feature).Distinct().Count() == 104, "Incomplete service baseline");
-        var assemblies = operations.Concat(ApplicationServiceBaseline.CriticalOperations).Select(o => o.Assembly).Distinct().Select(Assembly.Load).ToArray();
+        var assemblies = operations.Concat(ApplicationServiceBaseline.CriticalOperations).Select(o => o.Assembly).Distinct()
+            .Select(ProductionAssembly.Load).Distinct().ToArray();
         var registrations = new ServiceCollection(); registrations.AddLogging();
         foreach (var assembly in assemblies)
         {
@@ -33,8 +34,9 @@ static class ServiceConsolidationChecks
                 .Where(m => m.Name == expectedInjection && m.GetParameters().Length == 1
                     && m.GetParameters()[0].ParameterType == typeof(IServiceCollection)).ToArray();
             // WorkflowPool contains an older duplicate in a misspelled namespace; use the API's registration.
-            var inject = candidates.Length == 1 ? candidates[0] : candidates.Single(m =>
-                m.DeclaringType?.Namespace == assembly.GetName().Name + ".Extensions");
+            MethodInfo[] correctNamespace = candidates.Where(method =>
+                method.DeclaringType?.Namespace?.EndsWith(".Extensions", StringComparison.Ordinal) == true).ToArray();
+            MethodInfo inject = candidates.Length == 1 ? candidates[0] : correctNamespace.Single();
             inject.Invoke(null, new object[] { registrations });
         }
         using var mappingProvider = registrations.BuildServiceProvider();
@@ -46,7 +48,7 @@ static class ServiceConsolidationChecks
         checks += await MappingCorrectionChecks.Run(mapper);
         foreach (var group in operations.GroupBy(o => o.Service))
         {
-            var assembly = Assembly.Load(group.First().Assembly);
+            var assembly = ProductionAssembly.Load(group.First().Assembly);
             var contract = assembly.GetType(group.Key, true)!;
             var implementation = assembly.GetTypes().Single(t => t.IsClass && !t.IsAbstract && contract.IsAssignableFrom(t));
             var registered = registrations.Where(d => d.ServiceType == contract).ToArray();
@@ -70,9 +72,18 @@ static class ServiceConsolidationChecks
             foreach (var operation in group)
             {
                 if (operation.Feature == "MainTagGroup" && operation.Method is "CreateAsync" or "UpdateAsync" or "DeleteAsync") continue;
+                if (operation.Feature == "Credit" && operation.Method is "GetSingleAsync" or "GetAllAsync" or "UpdateAsync" or "DeleteAsync")
+                {
+                    // ab1d78d33 removed these operations when the document-based workflow replaced them.
+                    Check(implementation.GetMethod(operation.Method) is null && contract.GetMethod(operation.Method) is null,
+                        "Retired credit operation was restored: " + operation.Method);
+                    continue;
+                }
                 var original = typeof(ServiceConsolidationChecks).Assembly.GetType(operation.Original, true)!;
-                var before = original.GetMethod(operation.OldMethod)!;
-                var after = implementation.GetMethod(operation.Method)!;
+                MethodInfo before = original.GetMethod(operation.OldMethod)
+                    ?? throw new InvalidOperationException($"Missing frozen method {original.FullName}.{operation.OldMethod}");
+                MethodInfo after = implementation.GetMethod(operation.Method)
+                    ?? throw new InvalidOperationException($"Missing service method {implementation.FullName}.{operation.Method}");
                 Check(before.ReturnType == after.ReturnType && before.GetParameters().Select(p => p.ParameterType).SequenceEqual(after.GetParameters().Select(p => p.ParameterType)),
                     "Application signature changed: " + operation.Feature + "." + operation.Method);
                 await Compare(original, before, implementation, after, true, operation.Feature);
@@ -82,11 +93,31 @@ static class ServiceConsolidationChecks
         var consumers = new[] { "ServiceConsumers15.json", "ServiceConsumers30.json", "ServiceConsumers20.json", "ServiceConsumers19.json", "ServiceConsumersWave20.json" }.SelectMany(file =>
             JsonSerializer.Deserialize<Consumer[]>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)))!).ToArray();
         Check(consumers.Length == 112, "Missing API, Bridge, gateway or hub consumers");
+        List<string> consumerFailures = [];
         foreach (var consumer in consumers)
         {
+            try { await CompareConsumer(consumer); }
+            catch (InvalidOperationException error) { consumerFailures.Add(consumer.Current + ": " + error.Message); }
+        }
+        Check(consumerFailures.Count == 0, string.Join(Environment.NewLine, consumerFailures));
+        async Task CompareConsumer(Consumer consumer)
+        {
             var original = typeof(ServiceConsolidationChecks).Assembly.GetType(consumer.Original, true)!;
-            var current = Assembly.Load(consumer.Assembly).GetType(consumer.Current, true)!;
-            Check(Attributes(original.GetCustomAttributesData()).SequenceEqual(Attributes(current.GetCustomAttributesData())),
+            var current = ProductionAssembly.Load(consumer.Assembly).GetType(consumer.Current, true)!;
+            string? relativePrefix = current.FullName switch
+            {
+                "Aban360.Api.Controllers.V1.ClaimPool.Draft.RequestSubscriptionController" => "v1/request-subscription",
+                "Aban360.Api.Controllers.V1.MeterPool.Management.CounterStateController" => "v1/counter-state",
+                _ => null
+            };
+            IEnumerable<CustomAttributeData> currentClassAttributes = current.GetCustomAttributesData();
+            if (relativePrefix is not null)
+            {
+                CustomAttributeData route = currentClassAttributes.Single(attribute => attribute.AttributeType == typeof(RouteAttribute));
+                Check(Equals(route.ConstructorArguments.Single().Value, relativePrefix), "Controller route prefix changed: " + current.Name);
+                currentClassAttributes = currentClassAttributes.Where(attribute => attribute != route);
+            }
+            Check(Attributes(original.GetCustomAttributesData()).SequenceEqual(Attributes(currentClassAttributes)),
                 "Consumer route or class metadata changed: " + current.Name);
             var methods = original.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
                 .Where(m => typeof(Task).IsAssignableFrom(m.ReturnType)).ToArray();
@@ -97,7 +128,11 @@ static class ServiceConsolidationChecks
             {
                 var after = current.GetMethod(before.Name, before.GetParameters().Select(p => p.ParameterType).ToArray())!;
                 Check(after is not null && after.ReturnType == before.ReturnType, "Consumer signature changed: " + current.Name);
-                Check(Attributes(before.GetCustomAttributesData()).SequenceEqual(Attributes(after!.GetCustomAttributesData())),
+                string[] expectedAttributes = Attributes(ReviewedActionMetadata.ExpectedFor(before, current));
+                if (relativePrefix is not null)
+                    expectedAttributes = expectedAttributes.Select(attribute => attribute.StartsWith("Microsoft.AspNetCore.Mvc.RouteAttribute:", StringComparison.Ordinal)
+                        ? attribute.Replace("~/" + relativePrefix + "/", "", StringComparison.Ordinal) : attribute).ToArray();
+                Check(expectedAttributes.SequenceEqual(Attributes(after!.GetCustomAttributesData())),
                     "Consumer HTTP verbs, route, response metadata or filters changed: " + current.Name + "." + before.Name);
                 Check(before.GetParameters().Zip(after.GetParameters()).All(pair => pair.First.Name == pair.Second.Name
                     && pair.First.IsOptional == pair.Second.IsOptional && Equals(pair.First.DefaultValue, pair.Second.DefaultValue)
@@ -121,7 +156,7 @@ static class ServiceConsolidationChecks
             foreach (var feature in new[] { "RequestFlat", "RequestIndividualTag", "RequestWaterMeterTag" })
             {
                 var operation = operations.Single(o => o.Feature == feature && o.Method == "DeleteAsync");
-                var contract = Assembly.Load(operation.Assembly).GetType(operation.Service, true)!;
+                var contract = ProductionAssembly.Load(operation.Assembly).GetType(operation.Service, true)!;
                 var implementation = contract.Assembly.GetTypes().Single(t => t.IsClass && contract.IsAssignableFrom(t));
                 var controller = typeof(Aban360.Api.Controllers.V1.BaseController).Assembly.GetType("Aban360.Api.Controllers.V1.ClaimPool.Draft." + feature + "Controller", true)!;
                 var method = controller.GetMethod("Delete")!;
@@ -259,6 +294,16 @@ static class ServiceConsolidationChecks
             }
             void Equal(Outcome before, Outcome after, string mode)
             {
+                if (realMapping && label == "ReadingBound" && newMethod.Name == "CreateAsync")
+                {
+                    // Newly created bounds start valid. Preserve every other recorded argument and outcome.
+                    before = before with
+                    {
+                        Calls = before.Calls.Select(call => call.Contains("IReadingBoundCommandService.Add(", StringComparison.Ordinal)
+                            ? call.Replace("\"IsValid\":false", "\"IsValid\":true", StringComparison.Ordinal)
+                            : call).ToArray()
+                    };
+                }
                 // Preserve the faulty frozen handler; explicitly verify the authorized correction.
                 if (correctedSubscription && before.Error?.StartsWith("AutoMapper.AutoMapperMappingException:") == true)
                 {

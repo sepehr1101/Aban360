@@ -1,11 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Xunit.props" />
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <GenerateProgramFile>true</GenerateProgramFile>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Aban360.OldCalcPool.Application/Aban360.OldCalcPool.Application.csproj" />
+    <ProjectReference Include="../../Aban360.CalculationPool.Application/Aban360.CalculationPool.Application.csproj" />
   </ItemGroup>
 </Project>

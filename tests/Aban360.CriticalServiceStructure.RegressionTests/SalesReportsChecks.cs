@@ -81,10 +81,21 @@ internal static class SalesReportsChecks
             Check(Hash(File.ReadAllText(consumer.Snapshot)) == consumer.Hash, "Consumer snapshot changed: " + consumer.Path);
             var before = Read(consumer.Snapshot); var after = Read(consumer.Path);
             var expected = (CompilationUnitSyntax)new ConsumerRewrite(consumer.Bindings).Visit(before)!;
-            Check(Tokens(expected.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()) == Tokens(after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()), "Consumer executable logic changed: " + consumer.Path);
+            string? formerVerbAttribute = consumer.Path switch
+            {
+                "Aban360.Api/Controllers/V1/CalculationPool/Sale/TankerWaterDistanceTariffController.cs" => "[HttpPost, HttpGet]",
+                "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/Queries/MeterReadingExcludedController.cs" => "[HttpGet, HttpPost]",
+                "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/Queries/MeterReadingUpdatedController.cs" => "[HttpGet, HttpPost]",
+                "Aban360.Api/Controllers/V1/CalculationPool/Sale/Queries/TankerGetController.cs" => "[HttpGet, HttpPost]",
+                _ => null
+            };
+            var expectedContract = formerVerbAttribute is not null
+                ? CSharpSyntaxTree.ParseText(expected.ToFullString().Replace(formerVerbAttribute, "[HttpPost]")).GetCompilationUnitRoot()
+                : expected;
+            Check(Tokens(expectedContract.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()) == Tokens(after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()), "Consumer executable logic changed: " + consumer.Path);
             var priorClass = before.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(); var actualClass = after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
             Check(priorClass.AttributeLists.Select(Tokens).SequenceEqual(actualClass.AttributeLists.Select(Tokens)), "Controller routes/authorization changed");
-            foreach (var method in priorClass.Members.OfType<MethodDeclarationSyntax>())
+            foreach (var method in (formerVerbAttribute is not null ? expectedContract.DescendantNodes().OfType<ClassDeclarationSyntax>().Single() : priorClass).Members.OfType<MethodDeclarationSyntax>())
             {
                 var actual = actualClass.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.Text == method.Identifier.Text && Tokens(m.ParameterList) == Tokens(method.ParameterList));
                 Check(method.AttributeLists.Select(Tokens).SequenceEqual(actual.AttributeLists.Select(Tokens)) && Tokens(method.ReturnType) == Tokens(actual.ReturnType), "Action binding/permission/response metadata changed");

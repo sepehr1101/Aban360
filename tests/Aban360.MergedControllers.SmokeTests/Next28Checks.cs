@@ -10,7 +10,7 @@ static class Next28Checks
         var services = new ServiceCollection(); services.AddLogging();
         foreach (var name in ApplicationServiceBaseline.Next28Operations.Select(o => o.Assembly).Distinct())
         {
-            var assembly = Assembly.Load(name);
+            var assembly = ProductionAssembly.Load(name);
             string methodName = "Add" + name.Split('.')[1] + "ApplicationInjections";
             var candidates = assembly.GetExportedTypes().SelectMany(t => t.GetMethods(BindingFlags.Static | BindingFlags.Public))
                 .Where(m => m.Name == methodName && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(IServiceCollection)).ToArray();
@@ -27,7 +27,7 @@ static class Next28Checks
         var operations = ApplicationServiceBaseline.Next28Operations;
         foreach (var group in operations.GroupBy(o => o.Service))
         {
-            var assembly = Assembly.Load(group.First().Assembly);
+            var assembly = ProductionAssembly.Load(group.First().Assembly);
             var contract = assembly.GetType(group.Key, true)!;
             var type = assembly.GetTypes().Single(t => t.IsClass && !t.IsAbstract && contract.IsAssignableFrom(t));
             var registration = registrations.Where(d => d.ServiceType == contract).ToArray();

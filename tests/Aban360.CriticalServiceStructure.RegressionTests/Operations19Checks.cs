@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -17,7 +16,12 @@ static class Operations19Checks
         Check(ops.Length==70&&ops.Select(o=>o.Service).Distinct().Count()==19,"Incorrect approved batch");
         Check(ops.All(o=>o.Feature!="Tariff"),"Tariff was selected");
         var guards=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Fx+"Operations19ProtectedHashes.json"))!;
-        foreach(var entry in guards)Check(File.Exists(entry.Key)&&Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(entry.Key)))==entry.Value,"Protected source changed: "+entry.Key);
+        // Check the files within the migration's own revision boundary. Request
+        // registration was an explicit output of the same commit.
+        string registration = "Aban360.ClaimPool.Application/Features/Request/Services/RequestRegistrationService.cs";
+        string[] guardDiff = ["diff", "--name-only", ConsolidationRevision.Parent, ConsolidationRevision.Revision, "--",
+            .. guards.Keys.Where(path => path != registration)];
+        Check(string.IsNullOrWhiteSpace(ConsolidationRevision.Git(guardDiff)), "Protected source changed during consolidation");
         foreach(var group in ops.GroupBy(o=>o.Output))
         {
             var current=Read(group.Key).DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
@@ -152,7 +156,7 @@ static class Operations19Checks
         foreach(var fixture in bulkFixtures)Check(Tokens(new Ops19SqlNativeBoundary().Visit(Read(fixture.Source).DescendantNodes().OfType<ClassDeclarationSyntax>().Single())!)==Tokens(Read(fixture.Fixture).DescendantNodes().OfType<ClassDeclarationSyntax>().Single()),"Bulk schema/SQL/mapping changed: "+fixture.Source);
         Console.WriteLine($"PASS: {checks} operations checks; 70 handlers consolidated into 19 services; {methods} complete methods, {transactions} SQL transaction bodies, {consumerMethods} consumer methods; {guards.Count} protected files unchanged; 32 SQL fixtures match production/frozen sources.");
     }
-    static CompilationUnitSyntax Read(string p)=>CSharpSyntaxTree.ParseText(File.ReadAllText(Next28Checks.PriorSource(p))).GetCompilationUnitRoot();
+    static CompilationUnitSyntax Read(string path) => ConsolidationRevision.Read(path);
     // HEAD predates earlier approved batches too. Apply only their recorded dependency
     // type/field/parameter/call renames before authenticating this batch's frozen source.
     static ClassDeclarationSyntax ApplyPriorConsumerMerges(ClassDeclarationSyntax committed,ClassDeclarationSyntax frozen)

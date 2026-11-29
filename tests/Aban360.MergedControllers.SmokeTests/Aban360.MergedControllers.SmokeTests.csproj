@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Xunit.props" />
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
     <Using Include="Microsoft.AspNetCore.Http" />
@@ -72,4 +73,19 @@
     <None Update="SalesReportsConsumers.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="ServiceConsolidationSalesReports.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- Compile the current handler and calculator with the recording connection in place of SQL Server. -->
+  <Target Name="GenerateTankerConfirmationFixture" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <TankerHandlerSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool.Application/Features/Sale/Handlers/Commands/Implementations/TankerInsertHandler.cs'))</TankerHandlerSource>
+      <TankerHandlerFixture>$(TankerHandlerSource.Replace('namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Implementations', 'namespace TankerConfirmationFixture').Replace(': AbstractBaseConnection,', ': global::WorkflowRecordingConnectionBase,'))</TankerHandlerFixture>
+      <TankerCalculatorSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool.Application/Features/Base/TankerCalculationBaseService.cs'))</TankerCalculatorSource>
+      <TankerCalculatorFixture>$(TankerCalculatorSource.Replace('namespace Aban360.CalculationPool.Application.Features.Base', 'namespace TankerConfirmationFixture').Replace(': BaseExpressionCalculator', ': Aban360.CalculationPool.Application.Features.Base.BaseExpressionCalculator'))</TankerCalculatorFixture>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)TankerInsertHandler.fixture.cs" Lines="$([MSBuild]::Escape($(TankerHandlerFixture)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)TankerCalculationBaseService.fixture.cs" Lines="$([MSBuild]::Escape($(TankerCalculatorFixture)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)TankerInsertHandler.fixture.cs" />
+      <Compile Include="$(IntermediateOutputPath)TankerCalculationBaseService.fixture.cs" />
+    </ItemGroup>
+  </Target>
 </Project>

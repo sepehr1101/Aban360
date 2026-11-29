@@ -1,0 +1,18 @@
+using System.Reflection;
+
+internal static class ProductionAssembly
+{
+    internal static Assembly Load(string name) => Assembly.Load(name switch
+    {
+        "Aban360.BlobPool.Application" or "Aban360.BlobPool.GatewayAddHoc" => "Aban360.BlobPool",
+        "Aban360.CommunicationPool.Application" => "Aban360.CommunicationPool",
+        "Aban360.InstallationPool.Application" => "Aban360.InstallationPool",
+        "Aban360.LocationPool.Application" or "Aban360.LocationPool.GatewayAdhoc" => "Aban360.LocationPool",
+        "Aban360.MeterPool.Application" => "Aban360.MeterPool",
+        "Aban360.PaymentPool.Application" => "Aban360.PaymentPool",
+        "Aban360.SystemPool.Application" => "Aban360.SystemPool",
+        "Aban360.TaxPool.Application" => "Aban360.TaxPool",
+        "Aban360.WorkflowPool.Application" => "Aban360.WorkflowPool",
+        _ => name,
+    });
+}

@@ -296,7 +296,7 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
                 CustomerNumber = customerInfo.CustomerNumber,
                 ReadingNumber = customerInfo.ReadingNumber,
                 FirstName = customerInfo.FirstName,
-                SureName = customerInfo.Surname,
+                SurName = customerInfo.Surname,
                 Address = customerInfo.Address,
                 Plaque = customerInfo.Plaque,
                 UsageId = customerInfo.UsageId,

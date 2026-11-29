@@ -57,7 +57,7 @@ namespace Aban360.Api.Controllers.V1.BeforeBatch136.CalculationPool.CollectBills
         [HttpPost, HttpGet]
         [Route("get")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<CollectBillsDetailWithLastStepHeaderOutputDto, CollectBillsDetailWithLastStepDataOutputDto>>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetFile(CollectBillsDetialReportInputDto inputDto, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetFile([FromBody] CollectBillsDetialReportInputDto inputDto, CancellationToken cancellationToken)
         {
             ReportOutput<CollectBillsDetailWithLastStepHeaderOutputDto, CollectBillsDetailWithLastStepDataOutputDto> result = await _collectBillsDetailWithLastStepHandler.Handle(inputDto, cancellationToken);
             return Ok(result);

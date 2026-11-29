@@ -70,7 +70,7 @@ using BlockCommandService = SqlCommandsWorkflow10.BlockCommandService;
             IEnumerable<DetailUpdateDto> detailsUpdateList = GetDetailUpdateList(inputDto, appUser);
             await ExecSql(trackingDuplicateDto, trackingUpdateSeenDto, detailsUpdateList);
         }
-        private async Task ExecSql(TrackingDuplicateInsertDto trackingDuplicateDto, TrackingSeenUpdateDto trackingUpdateSeenDto, IEnumerable<DetailUpdateDto> detailUpdateList)
+        private async Task ExecSql(TrackingDuplicateInsertDto trackingDuplicateDto, TrackingListSeenUpdateDto trackingUpdateSeenDto, IEnumerable<DetailUpdateDto> detailUpdateList)
         {
             using (IDbConnection connection = _sqlReportConnection)
             {
@@ -137,13 +137,13 @@ using BlockCommandService = SqlCommandsWorkflow10.BlockCommandService;
                 }
             }
         }
-        private (TrackingDuplicateInsertDto, TrackingSeenUpdateDto) GetTrackingDuplicateList(IEnumerable<TrackingGetDto> trackingsInfo, IAppUser appUser)
+        private (TrackingDuplicateInsertDto, TrackingListSeenUpdateDto) GetTrackingDuplicateList(IEnumerable<TrackingGetDto> trackingsInfo, IAppUser appUser)
         {
             IEnumerable<TrackingGetDto> trackingToUpdate = trackingsInfo.Where(tracking => tracking.FlowStepId == (int)ReadingFlowStepEnum.DownloadByReader).Distinct().ToList();
             IEnumerable<Guid> trackingIds = trackingToUpdate.Select(tracking => tracking.Id).ToList();
             IEnumerable<Guid> blockIds=trackingToUpdate.Select(tracking => tracking.BlockId).Distinct().ToList();
 
-            TrackingSeenUpdateDto trackingUpdateSeenDto = new(blockIds, true);
+            TrackingListSeenUpdateDto trackingUpdateSeenDto = new(blockIds, true);
             TrackingDuplicateInsertDto trackingDuplicateDto = new(trackingIds, (int)ReadingFlowStepEnum.StartReading, appUser.UserId);
 
             return (trackingDuplicateDto, trackingUpdateSeenDto);

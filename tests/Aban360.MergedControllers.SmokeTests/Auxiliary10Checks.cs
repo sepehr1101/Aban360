@@ -38,7 +38,7 @@ static class Auxiliary10Checks
             Environment.CurrentDirectory=scratch;
             foreach(var group in operations.GroupBy(o=>o.Service))
             {
-                var assembly=Assembly.Load(group.First().Assembly);var contract=assembly.GetType(group.Key,true)!;
+                var assembly=ProductionAssembly.Load(group.First().Assembly);var contract=assembly.GetType(group.Key,true)!;
                 var current=assembly.GetTypes().Single(t=>t.IsClass&&!t.IsAbstract&&contract.IsAssignableFrom(t));
                 var registration=registrations.Where(d=>d.ServiceType==contract).ToArray();
                 Check(registration.Length==1&&registration[0].ImplementationType==current&&registration[0].Lifetime==ServiceLifetime.Scoped,"Auxiliary DI mismatch: "+group.Key);

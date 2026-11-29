@@ -190,3 +190,9 @@ internal static class Program
             throw new InvalidOperationException(message);
     }
 }
+
+public sealed class ExistingScenariosTests
+{
+    [Xunit.Fact]
+    public Task ExistingScenarios() => Program.Main([]);
+}
