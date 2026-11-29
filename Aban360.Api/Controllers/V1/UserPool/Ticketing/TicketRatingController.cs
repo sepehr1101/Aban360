@@ -11,6 +11,7 @@ using Aban360.Api.Filters;
 
 namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
 {
+    [Route("v1/ticket-rating")]
     public class TicketRatingController : BaseController
     {
         private readonly IUnitOfWork _uow;
@@ -24,7 +25,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket-rating/create")]
+        [Route("create")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<bool>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Create([FromBody] TicketRatingCreateDto inputDto, CancellationToken cancellationToken)
         {
@@ -34,7 +35,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost, HttpPatch]
-        [Route("~/v1/ticket-rating/update")]
+        [Route("update")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<bool>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Update([FromBody] TicketRatingUpdateDto inputDto, CancellationToken cancellationToken)
         {
@@ -44,7 +45,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket-rating/read-by-message/{messageId:long}")]
+        [Route("read-by-message/{messageId:long}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketRatingGetDto?>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketRatingGetByMessage([FromRoute] long messageId, CancellationToken cancellationToken)
@@ -54,7 +55,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket-rating/read/{id:long}")]
+        [Route("read/{id:long}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketRatingGetDto>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketRatingGetSingle([FromRoute] long id, CancellationToken cancellationToken)

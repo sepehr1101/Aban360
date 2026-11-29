@@ -6,13 +6,11 @@ using Aban360.Common.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Aban360.Api.Cronjobs;
 using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Contracts;
-using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Queries.Contracts;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Services;
 using Aban360.ReportPool.Domain.Base;
 using Aban360.ReportPool.Domain.Features.InvoiceInfo.Dto;
 using Aban360.CalculationPool.Application.Features.Base;
-using Aban360.Api.Filters;
 using IMeterReadingFileReportsService = global::Aban360.CalculationPool.Application.Features.MeterReading.Services.IMeterReadingFileReportsService;
 
 namespace Aban360.Api.Controllers.V1.CalculationPool.MeterReading
