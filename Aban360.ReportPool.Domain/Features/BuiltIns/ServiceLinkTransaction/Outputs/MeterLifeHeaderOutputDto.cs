@@ -20,5 +20,9 @@
         public string MinLifeText { get; set; }
 
         public int IncalculableCount { get; set; }
+
+        public int? DomesticCount { get; set; }
+        public int? CommercialCount { get; set; }
+        public int? OtherCount { get; set; }
     }
 }

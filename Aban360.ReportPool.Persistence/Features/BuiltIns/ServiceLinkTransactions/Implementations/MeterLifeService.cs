@@ -19,11 +19,6 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
         {
         }
 
-        public async Task TruncateTable()
-        {
-            string query = GetTruncateQuery();
-            await _sqlReportConnection.ExecuteAsync(query);
-        }
         public async Task<ReportOutput<MeterLifeHeaderOutputDto, MeterLifeDataOutputDto>> Get(MeterLifeInputDto input)
         {
             string query = GetFromMeterLifeQuery();
@@ -74,34 +69,30 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
 
             return result;
         }
-        public async Task Insert(IEnumerable<MeterLifeCalculationOutputDto> input)
+        public async Task ReplaceAll(IEnumerable<MeterLifeCalculationOutputDto> input)
         {
-            var dataTable = GetDataTable(input);
+            using DataTable dataTable = GetDataTable(input);
             using SqlConnection sqlConnection = new(_sqlReportConnection.ConnectionString);
             await sqlConnection.OpenAsync();
-            using SqlBulkCopy bulkCopy = new(sqlConnection);
+            using SqlTransaction transaction = sqlConnection.BeginTransaction();
+            using SqlBulkCopy bulkCopy = new(sqlConnection, SqlBulkCopyOptions.Default, transaction);
             bulkCopy.DestinationTableName = "[CustomerWarehouse].dbo.MeterLife";
 
-            bulkCopy.ColumnMappings.Add("ZoneId", "ZoneId");
-            bulkCopy.ColumnMappings.Add("ZoneTitle", "ZoneTitle");
-            bulkCopy.ColumnMappings.Add("CustomerNumber", "CustomerNumber");
-            bulkCopy.ColumnMappings.Add("BillId", "BillId");
-            bulkCopy.ColumnMappings.Add("BranchTypeId", "BranchTypeId");
-            bulkCopy.ColumnMappings.Add("UsageId", "UsageId");
-            bulkCopy.ColumnMappings.Add("UsageTitle", "UsageTitle");
-            bulkCopy.ColumnMappings.Add("LifeInDay", "LifeInDay");
-            bulkCopy.ColumnMappings.Add("LifeText", "LifeText");
-            bulkCopy.ColumnMappings.Add("WaterDiameterId", "WaterDiameterId");
-            bulkCopy.ColumnMappings.Add("WaterDiameterTitle", "WaterDiameterTitle"); 
-                                                
+            foreach (DataColumn column in dataTable.Columns)
+            {
+                bulkCopy.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+            }
+
             bulkCopy.BatchSize = 10000;
             bulkCopy.BulkCopyTimeout = 0;
 
+            await sqlConnection.ExecuteAsync("TRUNCATE TABLE CustomerWarehouse.dbo.MeterLife;", transaction: transaction);
             await bulkCopy.WriteToServerAsync(dataTable);
+            await transaction.CommitAsync();
         }
-        private DataTable GetDataTable(IEnumerable<MeterLifeCalculationOutputDto> input)
+        private static DataTable GetDataTable(IEnumerable<MeterLifeCalculationOutputDto> input)
         {
-            var table = new DataTable();
+            DataTable table = new();
 
             table.Columns.Add("ZoneId", typeof(int));
             table.Columns.Add("ZoneTitle", typeof(string));
@@ -114,22 +105,27 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
             table.Columns.Add("LifeText", typeof(string));
             table.Columns.Add("WaterDiameterId", typeof(int));
             table.Columns.Add("WaterDiameterTitle", typeof(string));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.DomesticCount), typeof(int));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.CommercialCount), typeof(int));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.OtherCount), typeof(int));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.ContractualCapacity), typeof(int));
 
-            foreach (var x in input)
+            foreach (MeterLifeCalculationOutputDto x in input)
             {
                 table.Rows.Add(
                     x.ZoneId, x.ZoneTitle,
                     x.CustomerNumber, x.BillId,
                     x.BranchTypeId, x.UsageId, x.UsageTitle,
                     x.LifeInDay, x.LifeText,
-                    x.WaterDiameterId, x.WaterDiameterTitle
+                    x.WaterDiameterId, x.WaterDiameterTitle,
+                    x.DomesticCount, x.CommercialCount, x.OtherCount, x.ContractualCapacity
                 );
             }
 
             return table;
         }
 
-        private string GetFromClientTableQuery()
+        private static string GetFromClientTableQuery()
         {
             return @"SELECT 
                         c.ZoneId,
@@ -142,7 +138,11 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                         c.WaterInstallDate AS WaterInstallationDateJalali,
                         m.LatestChangeDateJalali,
 						c.WaterDiameterId,
-						c.WaterDiameterTitle
+						c.WaterDiameterTitle,
+                        c.DomesticCount,
+                        c.CommercialCount,
+                        c.OtherCount,
+                        c.ContractCapacity AS ContractualCapacity
                     FROM CustomerWarehouse.dbo.Clients c
                     OUTER APPLY
                     (
@@ -168,11 +168,6 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
 	                    @ToLifeInDay IS NULL OR
 	                   (m.LifeInDay>@FromLifeInDay and m.LifeInDay<=@toLifeInDay))
                     Order By m.ZoneTitle ASC";
-        }
-        private string GetTruncateQuery()
-        {
-            string query = "TRUNCATE TABLE CustomerWarehouse.dbo.MeterLife;";
-            return query;
         }
         private string GetSummaryQuery()
         {

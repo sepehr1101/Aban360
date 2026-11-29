@@ -9,6 +9,8 @@ using Aban360.Api.Controllers.V1.ReportPool.FlatReports;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Extensions;
+using Aban360.Common.Literals;
+using Aban360.ReportPool.Domain.Features.BuiltIns.ServiceLinkTransaction.Outputs;
 using Aban360.CommunicationPool.Domain.Features.Hubs.Dto.Commands;
 using Aban360.ReportPool.Application.Features.FlatReports.Services;
 
@@ -128,6 +130,31 @@ public sealed class ExistingScenariosTests
                 new ReportHeader { Name = "تست" }, new[] { new ReportRow { BillId = "1" } }, "هم‌نام/همزمان:*?")));
             Check(files.Distinct().Count() == 2 && files.All(File.Exists),
                 "Concurrent reports with the same title get distinct safe filenames");
+
+            MeterLifeDataOutputDto meterLifeRow = new()
+            {
+                DomesticCount = 2,
+                CommercialCount = 0,
+                OtherCount = 4,
+                ContractualCapacity = 125
+            };
+            using System.Text.Json.JsonDocument meterLifeJson = System.Text.Json.JsonDocument.Parse(
+                System.Text.Json.JsonSerializer.Serialize(meterLifeRow, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+            Check(meterLifeJson.RootElement.GetProperty("domesticCount").GetInt32() == 2
+                && meterLifeJson.RootElement.GetProperty("commercialCount").GetInt32() == 0
+                && meterLifeJson.RootElement.GetProperty("otherCount").GetInt32() == 4
+                && meterLifeJson.RootElement.GetProperty("contractualCapacity").GetInt32() == 125,
+                "Meter life JSON includes the four warehouse values");
+
+            string meterLifePath = await ExcelManagement.ExportToExcelAsync(
+                new MeterLifeHeaderOutputDto(), new[] { meterLifeRow }, "MeterLife");
+            IDictionary<string, object> meterLifeExcel = (IDictionary<string, object>)MiniExcelLibs.MiniExcel
+                .Query(meterLifePath, useHeaderRow: true, sheetName: ExceptionLiterals.Page(1)).Single();
+            Check(Convert.ToInt32(meterLifeExcel["تعداد آحاد مسکونی"]) == 2
+                && meterLifeExcel["تعداد آحاد تجاری"] is object commercialCount && Convert.ToInt32(commercialCount) == 0
+                && Convert.ToInt32(meterLifeExcel["تعداد سایر واحدها"]) == 4
+                && Convert.ToInt32(meterLifeExcel["ظرفیت قراردادی"]) == 125,
+                "Meter life Excel includes numeric values under the four Persian headers");
 
             var downloadHandler = Proxy.For<IServerReportsService>((_, _) => Task.FromResult(
                 new ServerReportsGetFilePathDto { Id = report.Id, ReportPath = report.ReportPath! }));

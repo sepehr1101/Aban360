@@ -15,5 +15,9 @@
         public string? LifeText { get; set; }
         public int WaterDiameterId { get; set; }
         public string WaterDiameterTitle { get; set; }
+        public int? DomesticCount { get; set; }
+        public int? CommercialCount { get; set; }
+        public int? OtherCount { get; set; }
+        public int? ContractualCapacity { get; set; }
     }
 }

@@ -8,7 +8,6 @@ using Aban360.UserPool.Domain.Features.Ticketing.Dto.Commands;
 using Aban360.UserPool.Persistence.Contexts.UnitOfWork;
 using Microsoft.AspNetCore.Mvc;
 using Aban360.UserPool.Domain.Features.Ticketing.Dto.Queries;
-using Aban360.Api.Filters;
 
 namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
 {

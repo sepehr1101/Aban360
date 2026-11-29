@@ -18,12 +18,11 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.ServiceLinkTransacti
 
         public async Task Handle(CancellationToken cancellationToken)
         {
-            await _meterLifeService.TruncateTable();
             IEnumerable<MeterLifeCalculationOutputDto> result = await _meterLifeService.GetFromClient();
             result.NotNullNorEmpty(nameof(result));
             IEnumerable<MeterLifeCalculationOutputDto> meterLif = CalcDistance(result);
             meterLif.NotNullNorEmpty(nameof(meterLif));
-            await _meterLifeService.Insert(meterLif);
+            await _meterLifeService.ReplaceAll(meterLif);
         }
         private IEnumerable<MeterLifeCalculationOutputDto> CalcDistance(IEnumerable<MeterLifeCalculationOutputDto> input)
         {
