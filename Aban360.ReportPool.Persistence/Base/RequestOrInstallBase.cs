@@ -172,6 +172,9 @@ namespace Aban360.ReportPool.Persistence.Base
         internal string GetGroupedByUsageGroupQuery(bool isWater, InstallOrRequestOrInstallDepartmentEnum inputEnum)
         {
             QueryParams queryParams = GetQueryParams(isWater, inputEnum);
+            string contractualCapacityColumn = inputEnum == InstallOrRequestOrInstallDepartmentEnum.Install
+                ? "SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity,"
+                : string.Empty;
             return $@";WITH CTE AS
                     (
 	                    SELECT 
@@ -192,6 +195,7 @@ namespace Aban360.ReportPool.Persistence.Base
 	                    MAX(t46.C2) AS RegionTitle,
                         u2.Title ItemTitle,
                         COUNT(1) AS CustomerCount,
+                        {contractualCapacityColumn}
 	                    SUM(IIF((c.DomesticCount+c.CommercialCount +c.OtherCount=0) ,1, (c.DomesticCount+c.CommercialCount +c.OtherCount))) AS TotalUnit,
 	                    SUM(ISNULL(c.CommercialCount, 0)) AS CommercialUnit,
                         SUM(ISNULL(c.DomesticCount, 0)) AS DomesticUnit,

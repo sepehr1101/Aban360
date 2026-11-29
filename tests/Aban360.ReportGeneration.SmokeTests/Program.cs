@@ -102,6 +102,14 @@ public sealed class ExistingScenariosTests
             Check(summary.Handler.SummaryCalls == 1 && summary.Notifications.Count == 1,
                 "Explicit alternate handler method works alongside overloaded Handle methods");
 
+            using var queuedBeforeRowTypeChange = new Pipeline();
+            await queuedBeforeRowTypeChange.Enqueue(new ReportInput { BillId = "older-job", Count = 1 });
+            queuedBeforeRowTypeChange.Record.DataType = typeof(object).FullName!;
+            await queuedBeforeRowTypeChange.Execute();
+            Check(File.Exists(queuedBeforeRowTypeChange.Record.ReportPath) &&
+                queuedBeforeRowTypeChange.Handler.Calls == 1,
+                "A queued report can run after its data row type is replaced with a derived type");
+
             foreach (string scenario in new[] { "handler", "null", "type", "method", "save" })
             {
                 using var broken = new Pipeline();

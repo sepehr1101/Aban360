@@ -18,12 +18,12 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
         {
         }
 
-        public async Task<ReportOutput<SewageWaterInstallationSummaryHeaderOutputDto, SewageWaterInstallationSummaryDataOutputDto>> Get(SewageWaterInstallationByUsageGroupInputDto input)
+        public async Task<ReportOutput<SewageWaterInstallationSummaryHeaderOutputDto, SewageWaterInstallationSummaryByUsageGroupDataOutputDto>> Get(SewageWaterInstallationByUsageGroupInputDto input)
         {
             string reportTitle = (input.IsWater ? ReportLiterals.WaterInstallationSummary : ReportLiterals.SewageInstallationSummary) + ReportLiterals.ByUsageGroup;
             string query = GetGroupedByUsageGroupQuery(input.IsWater, InstallOrRequestOrInstallDepartmentEnum.Install);
 
-            IEnumerable<SewageWaterInstallationSummaryDataOutputDto> installationData = await _sqlReportConnection.QueryAsync<SewageWaterInstallationSummaryDataOutputDto>(query, input);
+            IEnumerable<SewageWaterInstallationSummaryByUsageGroupDataOutputDto> installationData = await _sqlReportConnection.QueryAsync<SewageWaterInstallationSummaryByUsageGroupDataOutputDto>(query, input);
             SewageWaterInstallationSummaryHeaderOutputDto installationHeader = new SewageWaterInstallationSummaryHeaderOutputDto()
             {
                 FromDateJalali = input.FromDateJalali,
@@ -52,7 +52,7 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                 Field5 = installationData?.Sum(i => i.Field5) ?? 0,
                 MoreThan6 = installationData?.Sum(i => i.MoreThan6) ?? 0,
             };
-            var result = new ReportOutput<SewageWaterInstallationSummaryHeaderOutputDto, SewageWaterInstallationSummaryDataOutputDto>
+            ReportOutput<SewageWaterInstallationSummaryHeaderOutputDto, SewageWaterInstallationSummaryByUsageGroupDataOutputDto> result = new ReportOutput<SewageWaterInstallationSummaryHeaderOutputDto, SewageWaterInstallationSummaryByUsageGroupDataOutputDto>
                 (reportTitle, installationHeader, installationData);
 
             return result;

@@ -27,6 +27,10 @@
         public string SurName { get; set; }
         public string FullName { get; set; }
         public string UsageTitle { get; set; }
+        public int DomesticCount { get; set; }
+        public int CommercialCount { get; set; }
+        public int OtherCount { get; set; }
+        public long TotalUnit { get; set; }
         public string BranchTypeTitle { get; set; }
         public string PhoneNumber { get; set; }
         public string MobileNumber { get; set; }

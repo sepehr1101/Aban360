@@ -157,6 +157,11 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.WaterTransactions.Imp
 						c.SureName SurName,
 						(c.FirstName +' '+ c.SureName) FullName,
 						c.UsageTitle,
+						ISNULL(c.DomesticCount, 0) DomesticCount,
+						ISNULL(c.CommercialCount, 0) CommercialCount,
+						ISNULL(c.OtherCount, 0) OtherCount,
+						CONVERT(bigint, ISNULL(c.DomesticCount, 0)) +
+							ISNULL(c.CommercialCount, 0) + ISNULL(c.OtherCount, 0) TotalUnit,
 						c.BranchType BranchTypeTitle,
 						c.Address,
 						c.PhoneNo PhoneNumber,
@@ -173,7 +178,8 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.WaterTransactions.Imp
 					Left Join [Db70].dbo.t46 t46
 						ON t46.C0=t51.C1
 					Where 
-						c.ToDayJalali IS NULL ";
+						c.ToDayJalali IS NULL AND
+						(c.DeletionStateId IS NULL OR c.DeletionStateId <> 5) ";
         }
     }
 }

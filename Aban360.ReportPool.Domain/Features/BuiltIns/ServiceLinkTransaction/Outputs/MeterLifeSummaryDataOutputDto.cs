@@ -15,5 +15,10 @@
         public int Between35_40Year { get; set; }
         public int Between40_45Year { get; set; }
         public int MoreThan45Year { get; set; }
+        public long DomesticCount { get; set; }
+        public long CommercialCount { get; set; }
+        public long OtherCount { get; set; }
+        public long TotalUnit { get; set; }
+        public long ContractualCapacity { get; set; }
     }
 }

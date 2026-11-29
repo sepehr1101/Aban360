@@ -184,7 +184,14 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                     	Count(Case When m.LifeInDay>10950 AND m.LifeInDay<=12775 Then 1 Else null End) as Between30_35Year,
                     	Count(Case When m.LifeInDay>12775 AND m.LifeInDay<=14600 Then 1 Else null End) as Between35_40Year,
                     	Count(Case When m.LifeInDay>14600 AND m.LifeInDay<=16425 Then 1 Else null End) as Between40_45Year,
-                    	Count(Case When m.LifeInDay>16425 Then 1 Else null End) as MoreThan45Year
+                        Count(Case When m.LifeInDay>16425 Then 1 Else null End) as MoreThan45Year,
+                        SUM(CONVERT(bigint, ISNULL(m.DomesticCount, 0))) AS DomesticCount,
+                        SUM(CONVERT(bigint, ISNULL(m.CommercialCount, 0))) AS CommercialCount,
+                        SUM(CONVERT(bigint, ISNULL(m.OtherCount, 0))) AS OtherCount,
+                        SUM(CONVERT(bigint, ISNULL(m.DomesticCount, 0))) +
+                        SUM(CONVERT(bigint, ISNULL(m.CommercialCount, 0))) +
+                        SUM(CONVERT(bigint, ISNULL(m.OtherCount, 0))) AS TotalUnit,
+                        SUM(CONVERT(bigint, ISNULL(m.ContractualCapacity, 0))) AS ContractualCapacity
                     From CustomerWarehouse.dbo.MeterLife m
                     Join [Db70].dbo.T51 t51
                     	On t51.C0=m.ZoneId
