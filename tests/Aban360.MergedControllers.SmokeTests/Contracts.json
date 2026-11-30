@@ -9631,6 +9631,47 @@
   },
   {
     "Project": "Api",
+    "Route": "v1/meter-reading/android-backup",
+    "Verbs": [
+      "POST"
+    ],
+    "Action": "UploadAndroidBackup",
+    "Parameters": [
+      "IFormFile file:False:required:NotNull:FormFile",
+      "IWebHostEnvironment environment:False:required:NotNull:Services",
+      "CancellationToken cancellationToken:False:required:NotNull:Special"
+    ],
+    "ReturnType": "Task\u003CIActionResult\u003E",
+    "Responses": [
+      "200:ApiResponseEnvelope\u003CString\u003E",
+      "400:ApiResponseEnvelope\u003CObject\u003E"
+    ],
+    "Authorization": [
+      "||"
+    ],
+    "Anonymous": false,
+    "RequiresAuthorization": true,
+    "Permission": null,
+    "Filters": [
+      "ConsumesAttribute:multipart/form-data|[]:",
+      "DebuggerStepThroughAttribute::",
+      "ProducesResponseTypeAttribute:ApiResponseEnvelope\u003CObject\u003E|400:",
+      "ProducesResponseTypeAttribute:ApiResponseEnvelope\u003CString\u003E|200:",
+      "RequestFormLimitsAttribute::MultipartBodyLengthLimit=27262976",
+      "RequestSizeLimitAttribute:27262976:"
+    ],
+    "ContentTypes": [
+      "multipart/form-data"
+    ],
+    "Shapes": [
+      "input:environment:IWebHostEnvironment",
+      "input:file:IFormFile",
+      "output:200:ApiResponseEnvelope\u003CString\u003E{data:String:Nullable:;errors:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:;httpStatusCode:Int32:NotNull:;meta:ApiMeta{nextAction:String:NotNull:;serverDateTime:DateTime:NotNull:}:NotNull:;success:Boolean:NotNull:;successMessage:String:Nullable:;warnings:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:}",
+      "output:400:ApiResponseEnvelope\u003CObject\u003E{data:Object:Nullable:;errors:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:;httpStatusCode:Int32:NotNull:;meta:ApiMeta{nextAction:String:NotNull:;serverDateTime:DateTime:NotNull:}:NotNull:;success:Boolean:NotNull:;successMessage:String:Nullable:;warnings:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:}"
+    ]
+  },
+  {
+    "Project": "Api",
     "Route": "v1/meter-reading/finish",
     "Verbs": [
       "POST"

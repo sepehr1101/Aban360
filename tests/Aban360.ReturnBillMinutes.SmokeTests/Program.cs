@@ -102,7 +102,10 @@ public sealed class ExistingScenariosTests
             Check(true, "Missing counter rejects allocation instead of returning zero");
         }
         if (args.Contains("--sql-integration"))
+        {
             await SqlIntegrationChecks.Run(Check);
+            await SqlBalanceIntegrationChecks.Run(Check);
+        }
         else
             Console.WriteLine("SQL Server concurrency/rollback checks were not requested.");
         Console.WriteLine($"{checks} checks passed.");

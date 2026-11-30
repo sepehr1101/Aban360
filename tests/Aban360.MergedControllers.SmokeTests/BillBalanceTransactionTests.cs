@@ -1,0 +1,318 @@
+using System.Net;
+using System.Reflection;
+using Aban360.Common.ApplicationUser;
+using Aban360.Common.BaseEntities;
+using Aban360.Common.Exceptions;
+using Aban360.Common.Literals;
+using Aban360.OldCalcPool.Domain.Constants;
+using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
+using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Input;
+using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output;
+using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Commands;
+using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries;
+using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Queries;
+using Aban360.ReportPool.Domain.Features.InvoiceInfo.Dto;
+using Aban360.UserPool.Domain.Features.Auth.Entities;
+using FluentValidation;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
+using Xunit;
+using ReportZoneAndCustomer = Aban360.ReportPool.Domain.Features.Transactions.ZoneIdAndCustomerNumberOutputDto;
+
+public sealed class BillBalanceTransactionTests
+{
+    private const int Zone = 131302;
+    private const int Customer = 42;
+    private const string BillId = "1234567890123";
+    private const int Amount = 123450;
+
+    [Theory]
+    [InlineData("confirm", -Amount)]
+    [InlineData("remove-return", Amount)]
+    [InlineData("remove-bill", -Amount)]
+    [InlineData("issue-bill", Amount)]
+    [InlineData("issue-free", Amount)]
+    public async Task BothBalancesReceiveTheSameDeltaAndEveryWriteSharesTheTransaction(string operation, int delta)
+    {
+        AuxiliarySqlState state = CreateState();
+        await Execute(state, operation);
+
+        AssertCommittedBalances(state, delta);
+        if (operation == "remove-bill")
+            Assert.Contains(state.Report.Commands, command => command.Sql.Contains(".dbo.Hbedbes", StringComparison.OrdinalIgnoreCase));
+        else if (operation is "confirm" or "remove-return")
+            Assert.Contains(state.Report.Commands, command => IsAtlasAutoBack(command.Sql));
+        else
+        {
+            Assert.Contains("[131302].dbo.bed_bes", state.Report.Commands[0].Sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("[CustomerWarehouse].dbo.Bills", state.Report.Commands[1].Sql, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(17, state.Report.Commands[1].Parameters["BedBesId"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("confirm")]
+    [InlineData("remove-return")]
+    [InlineData("remove-bill")]
+    [InlineData("issue-bill")]
+    [InlineData("issue-free")]
+    public async Task FailureAtEitherBalanceOrAtTheFinalWritePreventsCommit(string operation)
+    {
+        AuxiliarySqlState successful = CreateState();
+        await Execute(successful, operation);
+        int warehouseWrite = successful.Report.Commands.FindIndex(command => IsWarehouseBalance(command.Sql)) + 1;
+        int regionalWrite = successful.Report.Commands.FindIndex(command => IsRegionalBalance(command.Sql)) + 1;
+        Assert.True(warehouseWrite > 0 && regionalWrite > 0);
+
+        foreach (int failedStep in new[] { warehouseWrite, regionalWrite, successful.Report.Commands.Count })
+        {
+            AuxiliarySqlState failed = CreateState();
+            failed.Report.Mode = "failure";
+            failed.Report.At = failedStep;
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => Execute(failed, operation));
+
+            Assert.Equal("sql-step-failed", error.Message);
+            Assert.Equal(failedStep, failed.Report.Commands.Count);
+            Assert.All(failed.Report.Commands, command => Assert.True(command.SameTransaction));
+            Assert.False(failed.Report.Committed);
+            Assert.True(failed.Report.TransactionDisposed);
+            Assert.True(failed.Report.ConnectionDisposed);
+            if (operation is "issue-bill" or "issue-free")
+                Assert.Contains("Rollback", failed.Report.Events);
+        }
+    }
+
+    [Theory]
+    [InlineData("confirm", true)]
+    [InlineData("remove-return", true)]
+    [InlineData("remove-bill", false)]
+    public async Task ASecondBalanceUpdatingZeroRowsDisposesTheTransactionWithoutCommitting(string operation, bool failRegional)
+    {
+        AuxiliarySqlState state = CreateState();
+        Func<string, int> defaultRows = state.Report.AffectedRows!;
+        state.Report.AffectedRows = sql => (failRegional ? IsRegionalBalance(sql) : IsWarehouseBalance(sql)) ? 0 : defaultRows(sql);
+
+        await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Execute(state, operation));
+        Assert.Contains(state.Report.Commands, command => IsRegionalBalance(command.Sql));
+        Assert.Contains(state.Report.Commands, command => IsWarehouseBalance(command.Sql));
+        Assert.False(state.Report.Committed);
+        Assert.True(state.Report.TransactionDisposed);
+    }
+
+    [Theory]
+    [InlineData(false, 0, false)]
+    [InlineData(false, 63, false)]
+    [InlineData(false, 64, true)]
+    [InlineData(true, 0, false)]
+    public async Task RepeatedSystemReturnHonorsAdminAndActiveRole64(bool admin, int roleId, bool expired)
+    {
+        AuxiliarySqlState state = CreateState();
+        AppUserManual user = new() { IsAdmin = admin };
+        UserRole[] roles = roleId == 0 ? [] : [new() { RoleId = roleId, Role = new Role { ValidTo = expired ? new DateTime(2020, 1, 1) : null } }];
+
+        if (admin)
+        {
+            await Execute(state, "confirm", user: user, roles: roles, previouslyReturned: true);
+            AssertCommittedBalances(state, -Amount);
+        }
+        else
+        {
+            ReturnedBillException error = await Assert.ThrowsAsync<ReturnedBillException>(
+                () => Execute(state, "confirm", user: user, roles: roles, previouslyReturned: true));
+            Assert.Equal(ExceptionLiterals.InvalidBillIdToReturn, error.Message);
+            Assert.Empty(state.Report.Events);
+        }
+    }
+
+    [Fact]
+    public async Task ActiveRole64CanReturnAnAlreadyReturnedBill()
+    {
+        AuxiliarySqlState state = CreateState();
+        await Execute(state, "confirm", roles: [new UserRole { RoleId = 64, Role = new Role() }], previouslyReturned: true);
+        AssertCommittedBalances(state, -Amount);
+    }
+
+    [Fact]
+    public async Task AConfirmedRequestCannotBeConfirmedAgainEvenByAnAdmin()
+    {
+        AuxiliarySqlState state = CreateState();
+        ReturnedBillException error = await Assert.ThrowsAsync<ReturnedBillException>(
+            () => Execute(state, "confirm", user: new AppUserManual { IsAdmin = true }, previouslyConfirmed: true));
+        Assert.Equal(ExceptionLiterals.InvalidReturnDuplicate, error.Message);
+        Assert.Empty(state.Report.Events);
+    }
+
+    [Theory]
+    [InlineData(WaterReturnTransactionKind.SystemReturn)]
+    [InlineData(WaterReturnTransactionKind.ManualReturn)]
+    [InlineData(WaterReturnTransactionKind.PositiveModification)]
+    public async Task OnlySystemReturnRequiresMatchingRegionalAndWarehouseRows(WaterReturnTransactionKind kind)
+    {
+        AuxiliarySqlState state = CreateState();
+        if (kind == WaterReturnTransactionKind.SystemReturn)
+        {
+            ReturnedBillException error = await Assert.ThrowsAsync<ReturnedBillException>(
+                () => Execute(state, "confirm", kind: kind, mismatch: true));
+            Assert.Equal(ExceptionLiterals.InvalidBillIdToReturn, error.Message);
+            Assert.Empty(state.Report.Events);
+        }
+        else
+        {
+            await Execute(state, "confirm", kind: kind, mismatch: true, previouslyReturned: true);
+            AssertCommittedBalances(state, -Amount);
+        }
+    }
+
+    private static AuxiliarySqlState CreateState()
+    {
+        AuxiliarySqlState state = new();
+        state.Report.RequireSameConnection = true;
+        state.Report.AffectedRows = sql => IsAtlasAutoBack(sql) ? 3 : 1;
+        return state;
+    }
+
+    private static bool IsAtlasAutoBack(string sql) =>
+        sql.Contains("[Atlas].dbo.AutoBack", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsWarehouseBalance(string sql) =>
+        sql.Contains("CustomerWarehouse.dbo.WaterDebt", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsRegionalBalance(string sql) =>
+        sql.TrimStart().StartsWith("Update [131302].dbo.members", StringComparison.OrdinalIgnoreCase) &&
+        sql.Contains("bed_bes", StringComparison.OrdinalIgnoreCase);
+
+    private static void AssertCommittedBalances(AuxiliarySqlState state, int delta)
+    {
+        Dictionary<string, object> warehouse = Assert.Single(state.Report.Commands, command => IsWarehouseBalance(command.Sql)).Parameters;
+        Dictionary<string, object> regional = Assert.Single(state.Report.Commands, command => IsRegionalBalance(command.Sql)).Parameters;
+        Assert.Equal(BillId, warehouse["billId"]);
+        Assert.Equal(Zone, regional["ZoneId"]);
+        Assert.Equal(Customer, regional["CustomerNumber"]);
+        Assert.Equal(delta, Convert.ToInt64(warehouse["amount"]));
+        Assert.Equal(delta, Convert.ToInt64(regional["amount"]));
+        Assert.All(state.Report.Commands, command => Assert.True(command.SameTransaction));
+        Assert.True(state.Report.Committed);
+        Assert.True(state.Report.Events.IndexOf("Commit") > state.Report.Events.IndexOf("Execute" + state.Report.Commands.Count));
+        Assert.Empty(state.Main.Commands);
+    }
+
+    private static async Task Execute(AuxiliarySqlState state, string operation,
+        AppUserManual? user = null, UserRole[]? roles = null, bool previouslyReturned = false,
+        bool previouslyConfirmed = false, bool mismatch = false, WaterReturnTransactionKind kind = WaterReturnTransactionKind.SystemReturn)
+    {
+        RepairGetDto repair = new()
+        {
+            Id = 17, Town = Zone, Radif = Customer, Baha = Amount, JalaseNo = 111,
+            PriDate = "1405/01/01", TodayDate = "1405/02/01", DateBed = "1405/02/02",
+        };
+        AutoBackGetByBargeDto[] atlasRows = Enumerable.Range(1, 3).Select(index => new AutoBackGetByBargeDto
+        {
+            Id = index, Town = Zone, Radif = Customer, JalaseNo = repair.JalaseNo, Baha = Amount,
+            IsConfirmed = previouslyConfirmed, TransactionKind = kind,
+        }).ToArray();
+        MemberInfoGetDto member = new() { ZoneId = Zone, CustomerNumber = Customer, BillId = BillId, ZoneTitle = "Test zone" };
+        HttpContextAccessor context = new() { HttpContext = new DefaultHttpContext() };
+        context.HttpContext.Connection.RemoteIpAddress = IPAddress.Loopback;
+
+        object Resolve(ParameterInfo parameter)
+        {
+            Type type = parameter.ParameterType;
+            if (type == typeof(IHttpContextAccessor)) return context;
+            if (type == typeof(IConfiguration)) return new ConfigurationBuilder().Build();
+            if (type == typeof(IValidator<WaterReturedRemoveInputDto>)) return new InlineValidator<WaterReturedRemoveInputDto>();
+            return BillingQueryStub.For(type, method => method.Name switch
+            {
+                "IsUserInZone" => Task.FromResult<IEnumerable<int>>([Zone]),
+                "IsOperationValid" => Task.FromResult(true),
+                "GetAfterDate" => Task.FromResult(0),
+                "GetIncludeRoles" => Task.FromResult<ICollection<UserRole>>(roles ?? []),
+                "GetByConfirmNumber" when type.Name == "IAutoBackQueryService" => Task.FromResult<IEnumerable<AutoBackGetByBargeDto>>(atlasRows),
+                "GetByConfirmNumber" => Task.FromResult(repair),
+                "Get" when type.Name == "IRepairQueryService" => Task.FromResult(repair),
+                "Get" when type.Name == "ICommonMemberQueryService" => Task.FromResult(member),
+                "Get" when type.Name == "IBedBesQueryService" => Task.FromResult<IEnumerable<BedBesCreateDto>>(
+                    [new BedBesCreateDto { Id = 16, Town = Zone, Radif = Customer, Del = true }]),
+                "GetByDateInterval" => Task.FromResult<IEnumerable<BedBesWithDelOutputDto>>(
+                    [new BedBesWithDelOutputDto { Id = 16, IsReturned = previouslyReturned }]),
+                "GetReturnedId" => Task.FromResult<IEnumerable<BillsOldDbDelUpdateDto>>(mismatch
+                    ? [] : [new BillsOldDbDelUpdateDto(16, Zone, Customer, 1, previouslyReturned || operation == "remove-return")]),
+                "GetReturnedBill" => Task.FromResult(new BillsOldDbDelUpdateDto(17, Zone, Customer, 2, false)),
+                "GetZoneIdAndCustomerNumber" => Task.FromResult(new ReportZoneAndCustomer(Zone, Customer)),
+                "GetToRemove" => Task.FromResult(new RemoveBillDataInputDto
+                {
+                    Id = 17, ZoneId = Zone, CustomerNumber = Customer, BillId = BillId, Baha = Amount,
+                    PreviousDateJalali = repair.PriDate, CurrentDateJalali = repair.TodayDate, RegisterDateJalali = repair.DateBed,
+                }),
+                "GetPrevious" => Task.FromResult(new BedBesWithConsumptionOutputDto
+                {
+                    ZoneId = Zone, CustomerNumber = Customer, CurrentDateJalali = repair.PriDate,
+                }),
+                _ => throw new InvalidOperationException($"Unexpected test dependency: {type.Name}.{method.Name}")
+            });
+        }
+
+        T Handler<T>()
+        {
+            ConstructorInfo constructor = typeof(T).GetConstructors().Single();
+            return (T)constructor.Invoke(constructor.GetParameters().Select(Resolve).ToArray());
+        }
+
+        WorkflowRecordingConnectionBase.Current.Value = state;
+        try
+        {
+            user ??= new AppUserManual();
+            switch (operation)
+            {
+                case "confirm":
+                    await Handler<ReturnTransactionFixture.ReturnBillSetConfirmHandler>().Handle(
+                        new ReturnBillSetConfirmInputDto { ConfirmedNumber = 111, IsConfirmed = true }, user, CancellationToken.None);
+                    break;
+                case "remove-return":
+                    await Handler<ReturnTransactionFixture.ReturnedBillRemoveHandler>().Handle(
+                        new WaterReturedRemoveInputDto { ZoneId = Zone, CustomerNumber = Customer, Id = 17, BillId = BillId },
+                        user, CancellationToken.None);
+                    break;
+                case "remove-bill":
+                    await Handler<ReturnTransactionFixture.BillRemovalService>().RemoveBillAsync(
+                        new RemoveBillInputDto { Id = 17, BillId = BillId }, user, CancellationToken.None);
+                    break;
+                case "issue-bill":
+                case "issue-free":
+                    ReturnTransactionFixture.BillGenerationService service = Handler<ReturnTransactionFixture.BillGenerationService>();
+                    string methodName = operation == "issue-free" ? "FreeGenerateBillExecSql" : "GenerateBillSqlCommands";
+                    MethodInfo write = service.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic)!;
+                    await (Task)write.Invoke(service,
+                    [
+                        new ZoneIdAndCustomerNumber(Zone, Customer),
+                        new BedBesCreateDto { Town = Zone, Radif = Customer, Baha = Amount, ShGhabs1 = BillId, TodayDate = repair.TodayDate },
+                        new KasrHaDto(),
+                        new ContorUpdateDto { ZoneId = Zone, CustomerNumber = Customer, CurrentDateJalali = repair.TodayDate },
+                        new AbBahaCalculationDetails(),
+                        user, 0, "Test bill",
+                    ])!;
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(operation));
+            }
+        }
+        finally
+        {
+            WorkflowRecordingConnectionBase.Current.Value = null;
+        }
+    }
+
+}
+
+public class BillingQueryStub : DispatchProxy
+{
+    private Func<MethodInfo, object> respond = null!;
+
+    internal static object For(Type contract, Func<MethodInfo, object> respond)
+    {
+        BillingQueryStub proxy = (BillingQueryStub)Create(contract, typeof(BillingQueryStub));
+        proxy.respond = respond;
+        return proxy;
+    }
+
+    protected override object Invoke(MethodInfo? targetMethod, object?[]? args) => respond(targetMethod!);
+}

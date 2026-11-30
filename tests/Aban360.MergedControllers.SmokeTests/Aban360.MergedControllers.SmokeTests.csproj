@@ -73,6 +73,33 @@
     <None Update="SalesReportsConsumers.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="ServiceConsolidationSalesReports.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <ReturnTransactionSource Include="../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnBillSetConfirmHandler.cs;../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnedBillRemoveHandler.cs">
+      <SourceNamespace>Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Implementations</SourceNamespace>
+    </ReturnTransactionSource>
+    <ReturnTransactionSource Include="../../Aban360.OldCalcPool.Application/Features/Processing/Services/BillRemovalService.cs;../../Aban360.OldCalcPool.Application/Features/Processing/Services/BillGenerationService.cs">
+      <SourceNamespace>Aban360.OldCalcPool.Application.Features.Processing.Services</SourceNamespace>
+    </ReturnTransactionSource>
+    <ReturnTransactionSource Include="../../Aban360.CalculationPool.Application/Features/Sale/Handlers/Commands/Implementations/TankerDeleteHandler.cs">
+      <SourceNamespace>Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Implementations</SourceNamespace>
+    </ReturnTransactionSource>
+    <ReturnTransactionSource Include="../../Aban360.ClaimPool.Application/Features/Request/Services/RequestRegistrationService.cs">
+      <SourceNamespace>Aban360.ClaimPool.Application.Features.Request.Services</SourceNamespace>
+      <FixtureNamespace>ClaimRegistrationFixture</FixtureNamespace>
+    </ReturnTransactionSource>
+  </ItemGroup>
+  <Target Name="GenerateReturnTransactionFixtures" BeforeTargets="CoreCompile" Outputs="$(IntermediateOutputPath)%(ReturnTransactionSource.Filename).fixture.cs">
+    <PropertyGroup>
+      <RecordingNamespace Condition="'%(ReturnTransactionSource.FixtureNamespace)' == ''">ReturnTransactionFixture</RecordingNamespace>
+      <RecordingNamespace Condition="'%(ReturnTransactionSource.FixtureNamespace)' != ''">%(ReturnTransactionSource.FixtureNamespace)</RecordingNamespace>
+      <ReturnTransactionBody>$([System.IO.File]::ReadAllText('%(ReturnTransactionSource.FullPath)'))</ReturnTransactionBody>
+      <ReturnTransactionBody>$(ReturnTransactionBody.Replace('namespace %(ReturnTransactionSource.SourceNamespace)', 'namespace $(RecordingNamespace)').Replace(': AbstractBaseConnection,', ': global::WorkflowRecordingConnectionBase,'))</ReturnTransactionBody>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)%(ReturnTransactionSource.Filename).fixture.cs" Lines="$([MSBuild]::Escape($(ReturnTransactionBody)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)%(ReturnTransactionSource.Filename).fixture.cs" />
+    </ItemGroup>
+  </Target>
   <!-- Compile the current handler and calculator with the recording connection in place of SQL Server. -->
   <Target Name="GenerateTankerConfirmationFixture" BeforeTargets="CoreCompile">
     <PropertyGroup>

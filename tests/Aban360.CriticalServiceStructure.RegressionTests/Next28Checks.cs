@@ -153,6 +153,21 @@ internal static class Next28Checks
             foreach (var cls in original.DescendantNodes().OfType<ClassDeclarationSyntax>())
             {
                 var expected = rename.Visit(cls)!;
+                if (consumer.Path == "Aban360.BrdigeApi/Controllers/V1/ServiceLinkController.cs")
+                    expected = new Rename(new Dictionary<string, string>
+                    {
+                        ["_c0_serviceLinkInquiryDetailHandler"] = "_serviceLinkInquiryDetailHandler",
+                        ["c0_serviceLinkInquiryDetailHandler"] = "serviceLinkInquiryDetailHandler",
+                        ["_c1_serviceLinkInstallmentHandler"] = "_serviceLinkInstallmentHandler",
+                        ["c1_serviceLinkInstallmentHandler"] = "serviceLinkInstallmentHandler",
+                        ["_c6_paymentInquiryHandler"] = "_paymentInquiryHandler",
+                        ["c6_paymentInquiryHandler"] = "paymentInquiryHandler",
+                        ["_c8_connectDisconnectSetResultHandler"] = "_connectDisconnectSetResultHandler",
+                        ["c8_connectDisconnectSetResultHandler"] = "connectDisconnectSetResultHandler",
+                        ["_c8_successfullyDone"] = "_successfullyDone",
+                        ["_c8_disconnectState"] = "_disconnectState",
+                        ["_c8_connectState"] = "_connectState",
+                    }).Visit(expected)!;
                 if (cls.Identifier.ValueText == "CalculationRequestController") expected = ConsolidateWorkflow((ClassDeclarationSyntax)expected);
                 if (cls.Identifier.ValueText == "MeterFlowService")
                 {

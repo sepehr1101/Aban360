@@ -178,8 +178,18 @@ public sealed class ExistingScenariosTests
         static Contract ProjectReviewedDtoChanges(Contract contract)
         {
             if (contract.Project != "Api") return contract;
+            const string sortShape = "sort:List<T><TicketSortCriterion{direction:String:Nullable:;field:String:Nullable:}>:Nullable:;";
             return contract.Route switch
             {
+                "v1/ticket-message/list" => contract with { Shapes = contract.Shapes.Select(shape =>
+                    shape.StartsWith("input:", StringComparison.Ordinal)
+                        ? shape.Replace(";ticketId:", ";" + sortShape + "ticketId:", StringComparison.Ordinal)
+                        : shape).ToArray() },
+                "v1/ticket/list" or "v1/ticket/my-list" or "v1/ticket/my-report" or "v1/ticket/report" =>
+                    contract with { Shapes = contract.Shapes.Select(shape =>
+                        shape.StartsWith("input:", StringComparison.Ordinal)
+                            ? shape.Replace(";statusId:", ";" + sortShape + "statusId:", StringComparison.Ordinal)
+                            : shape).ToArray() },
                 "v1/meter-reading/load" => contract with { Shapes = contract.Shapes.Select(ProjectReadingDetail).ToArray() },
                 "v1/meter-reading/offload" => contract with { Shapes = contract.Shapes.Select(shape =>
                     shape.Replace("trackNumber:Int64:NotNull:;x:", "trackNumber:Int64:NotNull:;traverse:String:Nullable:;x:", StringComparison.Ordinal)).ToArray() },
@@ -255,17 +265,27 @@ public sealed class ExistingScenariosTests
             using var client = app.GetTestClient();
             foreach (var contract in expected.Where(c => c.Project == project.Key))
             foreach (var verb in contract.Verbs)
-            foreach (bool signedIn in new[] { false, true })
             {
-                using var request = new HttpRequestMessage(new HttpMethod(verb), "/" + Materialize(contract.Route));
-                request.Content = new ByteArrayContent(Array.Empty<byte>());
-                request.Content.Headers.ContentType = new MediaTypeHeaderValue(contract.ContentTypes.FirstOrDefault() ?? "application/json");
-                if (signedIn) request.Headers.Add("X-Regression-User", "yes");
-                using var response = await client.SendAsync(request);
-                var status = !signedIn && contract.RequiresAuthorization ? HttpStatusCode.Unauthorized : HttpStatusCode.NoContent;
-                Check(response.StatusCode == status, $"HTTP routing/authentication changed: {Key(contract)} {verb}, signedIn={signedIn}, got {(int)response.StatusCode}");
-                if (status == HttpStatusCode.NoContent) Check(response.Headers.Contains("X-Regression-Boundary"), "A request escaped the safety boundary.");
-                httpCases++;
+                bool requiresAdmin = contract.RequiresAuthorization && contract.Authorization.Contains("|Admin|");
+                string?[] actors = requiresAdmin ? [null, "user", "admin"] : [null, "user"];
+                foreach (string? actor in actors)
+                {
+                    using HttpRequestMessage request = new(new HttpMethod(verb), "/" + Materialize(contract.Route));
+                    request.Content = new ByteArrayContent(Array.Empty<byte>());
+                    request.Content.Headers.ContentType = new MediaTypeHeaderValue(contract.ContentTypes.FirstOrDefault() ?? "application/json");
+                    if (actor is not null) request.Headers.Add("X-Regression-User", actor);
+                    using HttpResponseMessage response = await client.SendAsync(request);
+                    HttpStatusCode status = actor switch
+                    {
+                        null when contract.RequiresAuthorization => HttpStatusCode.Unauthorized,
+                        "user" when requiresAdmin => HttpStatusCode.Forbidden,
+                        _ => HttpStatusCode.NoContent,
+                    };
+                    Check(response.StatusCode == status,
+                        $"HTTP routing/authentication changed: {Key(contract)} {verb}, actor={actor ?? "anonymous"}, got {(int)response.StatusCode}");
+                    if (status == HttpStatusCode.NoContent) Check(response.Headers.Contains("X-Regression-Boundary"), "A request escaped the safety boundary.");
+                    httpCases++;
+                }
             }
         }
         checks += await WorkflowChecks.Run(descriptors["Api"]);
@@ -372,5 +392,13 @@ public class NoCalls : DispatchProxy { protected override object? Invoke(MethodI
 class SelectedTypes(Type[] types) : IApplicationFeatureProvider<ControllerFeature> { public void PopulateFeature(IEnumerable<ApplicationPart> parts, ControllerFeature feature) { for (int i = feature.Controllers.Count - 1; i >= 0; i--) if (!types.Contains(feature.Controllers[i].AsType())) feature.Controllers.RemoveAt(i); } }
 class TestAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(Request.Headers.ContainsKey("X-Regression-User") ? AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.UserData, "22222222-2222-2222-2222-222222222222") }, Scheme.Name)), Scheme.Name)) : AuthenticateResult.NoResult());
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (!Request.Headers.TryGetValue("X-Regression-User", out var actor))
+            return Task.FromResult(AuthenticateResult.NoResult());
+
+        ClaimsIdentity identity = new([new Claim(ClaimTypes.UserData, "22222222-2222-2222-2222-222222222222")], Scheme.Name);
+        if (actor == "admin") identity.AddClaim(new Claim(ClaimTypes.Role, "Admin"));
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
+    }
 }

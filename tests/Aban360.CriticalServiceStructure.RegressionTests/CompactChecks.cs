@@ -112,11 +112,32 @@ internal static class CompactChecks
                 or "Aban360.Api/Controllers/V1/ClaimPool/Land/UsageController.cs"
                 ? source.Replace("[HttpPost, HttpGet]", "[HttpPost]")
                 : source;
+            if (consumer.Path == "Aban360.Api/Controllers/V1/TaxPool/MaaherTSP/TaxController.cs")
+                contractSource = contractSource.Replace("c0_sentInvoiceHandler", "newListCreateHandler", StringComparison.Ordinal)
+                    .Replace("c1_sentInvoiceHandler", "sentInvoiceHandler", StringComparison.Ordinal)
+                    .Replace("c2_reportGenerator", "reportGenerator", StringComparison.Ordinal);
+            if (consumer.Path == "Aban360.Api/Controllers/V1/ClaimPool/Land/UsageController.cs")
+                contractSource = contractSource.Replace("c0_uow", "uow", StringComparison.Ordinal)
+                    .Replace("c1_usage", "usageHandler", StringComparison.Ordinal)
+                    .Replace("c1_reportGenerator", "reportGenerator", StringComparison.Ordinal);
             if (consumer.Path == "Aban360.Api/Controllers/V1/ClaimPool/AssessmentController.cs")
                 contractSource = System.Text.RegularExpressions.Regex.Replace(contractSource,
                     @"\[HttpPost, HttpGet\](\s*\[Route\(""~/v1/assessment/duplicate-excel/\{connectionId\}""\)\])",
                     "[HttpPost]$1")
-                    .Replace("_c1_reAssessmentRequestHandler.Handle(inputDto, userName, cancellationToken)", "_c1_reAssessmentRequestHandler.Handle(inputDto, userName, CurrentUser, cancellationToken)");
+                    .Replace("_c1_reAssessmentRequestHandler.Handle(inputDto, userName, cancellationToken)", "_c1_reAssessmentRequestHandler.Handle(inputDto, userName, CurrentUser, cancellationToken)")
+                    .Replace("c0_apkContentType", "apkContentType", StringComparison.Ordinal)
+                    .Replace("c1_backgroudJobClient", "backgroundJobClient", StringComparison.Ordinal)
+                    .Replace("c1_", "", StringComparison.Ordinal)
+                    .Replace("c2_reportGenerator", "reportGenerator", StringComparison.Ordinal)
+                    .Replace("c3_assessmentTaskHandler", "assessmentTaskHandler", StringComparison.Ordinal);
+            if (consumer.Path == "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/MeterReadingFileController.cs")
+                contractSource = contractSource.Replace("c1_meterReadingFileHandle", "meterReadingExcelFileCreateHandler", StringComparison.Ordinal)
+                    .Replace("c2_meterReadingFileHandle", "meterReadingFileCreateHandler", StringComparison.Ordinal)
+                    .Replace("c0_changeDateBatchHandler", "changeDateBatchHandler", StringComparison.Ordinal)
+                    .Replace("c1_meterReadingMultiZoneFileHandler", "meterReadingMultiZoneFileHandler", StringComparison.Ordinal)
+                    .Replace("c1_commonZoneService", "commonZoneService", StringComparison.Ordinal)
+                    .Replace("c1_reportGenerator", "reportGenerator", StringComparison.Ordinal)
+                    .Replace("c2_meterReadingUploadDbFileWithSendSmsJobService", "meterReadingUploadDbFileWithSendSmsJobService", StringComparison.Ordinal);
             if (consumer.Path == "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/Queries/MeterReadingUploadedToRegisteredController.cs")
                 contractSource = contractSource.Replace("[HttpGet, HttpPost]", "[HttpPost]");
             var expected = (CompilationUnitSyntax)new ConsumerRewrite(consumer.Bindings).Visit(Parse(contractSource))!;

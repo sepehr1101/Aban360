@@ -96,6 +96,7 @@ sealed class SqlRecording
     public IsolationLevel Isolation;
     public readonly List<string> Events = [];
     public Action<string>? Observer;
+    public Func<string, int>? AffectedRows;
     public void Record(string value) { Events.Add(value); Observer?.Invoke(value); }
     public readonly List<(string Sql, Dictionary<string, object> Parameters, bool SameTransaction)> Commands = [];
     public readonly TaskCompletionSource Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -111,7 +112,7 @@ sealed class SqlRecording
         if (step == At && Mode == "gate") await Gate.Task;
         if (step == At && Mode == "failure") throw new InvalidOperationException("sql-step-failed");
         if (step == At && Mode == "cancel") throw new OperationCanceledException();
-        return step == At && Mode == "negative" ? -1 : 1;
+        return step == At && Mode == "negative" ? -1 : AffectedRows?.Invoke(command.CommandText) ?? 1;
     }
 }
 
