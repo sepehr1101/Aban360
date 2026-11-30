@@ -26,7 +26,7 @@ public sealed class TraverseController(ITraverseService service) : BaseControlle
     }
 
     [HttpPost("create")]
-    [TypeFilter(typeof(EndpointAuthorizationFilter))]
+    //[TypeFilter(typeof(EndpointAuthorizationFilter))]
     [ProducesResponseType(typeof(ApiResponseEnvelope<int>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Create([FromBody] TraverseSaveDto input, CancellationToken cancellationToken)
     {
@@ -41,7 +41,7 @@ public sealed class TraverseController(ITraverseService service) : BaseControlle
     }
 
     [HttpPut("update/{id:int:min(1)}")]
-    [TypeFilter(typeof(EndpointAuthorizationFilter))]
+   // [TypeFilter(typeof(EndpointAuthorizationFilter))]
     [ProducesResponseType(typeof(ApiResponseEnvelope<int>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(int id, [FromBody] TraverseSaveDto input, CancellationToken cancellationToken)
     {
@@ -56,7 +56,7 @@ public sealed class TraverseController(ITraverseService service) : BaseControlle
     }
 
     [HttpDelete("delete/{id:int:min(1)}")]
-    [TypeFilter(typeof(EndpointAuthorizationFilter))]
+    //[TypeFilter(typeof(EndpointAuthorizationFilter))]
     [ProducesResponseType(typeof(ApiResponseEnvelope<int>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
     {

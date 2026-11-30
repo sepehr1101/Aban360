@@ -6,6 +6,7 @@ using Aban360.MeterPool.Domain.Features.Reading.Dtos.Commands;
 using Aban360.Api.Filters;
 using Aban360.MeterPool.Application.Features.Reading.Services;
 using System.IO.Compression;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Aban360.Api.Controllers.V1.MeterPool.Reading
 {
