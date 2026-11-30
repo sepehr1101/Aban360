@@ -11,23 +11,23 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
 {
     public class BillIdTagController : BaseController
     {
-        private readonly ICreateBillIdTagHandler _c0_createHandler;
-        private readonly IBillIdTagInsertExcelFileHandler _c0_insertExcelFileHandler;
-        private readonly IDeleteBillIdTagHandler _c1_deleteHandler;
-        private readonly IBillIdTagRemoveByTagIdsHandler _c1_billIdTagRemoveByTagIdsHandler;
-        private readonly IGetBillIdTagHandler _c2_getHandler;
-        public BillIdTagController(ICreateBillIdTagHandler c0_createHandler, IBillIdTagInsertExcelFileHandler c0_insertExcelFileHandler, IDeleteBillIdTagHandler c1_deleteHandler, IBillIdTagRemoveByTagIdsHandler c1_billIdTagRemoveByTagIdsHandler, IGetBillIdTagHandler c2_getHandler)
+        private readonly ICreateBillIdTagHandler _createHandler;
+        private readonly IBillIdTagInsertExcelFileHandler _insertExcelFileHandler;
+        private readonly IDeleteBillIdTagHandler _deleteHandler;
+        private readonly IBillIdTagRemoveByTagIdsHandler _billIdTagRemoveByTagIdsHandler;
+        private readonly IGetBillIdTagHandler _getHandler;
+        public BillIdTagController(ICreateBillIdTagHandler createHandler, IBillIdTagInsertExcelFileHandler insertExcelFileHandler, IDeleteBillIdTagHandler deleteHandler, IBillIdTagRemoveByTagIdsHandler billIdTagRemoveByTagIdsHandler, IGetBillIdTagHandler getHandler)
         {
-            _c0_createHandler = c0_createHandler;
-            _c0_createHandler.NotNull(nameof(c0_createHandler));
-            _c0_insertExcelFileHandler = c0_insertExcelFileHandler;
-            _c0_insertExcelFileHandler.NotNull(nameof(c0_insertExcelFileHandler));
-            _c1_deleteHandler = c1_deleteHandler;
-            _c1_deleteHandler.NotNull(nameof(c1_deleteHandler));
-            _c1_billIdTagRemoveByTagIdsHandler = c1_billIdTagRemoveByTagIdsHandler;
-            _c1_billIdTagRemoveByTagIdsHandler.NotNull(nameof(c1_billIdTagRemoveByTagIdsHandler));
-            _c2_getHandler = c2_getHandler;
-            _c2_getHandler.NotNull(nameof(c2_getHandler));
+            _createHandler = createHandler;
+            _createHandler.NotNull(nameof(createHandler));
+            _insertExcelFileHandler = insertExcelFileHandler;
+            _insertExcelFileHandler.NotNull(nameof(insertExcelFileHandler));
+            _deleteHandler = deleteHandler;
+            _deleteHandler.NotNull(nameof(deleteHandler));
+            _billIdTagRemoveByTagIdsHandler = billIdTagRemoveByTagIdsHandler;
+            _billIdTagRemoveByTagIdsHandler.NotNull(nameof(billIdTagRemoveByTagIdsHandler));
+            _getHandler = getHandler;
+            _getHandler.NotNull(nameof(getHandler));
         }
 
         [Route("~/v1/bill-id-tag/create")]
@@ -35,7 +35,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [ProducesResponseType(typeof(ApiResponseEnvelope<CreateBillIdTagDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Create([FromBody] CreateBillIdTagDto dto)
         {
-            var id = await _c0_createHandler.Handle(dto);
+            var id = await _createHandler.Handle(dto);
             return Ok(dto);
         }
 
@@ -44,7 +44,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [ProducesResponseType(typeof(ApiResponseEnvelope<CreateBillIdTagDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> CreateByFile([FromForm] BillIdTagInsertByExcelFileInputDto dto, CancellationToken cancellationToken)
         {
-            await _c0_insertExcelFileHandler.Handle(dto, CurrentUser, cancellationToken);
+            await _insertExcelFileHandler.Handle(dto, CurrentUser, cancellationToken);
             return Ok(dto);
         }
 
@@ -53,7 +53,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [ProducesResponseType(typeof(ApiResponseEnvelope<long>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Delete(long id)
         {
-            var result = await _c1_deleteHandler.Handle(id);
+            var result = await _deleteHandler.Handle(id);
             if (!result)
                 return NotFound();
             return Ok(new { Id = id });
@@ -64,7 +64,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [ProducesResponseType(typeof(ApiResponseEnvelope<BillIdTagRemoveByTagIdsOutputDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> DeleteByTagIds([FromBody] BillIdTagRemoveByTagIdsInputDto inputDto, CancellationToken cancellationToken)
         {
-            BillIdTagRemoveByTagIdsOutputDto result = await _c1_billIdTagRemoveByTagIdsHandler.Handle(inputDto, CurrentUser, cancellationToken);
+            BillIdTagRemoveByTagIdsOutputDto result = await _billIdTagRemoveByTagIdsHandler.Handle(inputDto, CurrentUser, cancellationToken);
             return Ok(result);
         }
 
@@ -73,7 +73,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<BillIdTagDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetByBillId(string billId)
         {
-            var tags = await _c2_getHandler.Handle(billId);
+            var tags = await _getHandler.Handle(billId);
             return Ok(tags);
         }
     }

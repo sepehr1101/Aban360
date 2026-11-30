@@ -11,11 +11,11 @@ namespace Aban360.BrdigeApi.Controllers.V1
 {
     public class MeterController : BaseController
     {
-        private readonly IChangeMeterCauseGetAllHandler _c1_changeMeterCause;
-        public MeterController(IChangeMeterCauseGetAllHandler c1_changeMeterCause)
+        private readonly IChangeMeterCauseGetAllHandler _changeMeterCause;
+        public MeterController(IChangeMeterCauseGetAllHandler changeMeterCause)
         {
-            _c1_changeMeterCause = c1_changeMeterCause;
-            _c1_changeMeterCause.NotNull(nameof(_c1_changeMeterCause));
+            _changeMeterCause = changeMeterCause;
+            _changeMeterCause.NotNull(nameof(_changeMeterCause));
         }
 
         [HttpPost]
@@ -32,7 +32,7 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<NumericDictionary>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> ChangeCuase(CancellationToken cancellationToken)
         {
-            IEnumerable<NumericDictionary> result = await _c1_changeMeterCause.Handle(cancellationToken);
+            IEnumerable<NumericDictionary> result = await _changeMeterCause.Handle(cancellationToken);
             return Ok(result);
         }
 
@@ -41,7 +41,7 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<NumericDictionary>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> ChangeCause(CancellationToken cancellationToken)
         {
-            IEnumerable<NumericDictionary> result = await _c1_changeMeterCause.Handle(cancellationToken);
+            IEnumerable<NumericDictionary> result = await _changeMeterCause.Handle(cancellationToken);
             return Ok(result);
         }
     }

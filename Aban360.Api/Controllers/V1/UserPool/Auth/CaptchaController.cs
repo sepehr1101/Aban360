@@ -18,20 +18,20 @@ namespace Aban360.Api.Controllers.V1.UserPool.Auth
     [Route("v1/captcha")]
     public class CaptchaController : BaseController
     {
-        private readonly IUnitOfWork _c0_uow;
+        private readonly IUnitOfWork _createUnitOfWork;
         private readonly ICaptchaService _captchaService;
-        private readonly IUnitOfWork _c1_uow;
-        private readonly IDNTCaptchaApiProvider _c7_captchaApiProvider;
-        public CaptchaController(IUnitOfWork c0_uow, ICaptchaService captchaService, IUnitOfWork c1_uow, IDNTCaptchaApiProvider c7_captchaApiProvider)
+        private readonly IUnitOfWork _updateUnitOfWork;
+        private readonly IDNTCaptchaApiProvider _captchaApiProvider;
+        public CaptchaController(IUnitOfWork createUnitOfWork, ICaptchaService captchaService, IUnitOfWork updateUnitOfWork, IDNTCaptchaApiProvider captchaApiProvider)
         {
-            _c0_uow = c0_uow;
-            _c0_uow.NotNull(nameof(_c0_uow));
+            _createUnitOfWork = createUnitOfWork;
+            _createUnitOfWork.NotNull(nameof(_createUnitOfWork));
             _captchaService = captchaService;
             _captchaService.NotNull(nameof(captchaService));
-            _c1_uow = c1_uow;
-            _c1_uow.NotNull(nameof(_c1_uow));
-            _c7_captchaApiProvider = c7_captchaApiProvider;
-            _c7_captchaApiProvider.NotNull(nameof(c7_captchaApiProvider));
+            _updateUnitOfWork = updateUnitOfWork;
+            _updateUnitOfWork.NotNull(nameof(_updateUnitOfWork));
+            _captchaApiProvider = captchaApiProvider;
+            _captchaApiProvider.NotNull(nameof(captchaApiProvider));
         }
 
         [Route("create")]
@@ -40,7 +40,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Auth
         public async Task<IActionResult> Create([FromBody] CaptchaCreateDto capthcaCreateDto, CancellationToken cancellationToken)
         {
             await _captchaService.CreateAsync(capthcaCreateDto, cancellationToken);
-            await _c0_uow.SaveChangesAsync(cancellationToken);
+            await _createUnitOfWork.SaveChangesAsync(cancellationToken);
             return Ok(capthcaCreateDto);
         }
 
@@ -50,7 +50,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Auth
         public async Task<IActionResult> Update([FromBody] CaptchaUpdateDto capthcaUpdateDto, CancellationToken cancellationToken)
         {
             await _captchaService.UpdateAsync(capthcaUpdateDto, cancellationToken);
-            await _c1_uow.SaveChangesAsync(cancellationToken);
+            await _updateUnitOfWork.SaveChangesAsync(cancellationToken);
             return Ok(capthcaUpdateDto);
         }
 
@@ -113,7 +113,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Auth
         public async Task<IActionResult> ReadFromCaptchaParameter(CancellationToken cancellationToken)
         {
             CaptchaActiveDto captchaDto = await _captchaService.GetSingleAsync(cancellationToken);
-            var dntCaptchaParams = _c7_captchaApiProvider.CreateDNTCaptcha(new DNTCaptchaTagHelperHtmlAttributes { BackColor = captchaDto.BackColor, FontName = captchaDto.FontName, FontSize = captchaDto.FontSize, ForeColor = captchaDto.ForeColor, Language = (Language)captchaDto.LanguageId, DisplayMode = (DisplayMode)captchaDto.DisplayModeEnumId, Max = captchaDto.Max, Min = captchaDto.Min });
+            var dntCaptchaParams = _captchaApiProvider.CreateDNTCaptcha(new DNTCaptchaTagHelperHtmlAttributes { BackColor = captchaDto.BackColor, FontName = captchaDto.FontName, FontSize = captchaDto.FontSize, ForeColor = captchaDto.ForeColor, Language = (Language)captchaDto.LanguageId, DisplayMode = (DisplayMode)captchaDto.DisplayModeEnumId, Max = captchaDto.Max, Min = captchaDto.Min });
             CaptchaParams captchaParams = new CaptchaParams(dntCaptchaParams.DntCaptchaImgUrl, dntCaptchaParams.DntCaptchaTextValue);
             return Ok(captchaParams);
         }

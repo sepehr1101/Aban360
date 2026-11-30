@@ -86,7 +86,8 @@ internal sealed class TicketMessageService : ITicketMessageService
     {
         await TicketHandlerValidation.Validate(_searchValidator, input, cancellationToken);
         await _ticketAccessService.Get(input.TicketId, currentUser, cancellationToken);
-        var result = await _ticketMessageQueryService.GetByTicket(input.TicketId, input.PageNumber, input.PageSize, cancellationToken);
+        bool descending = input.Sort?.SingleOrDefault()?.Direction == "desc";
+        TicketPage<TicketMessage> result = await _ticketMessageQueryService.GetByTicket(input.TicketId, input.PageNumber, input.PageSize, cancellationToken, descending);
         return new TicketPage<TicketMessageGetDto>
         {
             Items = _mapper.Map<ICollection<TicketMessageGetDto>>(result.Items),

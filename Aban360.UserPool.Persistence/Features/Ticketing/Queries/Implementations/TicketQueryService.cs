@@ -31,7 +31,7 @@ namespace Aban360.UserPool.Persistence.Features.Ticketing.Queries.Implementation
             return new TicketPage<Ticket>
             {
                 TotalCount = await query.CountAsync(cancellationToken),
-                Items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+                Items = await TicketQueryOrder.Apply(query, input.Sort)
                     .Skip(skip).Take(input.PageSize)
                     .Include(x => x.CreatedByUser)
                     .ThenInclude(user => user.UserRoles.Where(role => role.ValidTo == null))

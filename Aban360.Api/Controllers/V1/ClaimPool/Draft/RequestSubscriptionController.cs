@@ -13,13 +13,13 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Draft
     [Route("v1/request-subscription")]
     public class RequestSubscriptionController : BaseController
     {
-        private readonly IUnitOfWork _c0_unitOfWork;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IRequestSubscriptionService _requestSubscriptionService;
         private readonly IRequestUserService _service;
-        public RequestSubscriptionController(IUnitOfWork c0_unitOfWork, IRequestSubscriptionService requestSubscriptionService, IRequestUserService service)
+        public RequestSubscriptionController(IUnitOfWork unitOfWork, IRequestSubscriptionService requestSubscriptionService, IRequestUserService service)
         {
-            c0_unitOfWork.NotNull(nameof(c0_unitOfWork));
-            _c0_unitOfWork = c0_unitOfWork;
+            unitOfWork.NotNull(nameof(unitOfWork));
+            _unitOfWork = unitOfWork;
             requestSubscriptionService.NotNull(nameof(requestSubscriptionService));
             _requestSubscriptionService = requestSubscriptionService;
             service.NotNull(nameof(service));
@@ -33,7 +33,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Draft
         public async Task<IActionResult> Create([FromBody] RequestSubscriptionCreateDto requestSubscriptionCreateDto, CancellationToken cancellationToken)
         {
             await _requestSubscriptionService.CreateAsync(CurrentUser, requestSubscriptionCreateDto, cancellationToken);
-            await _c0_unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
             return Ok(requestSubscriptionCreateDto);
         }
 

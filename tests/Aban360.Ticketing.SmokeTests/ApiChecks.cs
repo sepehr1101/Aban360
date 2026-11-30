@@ -209,6 +209,13 @@ internal static class ApiChecks
             && pagedHistory.GetProperty("items").GetArrayLength() == 1
             && pagedHistory.GetProperty("items")[0].GetProperty("id").GetInt64() == replyId,
             "GET message list binds pagination from query parameters");
+        if (consolidated)
+        {
+            JsonElement newestMessage = await Data(await client.GetAsync(
+                $"/v1/ticket-message/list?ticketId={ticketId}&pageSize=1&sort[0].field=createdAt&sort[0].direction=desc"));
+            Check(newestMessage.GetProperty("items")[0].GetProperty("id").GetInt64() == replyId,
+                "GET message list sorts descending before paging");
+        }
         Check(replyHistory.GetProperty("items")[1].GetProperty("senderUserId").GetGuid() == agent
             && replyHistory.GetProperty("items")[1].GetProperty("createdByUserFullname").GetString() == "Test",
             "Support messages expose the ticket creator's name rather than the sender's name");
@@ -252,6 +259,25 @@ internal static class ApiChecks
             && own.GetProperty("items").EnumerateArray().All(x => x.GetProperty("createdByUserId").GetGuid() == owner), "My tickets includes all own statuses and excludes other users");
         var ownPage = await Data(await client.PostAsJsonAsync("/v1/ticket/my-list", new { pageNumber = 2, pageSize = 1 }));
         Check(ownPage.GetProperty("totalCount").GetInt32() == 2 && ownPage.GetProperty("items").GetArrayLength() == 1, "My tickets pagination");
+        if (consolidated)
+        {
+            JsonElement sortedOwn = await Data(await client.PostAsJsonAsync("/v1/ticket/my-list", new
+            {
+                pageSize = 1,
+                sort = new[] { new { field = "statusId", direction = "asc" }, new { field = "subject", direction = "desc" } }
+            }));
+            Check(sortedOwn.GetProperty("totalCount").GetInt32() == 2
+                && sortedOwn.GetProperty("items")[0].GetProperty("subject").GetString() == "Second own ticket",
+                "My tickets forwards sort with ownership and paging");
+            JsonElement sortedList = await Data(await client.GetAsync(
+                "/v1/ticket/list?pageSize=1&sort[0].field=statusId&sort[0].direction=desc&sort[1].field=subject&sort[1].direction=asc"));
+            Check(sortedList.GetProperty("items")[0].GetProperty("id").GetInt64() == ticketId,
+                "Ticket list binds indexed sort criteria from the query string");
+            Check((await client.GetAsync("/v1/ticket/list?sort[0].field=unknown&sort[0].direction=asc")).StatusCode == HttpStatusCode.BadRequest,
+                "Ticket list rejects unsupported sort fields");
+            Check((await client.GetAsync("/v1/ticket/list?sort[0].field=subject&sort[0].direction=sideways")).StatusCode == HttpStatusCode.BadRequest,
+                "Ticket list rejects unsupported sort directions");
+        }
         var ownNew = await Data(await client.PostAsJsonAsync("/v1/ticket/my-list", new { statusId = 1 }));
         Check(ownNew.GetProperty("totalCount").GetInt32() == 1, "My tickets status filter");
         Check((await client.PostAsJsonAsync("/v1/ticket/my-list", new { pageSize = 101 })).StatusCode == HttpStatusCode.BadRequest, "My tickets shares search validation");

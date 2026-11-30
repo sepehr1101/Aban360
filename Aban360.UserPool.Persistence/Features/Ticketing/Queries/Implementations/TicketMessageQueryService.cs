@@ -21,14 +21,17 @@ namespace Aban360.UserPool.Persistence.Features.Ticketing.Queries.Implementation
             => _messages.Include(x => x.Ticket).ThenInclude(ticket => ticket.CreatedByUser)
                 .SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
-        public async Task<TicketPage<TicketMessage>> GetByTicket(long ticketId, int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+        public async Task<TicketPage<TicketMessage>> GetByTicket(long ticketId, int pageNumber = 1, int pageSize = 20, CancellationToken cancellationToken = default, bool descending = false)
         {
             var skip = TicketQueryFilter.GetSkip(pageNumber, pageSize);
             var query = _messages.AsNoTracking().Where(x => x.TicketId == ticketId);
+            IOrderedQueryable<TicketMessage> ordered = descending
+                ? query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+                : query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id);
             return new TicketPage<TicketMessage>
             {
                 TotalCount = await query.CountAsync(cancellationToken),
-                Items = await query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+                Items = await ordered
                     .Skip(skip).Take(pageSize)
                     .Include(x => x.Ticket).ThenInclude(ticket => ticket.CreatedByUser)
                     .ToListAsync(cancellationToken),

@@ -145,6 +145,21 @@ public sealed class ExistingScenariosTests
             }
             : contract).ToArray();
         expected = expected.Select(ProjectReviewedDtoChanges).ToArray();
+        expected = expected.Select(contract => (contract.Project, contract.Route) switch
+        {
+            ("Api", "v1/subscription/events-summary-lastdb") => contract with
+            {
+                Authorization = contract.Authorization.Append("|Admin|").Order().ToArray(),
+                Filters = contract.Filters.Append("AuthorizeAttribute::Roles=Admin").Order().ToArray(),
+            },
+            ("Api", "v1/subscription/sti-lastdb") => contract with
+            {
+                Anonymous = false,
+                RequiresAuthorization = true,
+                Filters = contract.Filters.Where(filter => filter != "AllowAnonymousAttribute::").ToArray(),
+            },
+            _ => contract,
+        }).ToArray();
         Contract subscriptionSummary = expected.Single(contract => contract.Route == "v1/subscription/summary");
         Contract debtResponse = expected.Single(contract => contract.Route == "v1/meter-reading/finish");
         expected = expected.Append(subscriptionSummary with

@@ -14,13 +14,13 @@ namespace Aban360.Api.Controllers.V1.UserPool.Auth
     public class KartableAccessController : BaseController
     {
         private readonly IKartableAccessService _kartableAccessService;
-        private readonly IUnitOfWork _c0_uow;
-        public KartableAccessController(IKartableAccessService kartableAccessService, IUnitOfWork c0_uow)
+        private readonly IUnitOfWork _uow;
+        public KartableAccessController(IKartableAccessService kartableAccessService, IUnitOfWork uow)
         {
             _kartableAccessService = kartableAccessService;
             _kartableAccessService.NotNull(nameof(kartableAccessService));
-            _c0_uow = c0_uow;
-            _c0_uow.NotNull(nameof(c0_uow));
+            _uow = uow;
+            _uow.NotNull(nameof(uow));
         }
 
         [Route("update")]
@@ -29,7 +29,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Auth
         public async Task<IActionResult> Update([FromBody] KartableAccessUpdateDto inputDto, CancellationToken cancellationToken)
         {
             await _kartableAccessService.UpdateAsync(inputDto, cancellationToken);
-            await _c0_uow.SaveChangesAsync(cancellationToken);
+            await _uow.SaveChangesAsync(cancellationToken);
             return Ok(inputDto);
         }
 

@@ -13,3 +13,7 @@
 ## C# style
 
 - Prefer explicit types for local variables, including in `foreach` and `out` declarations. Use `var` only when an explicit type is impractical or unavailable, such as with anonymous types.
+
+## API routing
+
+- Put the shared route prefix on the controller and use relative action routes. Avoid `~/` route overrides and preserve existing API URLs and HTTP methods when refactoring routes.

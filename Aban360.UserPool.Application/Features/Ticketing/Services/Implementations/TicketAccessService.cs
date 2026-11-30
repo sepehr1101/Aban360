@@ -53,7 +53,7 @@ namespace Aban360.UserPool.Application.Features.Ticketing.Services.Implementatio
                 AssignedToUserId = input.AssignedToUserId,
                 StatusId = input.StatusId, SearchText = input.SearchText,
                 FromDate = input.FromDate, ToDateExclusive = input.ToDateExclusive,
-                PageNumber = input.PageNumber, PageSize = input.PageSize
+                PageNumber = input.PageNumber, PageSize = input.PageSize, Sort = input.Sort
             };
         }
 

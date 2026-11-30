@@ -27,47 +27,47 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
     public class AssessmentController : BaseController
     {
         private readonly IAssessmentApkService _assessmentApkService;
-        private string _c0_apkContentType = DirectoryLiterals.ApplicationContentType;
-        private readonly IHttpContextAccessor _c1_contextAccessor;
-        private readonly ISetAssessmentResultHandler _c1_setAssessmentResultHandler;
-        private readonly IAssessmentResultCompletionHandler _c1_assessmentResultCompletionHandler;
-        private readonly ISetAssessmentTimeHandler _c1_setAssessmentTimeHandler;
-        private readonly ISetLightAssessmentResultHandler _c1_setLightAssessmentResultHandler;
-        private readonly ISetPreAssessmentResultHandler _c1_setPreAssessmentResultHandler;
+        private string _apkContentType = DirectoryLiterals.ApplicationContentType;
+        private readonly IHttpContextAccessor _contextAccessor;
+        private readonly ISetAssessmentResultHandler _setAssessmentResultHandler;
+        private readonly IAssessmentResultCompletionHandler _assessmentResultCompletionHandler;
+        private readonly ISetAssessmentTimeHandler _setAssessmentTimeHandler;
+        private readonly ISetLightAssessmentResultHandler _setLightAssessmentResultHandler;
+        private readonly ISetPreAssessmentResultHandler _setPreAssessmentResultHandler;
         private readonly IAssessmentLookupsService _assessmentLookupsService;
-        private readonly IReAssessmentRequestHandler _c1_reAssessmentRequestHandler;
-        private readonly ISmsOldHandler _c1_smsOldHandler;
-        private readonly IBackgroundJobClient _c1_backgroudJobClient;
-        private readonly IReportGenerator _c2_reportGenerator;
-        private readonly IAssessmentTaskGetAllHandler _c3_assessmentTaskHandler;
-        public AssessmentController(IAssessmentApkService assessmentApkService, IHttpContextAccessor c1_contextAccessor, ISetAssessmentResultHandler c1_setAssessmentResultHandler, IAssessmentResultCompletionHandler c1_assessmentResultCompletionHandler, ISetAssessmentTimeHandler c1_setAssessmentTimeHandler, ISetLightAssessmentResultHandler c1_setLightAssessmentResultHandler, ISetPreAssessmentResultHandler c1_setPreAssessmentResultHandler, IAssessmentLookupsService assessmentLookupsService, IReAssessmentRequestHandler c1_reAssessmentRequestHandler, ISmsOldHandler c1_smsOldHandler, IBackgroundJobClient c1_backgroudJobClient, IReportGenerator c2_reportGenerator, IAssessmentTaskGetAllHandler c3_assessmentTaskHandler)
+        private readonly IReAssessmentRequestHandler _reAssessmentRequestHandler;
+        private readonly ISmsOldHandler _smsOldHandler;
+        private readonly IBackgroundJobClient _backgroundJobClient;
+        private readonly IReportGenerator _reportGenerator;
+        private readonly IAssessmentTaskGetAllHandler _assessmentTaskHandler;
+        public AssessmentController(IAssessmentApkService assessmentApkService, IHttpContextAccessor contextAccessor, ISetAssessmentResultHandler setAssessmentResultHandler, IAssessmentResultCompletionHandler assessmentResultCompletionHandler, ISetAssessmentTimeHandler setAssessmentTimeHandler, ISetLightAssessmentResultHandler setLightAssessmentResultHandler, ISetPreAssessmentResultHandler setPreAssessmentResultHandler, IAssessmentLookupsService assessmentLookupsService, IReAssessmentRequestHandler reAssessmentRequestHandler, ISmsOldHandler smsOldHandler, IBackgroundJobClient backgroundJobClient, IReportGenerator reportGenerator, IAssessmentTaskGetAllHandler assessmentTaskHandler)
         {
             _assessmentApkService = assessmentApkService;
             _assessmentApkService.NotNull(nameof(assessmentApkService));
-            _c1_contextAccessor = c1_contextAccessor;
-            _c1_contextAccessor.NotNull(nameof(c1_contextAccessor));
-            _c1_setAssessmentResultHandler = c1_setAssessmentResultHandler;
-            _c1_setAssessmentResultHandler.NotNull(nameof(c1_setAssessmentResultHandler));
-            _c1_assessmentResultCompletionHandler = c1_assessmentResultCompletionHandler;
-            _c1_assessmentResultCompletionHandler.NotNull(nameof(c1_assessmentResultCompletionHandler));
-            _c1_setAssessmentTimeHandler = c1_setAssessmentTimeHandler;
-            _c1_setAssessmentTimeHandler.NotNull(nameof(c1_setAssessmentTimeHandler));
-            _c1_setLightAssessmentResultHandler = c1_setLightAssessmentResultHandler;
-            _c1_setLightAssessmentResultHandler.NotNull(nameof(c1_setLightAssessmentResultHandler));
-            _c1_setPreAssessmentResultHandler = c1_setPreAssessmentResultHandler;
-            _c1_setPreAssessmentResultHandler.NotNull(nameof(c1_setPreAssessmentResultHandler));
+            _contextAccessor = contextAccessor;
+            _contextAccessor.NotNull(nameof(contextAccessor));
+            _setAssessmentResultHandler = setAssessmentResultHandler;
+            _setAssessmentResultHandler.NotNull(nameof(setAssessmentResultHandler));
+            _assessmentResultCompletionHandler = assessmentResultCompletionHandler;
+            _assessmentResultCompletionHandler.NotNull(nameof(assessmentResultCompletionHandler));
+            _setAssessmentTimeHandler = setAssessmentTimeHandler;
+            _setAssessmentTimeHandler.NotNull(nameof(setAssessmentTimeHandler));
+            _setLightAssessmentResultHandler = setLightAssessmentResultHandler;
+            _setLightAssessmentResultHandler.NotNull(nameof(setLightAssessmentResultHandler));
+            _setPreAssessmentResultHandler = setPreAssessmentResultHandler;
+            _setPreAssessmentResultHandler.NotNull(nameof(setPreAssessmentResultHandler));
             _assessmentLookupsService = assessmentLookupsService;
             _assessmentLookupsService.NotNull(nameof(assessmentLookupsService));
-            _c1_reAssessmentRequestHandler = c1_reAssessmentRequestHandler;
-            _c1_reAssessmentRequestHandler.NotNull(nameof(c1_reAssessmentRequestHandler));
-            _c1_smsOldHandler = c1_smsOldHandler;
-            _c1_smsOldHandler.NotNull(nameof(c1_smsOldHandler));
-            _c1_backgroudJobClient = c1_backgroudJobClient;
-            _c1_backgroudJobClient.NotNull(nameof(c1_backgroudJobClient));
-            _c2_reportGenerator = c2_reportGenerator;
-            _c2_reportGenerator.NotNull(nameof(_c2_reportGenerator));
-            _c3_assessmentTaskHandler = c3_assessmentTaskHandler;
-            _c3_assessmentTaskHandler.NotNull(nameof(c3_assessmentTaskHandler));
+            _reAssessmentRequestHandler = reAssessmentRequestHandler;
+            _reAssessmentRequestHandler.NotNull(nameof(reAssessmentRequestHandler));
+            _smsOldHandler = smsOldHandler;
+            _smsOldHandler.NotNull(nameof(smsOldHandler));
+            _backgroundJobClient = backgroundJobClient;
+            _backgroundJobClient.NotNull(nameof(backgroundJobClient));
+            _reportGenerator = reportGenerator;
+            _reportGenerator.NotNull(nameof(_reportGenerator));
+            _assessmentTaskHandler = assessmentTaskHandler;
+            _assessmentTaskHandler.NotNull(nameof(assessmentTaskHandler));
         }
 
         [HttpPost, HttpGet]
@@ -85,7 +85,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         public FileResult GetLatestApk(CancellationToken cancellationToken)
         {
             var(fileStream, fileName) = _assessmentApkService.AssessmentApkLatestDownload(cancellationToken);
-            return File(fileStream, _c0_apkContentType, fileName, enableRangeProcessing: true);
+            return File(fileStream, _apkContentType, fileName, enableRangeProcessing: true);
         }
 
         [HttpPost]
@@ -94,7 +94,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         public async Task<IActionResult> SetReult(CancellationToken cancellationToken)
         {
             int examinerCode = UserService.GetUserCode(CurrentUser.Username);
-            AssessmentResultInputDto inputDto = await _c1_setAssessmentResultHandler.Handle(examinerCode, cancellationToken);
+            AssessmentResultInputDto inputDto = await _setAssessmentResultHandler.Handle(examinerCode, cancellationToken);
             return Ok(inputDto);
         }
 
@@ -103,7 +103,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         [ProducesResponseType(typeof(ApiResponseEnvelope<AssessmentResultInputDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> SetCompletionReult(CancellationToken cancellationToken)
         {
-            AssessmentResultInputDto inputDto = await _c1_assessmentResultCompletionHandler.Handle(CurrentUser, cancellationToken);
+            AssessmentResultInputDto inputDto = await _assessmentResultCompletionHandler.Handle(CurrentUser, cancellationToken);
             return Ok(inputDto);
         }
 
@@ -144,7 +144,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         public async Task<IActionResult> SetTime([FromBody] AssessmentSetTimeInputDto inputDto, CancellationToken cancellationToken)
         {
             int examinerCode = UserService.GetUserCode(CurrentUser.Username);
-            SetAssessmentTimeDataOutputDto result = await _c1_setAssessmentTimeHandler.Handle(inputDto, examinerCode, cancellationToken);
+            SetAssessmentTimeDataOutputDto result = await _setAssessmentTimeHandler.Handle(inputDto, examinerCode, cancellationToken);
             SetAssessmentTimeOutputDto outputDto = GetAssessmentTimeOutputDto(inputDto.HasCustomerSms, inputDto.HasAssessmentSms, result);
             return Ok(outputDto);
         }
@@ -155,7 +155,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         public async Task<IActionResult> SetAssessmentLite([FromBody] LightAssessmentResultInputDto inputDto, CancellationToken cancellationToken)
         {
             int userName = UserService.GetUserCode(CurrentUser.Username);
-            await _c1_setLightAssessmentResultHandler.Handle(inputDto, userName, cancellationToken);
+            await _setLightAssessmentResultHandler.Handle(inputDto, userName, cancellationToken);
             return Ok(inputDto);
         }
 
@@ -165,7 +165,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         public async Task<IActionResult> SetPreAssessment([FromBody] PreAssessmentResultInputDto inputDto, CancellationToken cancellationToken)
         {
             int userName = UserService.GetUserCode(CurrentUser.Username);
-            await _c1_setPreAssessmentResultHandler.Handle(inputDto, userName, cancellationToken);
+            await _setPreAssessmentResultHandler.Handle(inputDto, userName, cancellationToken);
             return Ok(inputDto);
         }
 
@@ -175,7 +175,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         public async Task<IActionResult> ReAssessment([FromBody] SetReAssessmentTimeInputDto inputDto, CancellationToken cancellationToken)
         {
             int userName = UserService.GetUserCode(CurrentUser.Username);
-            SetAssessmentTimeDataOutputDto result = await _c1_reAssessmentRequestHandler.Handle(inputDto, userName, CurrentUser, cancellationToken);
+            SetAssessmentTimeDataOutputDto result = await _reAssessmentRequestHandler.Handle(inputDto, userName, CurrentUser, cancellationToken);
             SetAssessmentTimeOutputDto outputDto = GetAssessmentTimeOutputDto(hasCustomerSms: true, hasAssessmentSms: true, result);
             return Ok(outputDto);
         }
@@ -191,12 +191,12 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
             string assessmentText = result.ServiceGroupId == 1 ? string.Format(SmsTemplates.NewRequestTimeSetAssessment, result.AssessmentName, result.AssessmentDateJalai, result.Address, result.FullName, result.NeighbourBillId, result.MobileNumber, result.ServiceSelectedList, result.TrackNumber, result.NeighbourBillId) : string.Format(SmsTemplates.AfterSaleRequestTimeSetAssessment, result.AssessmentName, result.AssessmentDateJalai, result.Address, result.FullName, result.BillId, result.MobileNumber, result.ServiceSelectedList, result.TrackNumber);
             if (hasAssessmentSms)
             {
-                _c1_backgroudJobClient.Enqueue(() => _c1_smsOldHandler.SendNew(result.AssessmentMobileNumber, assessmentText, result.TrackId));
+                _backgroundJobClient.Enqueue(() => _smsOldHandler.SendNew(result.AssessmentMobileNumber, assessmentText, result.TrackId));
             }
 
             if (hasCustomerSms)
             {
-                _c1_backgroudJobClient.Enqueue(() => _c1_smsOldHandler.SendNew(result.MobileNumber, customerText, result.TrackId));
+                _backgroundJobClient.Enqueue(() => _smsOldHandler.SendNew(result.MobileNumber, customerText, result.TrackId));
             }
 
             return new SetAssessmentTimeOutputDto(result.TrackNumber, hasAssessmentSms, hasCustomerSms, hasAssessmentSms ? assessmentText : null, hasCustomerSms ? customerText : null);
@@ -262,7 +262,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         [Route("~/v1/assessment/duplicate-excel/{connectionId}")]
         public async Task<IActionResult> GetExcel(string connectionId, AssessmentDuplicateInputDto inputDto, CancellationToken cancellationToken)
         {
-            await _c2_reportGenerator.FireAndInform(inputDto, cancellationToken, _assessmentLookupsService.AssessmentDuplicateDetailAsync, CurrentUser, ReportLiterals.ConsumptionManagerDetail, connectionId);
+            await _reportGenerator.FireAndInform(inputDto, cancellationToken, _assessmentLookupsService.AssessmentDuplicateDetailAsync, CurrentUser, ReportLiterals.ConsumptionManagerDetail, connectionId);
             return Ok(inputDto);
         }
 
@@ -272,7 +272,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
         {
             int examinerCode = UserService.GetUserCode(CurrentUser.Username);
-            AssessmentTasksOutputDto result = await _c3_assessmentTaskHandler.Handle(examinerCode, cancellationToken);
+            AssessmentTasksOutputDto result = await _assessmentTaskHandler.Handle(examinerCode, cancellationToken);
             return Ok(result);
         }
 

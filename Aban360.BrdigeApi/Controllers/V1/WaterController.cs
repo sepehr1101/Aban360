@@ -18,13 +18,13 @@ namespace Aban360.BrdigeApi.Controllers.V1
     public class WaterController : BaseController
     {
         private readonly ITankerWaterOperationsService _tankerWaterOperationsService;
-        private readonly ISubscriptionEventHandler _c2_subscriptionEventHandler;
-        public WaterController(ITankerWaterOperationsService tankerWaterOperationsService, ISubscriptionEventHandler c2_subscriptionEventHandler)
+        private readonly ISubscriptionEventHandler _subscriptionEventHandler;
+        public WaterController(ITankerWaterOperationsService tankerWaterOperationsService, ISubscriptionEventHandler subscriptionEventHandler)
         {
             _tankerWaterOperationsService = tankerWaterOperationsService;
             _tankerWaterOperationsService.NotNull(nameof(tankerWaterOperationsService));
-            _c2_subscriptionEventHandler = c2_subscriptionEventHandler;
-            _c2_subscriptionEventHandler.NotNull(nameof(c2_subscriptionEventHandler));
+            _subscriptionEventHandler = subscriptionEventHandler;
+            _subscriptionEventHandler.NotNull(nameof(subscriptionEventHandler));
         }
 
         [HttpPost]
@@ -50,7 +50,7 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<WaterEventsSummaryOutputHeaderDto, WaterEventsSummaryOutputDataDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetEventsSummaryInfo([FromBody] SubscriptionCardexInput searchInput, CancellationToken cancellationToken)
         {
-            ReportOutput<WaterEventsSummaryOutputHeaderDto, WaterEventsSummaryOutputDataDto> items = await _c2_subscriptionEventHandler.Handle(searchInput, cancellationToken);
+            ReportOutput<WaterEventsSummaryOutputHeaderDto, WaterEventsSummaryOutputDataDto> items = await _subscriptionEventHandler.Handle(searchInput, cancellationToken);
             return Ok(items);
         }
     }

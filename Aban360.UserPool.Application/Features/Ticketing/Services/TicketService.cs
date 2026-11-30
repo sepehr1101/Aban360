@@ -134,7 +134,8 @@ internal sealed class TicketService : ITicketService
             FromDate = input.FromDate,
             ToDateExclusive = input.ToDateExclusive,
             PageNumber = input.PageNumber,
-            PageSize = input.PageSize
+            PageSize = input.PageSize,
+            Sort = input.Sort
         }, currentUser, cancellationToken);
     }
 

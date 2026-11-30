@@ -108,6 +108,27 @@ public sealed class ExistingScenariosTests
         Check(empty.StatusCounts.Count == 2 && empty.StatusCounts.All(x => x.Count == 0),
             "Empty report includes every configured status with zero tickets");
 
+        Ticket secondMeter = new()
+        {
+            TicketNumber = "T-3", Subject = "Meter replacement", CreatedByUserId = owner,
+            StatusId = 3, CreatedAt = start, UpdatedAt = start,
+        };
+        await commands.Add(secondMeter);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+        TicketSearchInput sortedInput = new()
+        {
+            SearchText = "Meter",
+            PageSize = 1,
+            Sort = [new() { Field = "statusId", Direction = "asc" }, new() { Field = "subject", Direction = "desc" }],
+        };
+        TicketPage<Ticket> firstSortedPage = await query.Get(sortedInput);
+        sortedInput.PageNumber = 2;
+        TicketPage<Ticket> secondSortedPage = await query.Get(sortedInput);
+        Check(firstSortedPage.TotalCount == 2 && secondSortedPage.TotalCount == 2
+            && firstSortedPage.Items.Single().Id == secondMeter.Id && secondSortedPage.Items.Single().Id == ticket.Id,
+            "Secondary sorting applies to the filtered result before paging");
+
         var tracked = (await query.Get(ticket.Id))!;
         tracked.Subject = "Updated";
         commands.Update(tracked);

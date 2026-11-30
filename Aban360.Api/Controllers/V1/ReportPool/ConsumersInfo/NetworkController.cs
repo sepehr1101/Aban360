@@ -11,14 +11,14 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
 {
     public class NetworkController : BaseController
     {
-        private readonly ISiphonSummeryQueryService _c0_siphonSummeryQueryService;
-        private readonly IWaterMeterSummeryQueryService _c1_waterMeterSummeryQueryService;
-        public NetworkController(ISiphonSummeryQueryService c0_siphonSummeryQueryService, IWaterMeterSummeryQueryService c1_waterMeterSummeryQueryService)
+        private readonly ISiphonSummeryQueryService _siphonSummeryQueryService;
+        private readonly IWaterMeterSummeryQueryService _waterMeterSummeryQueryService;
+        public NetworkController(ISiphonSummeryQueryService siphonSummeryQueryService, IWaterMeterSummeryQueryService waterMeterSummeryQueryService)
         {
-            _c0_siphonSummeryQueryService = c0_siphonSummeryQueryService;
-            _c0_siphonSummeryQueryService.NotNull(nameof(c0_siphonSummeryQueryService));
-            _c1_waterMeterSummeryQueryService = c1_waterMeterSummeryQueryService;
-            _c1_waterMeterSummeryQueryService.NotNull(nameof(c1_waterMeterSummeryQueryService));
+            _siphonSummeryQueryService = siphonSummeryQueryService;
+            _siphonSummeryQueryService.NotNull(nameof(siphonSummeryQueryService));
+            _waterMeterSummeryQueryService = waterMeterSummeryQueryService;
+            _waterMeterSummeryQueryService.NotNull(nameof(waterMeterSummeryQueryService));
         }
 
         [HttpPost]
@@ -26,7 +26,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<SiphonSummaryDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Get([FromBody] SearchInput searchInput)
         {
-            IEnumerable<SiphonSummaryDto> summary = await _c0_siphonSummeryQueryService.GetInfo(searchInput.Input);
+            IEnumerable<SiphonSummaryDto> summary = await _siphonSummeryQueryService.GetInfo(searchInput.Input);
             return Ok(summary);
         }
 
@@ -35,7 +35,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<WaterMeterSummaryDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> ConsumptionSummary([FromBody] SearchInput searchInput)
         {
-            IEnumerable<WaterMeterSummaryDto> summary = await _c1_waterMeterSummeryQueryService.GetInfo(searchInput.Input, (short)MeterUseTypeEnum.Consumption);
+            IEnumerable<WaterMeterSummaryDto> summary = await _waterMeterSummeryQueryService.GetInfo(searchInput.Input, (short)MeterUseTypeEnum.Consumption);
             return Ok(summary);
         }
 
@@ -44,7 +44,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<WaterMeterSummaryDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> WitnessSummary([FromBody] SearchInput searchInput)
         {
-            IEnumerable<WaterMeterSummaryDto> summary = await _c1_waterMeterSummeryQueryService.GetInfo(searchInput.Input, (short)MeterUseTypeEnum.Consumption);
+            IEnumerable<WaterMeterSummaryDto> summary = await _waterMeterSummeryQueryService.GetInfo(searchInput.Input, (short)MeterUseTypeEnum.Consumption);
             return Ok(summary);
         }
     }
