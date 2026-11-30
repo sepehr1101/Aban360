@@ -51,13 +51,14 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
         public async Task Handle(TankerDeleteInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
         {
             await _commonZoneService.IsUserInZone(appUser, inputDto.ZoneId);
-            TankerOutputDto tankerInfo = await ValidateDates(inputDto);
+            string dateCheckJalali = await _variabService.GetDateCheck(inputDto.ZoneId);
+            TankerOutputDto tankerInfo = await ValidateDates(inputDto, dateCheckJalali);
             string opLogText = string.Format(OpLogLiterals.TankerDeleteOpLog, appUser.Username, DateTime.Now.ToShortPersianDateString(), inputDto.ZoneId, tankerInfo.BillId, tankerInfo.CustomerNumber, tankerInfo.Amount);
             TankerDeleteDto tankerDeleteDto = new(inputDto.ZoneId, inputDto.CustomerNumber, _operator);
             ZoneIdAndCustomerNumber zoneIdAndCustomerNumber = new(tankerDeleteDto.ZoneId, tankerDeleteDto.CustomerNumber);
-            await ExecSql(tankerDeleteDto, zoneIdAndCustomerNumber, appUser, opLogText);
+            await ExecSql(tankerDeleteDto, zoneIdAndCustomerNumber, dateCheckJalali, appUser, opLogText);
         }
-        private async Task ExecSql(TankerDeleteDto tankerDeleteDto, ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, IAppUser appUser, string opLogText)
+        private async Task ExecSql(TankerDeleteDto tankerDeleteDto, ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, string dateCheckJalali, IAppUser appUser, string opLogText)
         {
             string dbName = GetDbName(tankerDeleteDto.ZoneId);
             using (IDbConnection connection = _sqlReportConnection)
@@ -74,7 +75,8 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
                     BillCommandService billCommandService = new(connection, transaction);
 
                     await tankerCommandService.Delete(tankerDeleteDto, dbName);
-                    await bedBesCommandService.DeleteForTanker(zoneIdAndCustomerNumber, dbName);
+                    await bedBesCommandService.DeleteForTanker(
+                        zoneIdAndCustomerNumber, dbName, dateCheckJalali, DateTime.Now.ToShortPersianDateString(), _operator);
                     await billCommandService.DeleteForTanker(zoneIdAndCustomerNumber);
                     await opLogCommandService.Insert(opLogText, appUser);
 
@@ -82,15 +84,14 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
                 }
             }
         }
-        private async Task<TankerOutputDto> ValidateDates(TankerDeleteInputDto inputDto)
+        private async Task<TankerOutputDto> ValidateDates(TankerDeleteInputDto inputDto, string dateCheckJalali)
         {
-            string DateCheckVariab = await _variabService.GetDateCheck(inputDto.ZoneId);
             TankerOutputDto tankerInfo = await _tankerQueryService.Get(new ZoneIdAndCustomerNumber(inputDto.ZoneId, inputDto.CustomerNumber));
             if (!string.IsNullOrWhiteSpace(tankerInfo.PaymentDateJalali))
             {
                 throw new TankerException(ExceptionLiterals.InvalidDeleteTankerAfterPaid);
             }
-            if (tankerInfo.RegisterDateJalali.CompareTo(DateCheckVariab) <= 0)
+            if (tankerInfo.RegisterDateJalali.CompareTo(dateCheckJalali) <= 0)
             {
                 throw new TankerException(ExceptionLiterals.InvalidDeleteTankerAfterDateCheck);
             }

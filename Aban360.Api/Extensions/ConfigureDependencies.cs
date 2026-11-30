@@ -38,6 +38,8 @@ using Aban360.NotificationPool.Application.Extensions;
 using Aban360.Common.Db.Extensions;
 using Aban360.Common.Db.Services;
 using Aban360.CalculationPool.Infrastructure.Extensions;
+using Aban360.Api.Services;
+using Aban360.ReportPool.Application.Features.BuiltsIns.Sms.Handlers.Contracts;
 
 namespace Aban360.Api.Extensions
 {
@@ -89,6 +91,7 @@ namespace Aban360.Api.Extensions
 
         private static void AddReportPoolDI(this IServiceCollection services)
         {
+            services.AddScoped<ISmsHubHistoryClient, SmsHubHistoryClient>();
             services.AddReportPoolApplicationInjections();
             services.AddReportPoolPersistenceInjections();
             services.AddReportPoolGatewayInjections();

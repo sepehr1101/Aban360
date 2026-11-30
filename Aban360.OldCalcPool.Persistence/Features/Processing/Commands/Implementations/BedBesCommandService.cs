@@ -72,12 +72,24 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                 throw new ReadingException(ExceptionLiterals.NotFoundBillsToRemoved);
             }
         }
-        public async Task DeleteForTanker(ZoneIdAndCustomerNumber input, string dbName)
+        public async Task DeleteForTanker(
+            ZoneIdAndCustomerNumber input, string dbName, string dateCheckJalali, string deletionDateJalali, int deletionOperator)
         {
             string query = GetDeleteQueryForTanker(dbName);
-            int rowsAffected = await _connection.ExecuteAsync(query, input, _transaction);
+            int rowsAffected = await _connection.ExecuteScalarAsync<int>(query, new
+            {
+                input.ZoneId,
+                input.CustomerNumber,
+                dateCheckJalali,
+                deletionDateJalali,
+                deletionOperator
+            }, _transaction);
 
-            if (rowsAffected == 0)
+            if (rowsAffected == -1)
+            {
+                throw new InvalidBillCommandException(Exceptionliterals.InvalidInsertBillHistory);
+            }
+            if (rowsAffected != 1)
             {
                 throw new ReadingException(ExceptionLiterals.NotFoundBillsToRemoved);
             }
@@ -310,13 +322,41 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
         }
         private string GetDeleteQueryForTanker(string dbName)
         {
-            return $@";WITH BillToDelete AS (
-                        SELECT TOP (1) id
-                        FROM [{dbName}].dbo.bed_bes
-                        WHERE radif = @customerNumber AND town = @zoneId AND date_bed >= '1405/08/01'
-                        ORDER BY date_bed DESC, id DESC
+            return $@"DECLARE @id int;
+                    SELECT TOP (1) @id = id
+                    FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK)
+                    WHERE radif = @CustomerNumber AND town = @ZoneId AND date_bed >= '1405/08/01'
+                        AND date_bed > @dateCheckJalali
+                    ORDER BY date_bed DESC, id DESC;
+
+                    IF @id IS NULL
+                    BEGIN
+                        SELECT 0;
+                        RETURN;
+                    END;
+
+                    INSERT INTO [{dbName}].dbo.Hbedbes (
+                        town, radif, barge,
+                        date_bed, pri_date, today_date, pri_no, today_no,
+                        masraf, ab_baha, fas_baha, baha,
+                        sh_ghabs1, sh_pard1, [date], [operator]
                     )
-                    DELETE FROM BillToDelete;";
+                    SELECT town, radif, barge,
+                           date_bed, pri_date, today_date, pri_no, today_no,
+                           masraf, ab_baha, fas_baha, baha,
+                           sh_ghabs1, sh_pard1, @deletionDateJalali, @deletionOperator
+                    FROM [{dbName}].dbo.bed_bes
+                    WHERE id = @id AND town = @ZoneId;
+
+                    IF @@ROWCOUNT <> 1
+                    BEGIN
+                        SELECT -1;
+                        RETURN;
+                    END;
+
+                    DELETE FROM [{dbName}].dbo.bed_bes
+                    WHERE id = @id AND town = @ZoneId AND date_bed > @dateCheckJalali;
+                    SELECT @@ROWCOUNT;";
         }
         private string GetUpdateDelCommand(string dbName)
         {
