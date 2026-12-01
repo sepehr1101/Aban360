@@ -305,14 +305,17 @@ public sealed class BillBalanceTransactionTests
 
 public class BillingQueryStub : DispatchProxy
 {
-    private Func<MethodInfo, object> respond = null!;
+    private Func<MethodInfo, object?[], object> respond = null!;
 
     internal static object For(Type contract, Func<MethodInfo, object> respond)
+        => For(contract, (method, _) => respond(method));
+
+    internal static object For(Type contract, Func<MethodInfo, object?[], object> respond)
     {
         BillingQueryStub proxy = (BillingQueryStub)Create(contract, typeof(BillingQueryStub));
         proxy.respond = respond;
         return proxy;
     }
 
-    protected override object Invoke(MethodInfo? targetMethod, object?[]? args) => respond(targetMethod!);
+    protected override object Invoke(MethodInfo? targetMethod, object?[]? args) => respond(targetMethod!, args ?? []);
 }

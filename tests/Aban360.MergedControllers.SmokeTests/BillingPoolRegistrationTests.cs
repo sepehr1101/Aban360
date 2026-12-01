@@ -61,7 +61,8 @@ public sealed class BillingPoolRegistrationTests
             typeof(IBillGenerationService), typeof(IBillRemovalService),
             typeof(IReturnBillSetConfirmHandler), typeof(IReturnedBillRemoveHandler),
             typeof(IMeterFlowService), typeof(ITankerInsertHandler), typeof(IServiceLinkPaymentService),
-            typeof(IRequestRegistrationService),
+            typeof(IRequestRegistrationService), typeof(ICalculationRequestWorkflowService),
+            typeof(IManualCalculationRequestService),
         ];
 
         foreach (Type contract in contracts)
