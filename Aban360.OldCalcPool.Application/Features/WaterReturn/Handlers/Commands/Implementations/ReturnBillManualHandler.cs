@@ -371,7 +371,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 Type = ((int)inputDto.ReturnType).ToString(),
                 CodEnshab = memberInfo.UsageId,
                 Enshab = memberInfo.MeterDiameterId,
-                Elat = inputDto.ReturnCauseId,
+                Elat = inputDto.ReturnType == ReturnBillManualTypeEnum.PositiveModification ? 1 : inputDto.ReturnCauseId,
                 Serial = bedBesDto.Serial,
                 Ser = bedBesDto.Ser,
                 ZaribFasl = inputDto.Item11,
