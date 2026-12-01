@@ -6,6 +6,7 @@ namespace Aban360.CalculationPool.Domain.Features.Sale.Dto.Output
     {
         private const decimal _vatRate = 0.1m;
         public int CustomerNumber { get; set; }
+        public int Barge { get; set; }
         public string? BillId { get; set; }
         public string? PaymentId { get; set; }
         public string? MobileNumber { get; set; }

@@ -1,17 +1,19 @@
 ﻿using DNTPersianUtils.Core;
+using Aban360.Common.BaseEntities;
 
 namespace Aban360.CalculationPool.Domain.Features.Sale.Dto.Input
 {
-    public record TankerDeleteDto
+    public record TankerDeleteDto : TankerSaleKey
     {
-        public int ZoneId { get; set; }
-        public int CustomerNumber { get; set; }
+        public string RegisterDateJalali { get; set; } = null!;
         public int UserCode { get; set; }
         public string CurrentDateJalali { get; set; } = DateTime.Now.ToShortPersianDateString();
-        public TankerDeleteDto(int zoneId, int customerNumber, int userCode)
+        public TankerDeleteDto(TankerSaleKey key, string registerDateJalali, int userCode)
         {
-            ZoneId = zoneId;
-            CustomerNumber = customerNumber;
+            ZoneId = key.ZoneId;
+            CustomerNumber = key.CustomerNumber;
+            Barge = key.Barge;
+            RegisterDateJalali = registerDateJalali;
             UserCode = userCode;
         }
         public TankerDeleteDto()

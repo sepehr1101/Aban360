@@ -63,10 +63,11 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                 throw new InvalidBillCommandException(Exceptionliterals.InvalidRemoveBill);
             }
         }
-        public async Task DeleteForTanker(ZoneIdAndCustomerNumber input)
+        public async Task DeleteForTanker(TankerSaleKey input, string dbName, string registerDateJalali)
         {
-            string command = GetDeleteByCustomerNumberCommand();
-            int recordCount = await _connection.ExecuteAsync(command, input, _transaction);
+            string command = GetDeleteForTankerCommand(dbName);
+            int recordCount = await _connection.ExecuteAsync(command,
+                new { input.ZoneId, input.CustomerNumber, input.Barge, registerDateJalali }, _transaction);
             if (recordCount != 1)
             {
                 throw new InvalidBillCommandException(Exceptionliterals.InvalidRemoveBill);
@@ -437,15 +438,19 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     	CustomerNumber = @CustomerNumber AND
                     	Id = @Id";
         }
-        private string GetDeleteByCustomerNumberCommand()
+        private string GetDeleteForTankerCommand(string dbName)
         {
-            return @";WITH BillToDelete AS (
-                        SELECT TOP (1) Id
-                        FROM [CustomerWarehouse].dbo.Bills
-                        WHERE ZoneId = @ZoneId AND CustomerNumber = @CustomerNumber
-                        ORDER BY RegisterDay DESC, Id DESC
-                    )
-                    DELETE FROM BillToDelete;";
+            return $@"DELETE w
+                    FROM [CustomerWarehouse].dbo.Bills w
+                    WHERE w.ZoneId = @ZoneId AND w.CustomerNumber = @CustomerNumber
+                        AND w.RegisterDay = @registerDateJalali AND w.UsageId = 19 AND w.TypeCode = 1
+                        AND EXISTS (
+                            SELECT 1 FROM [{dbName}].dbo.bed_bes b WITH (UPDLOCK, HOLDLOCK)
+                            WHERE b.town = w.ZoneId AND b.radif = w.CustomerNumber AND b.barge = @Barge
+                                AND b.date_bed = w.RegisterDay AND b.cod_enshab = 19 AND b.type = '1'
+                                AND b.sh_ghabs1 = w.BillId COLLATE DATABASE_DEFAULT
+                                AND b.sh_pard1 = w.PayId COLLATE DATABASE_DEFAULT
+                        );";
         }
         private string GetInsertReturnByRepairCommand(string dbName)
         {

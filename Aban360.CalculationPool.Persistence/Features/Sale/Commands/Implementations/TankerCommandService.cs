@@ -35,7 +35,7 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Commands.Implementat
         {
             string command = GetRemoveCommand(dbName);
             int rowEffected = await _connection.ExecuteAsync(command, input, _transaction);
-            if (rowEffected <= 0)
+            if (rowEffected != 1)
             {
                 throw new TankerException(ExceptionLiterals.InvalidRemoveTanker);
             }
@@ -56,7 +56,22 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Commands.Implementat
         {
             return @$"Update [{dbName}].dbo.tanker
                     Set del=1 , date_hasf=@CurrentDateJalali, user_hasf=@UserCode
-                    Where radif=@CustomerNumber AND town=@ZoneId AND [date]>'1405/08/01'";
+                    Where radif=@CustomerNumber AND town=@ZoneId AND barge=@Barge
+                        AND [date]=@RegisterDateJalali AND [date]>'1405/08/01'
+                        AND del=0 AND user_hasf=0
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM [{dbName}].dbo.vosolab p WITH (UPDLOCK, HOLDLOCK)
+                            WHERE p.town=@ZoneId AND p.radif=@CustomerNumber
+                                AND p.date_bes>=@RegisterDateJalali AND NULLIF(TRIM(p.pay_date), '') IS NOT NULL
+                                AND EXISTS (
+                                    SELECT 1 FROM [{dbName}].dbo.bed_bes b
+                                    WHERE b.town=@ZoneId AND b.radif=@CustomerNumber AND b.barge=@Barge
+                                        AND b.date_bed=@RegisterDateJalali AND b.cod_enshab=19 AND b.type='1'
+                                        AND TRY_CONVERT(bigint, b.sh_pard1)=TRY_CONVERT(bigint, p.sh_pard)
+                                        AND TRY_CONVERT(bigint, b.sh_ghabs1)=TRY_CONVERT(bigint, p.sh_ghabs)
+                                )
+                        )";
         }
     }
 }

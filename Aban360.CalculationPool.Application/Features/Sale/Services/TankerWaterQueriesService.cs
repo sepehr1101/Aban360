@@ -10,7 +10,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Services;
 public interface ITankerWaterQueriesService
 {
     Task<ReportOutput<TankerWaterHeaderOutputDto, TankerWaterDateOutputDto>> TankerWaterGetAsync(TankerWaterInputDto inputDto, CancellationToken cancellationToken);
-    Task<ReportOutput<TankerHeaderOutputDto, StringDictionary>> TankerWaterDetailByCustomerNumberGetAsync(ZoneIdAndCustomerNumber input, CancellationToken cancellationToken);
+    Task<ReportOutput<TankerHeaderOutputDto, StringDictionary>> TankerWaterDetailByCustomerNumberGetAsync(TankerSaleKey input, CancellationToken cancellationToken);
 }
 
 internal sealed class TankerWaterQueriesService : ITankerWaterQueriesService
@@ -32,10 +32,10 @@ internal sealed class TankerWaterQueriesService : ITankerWaterQueriesService
         return result;
     }
 
-    public async Task<ReportOutput<TankerHeaderOutputDto, StringDictionary>> TankerWaterDetailByCustomerNumberGetAsync(ZoneIdAndCustomerNumber input, CancellationToken cancellationToken)
+    public async Task<ReportOutput<TankerHeaderOutputDto, StringDictionary>> TankerWaterDetailByCustomerNumberGetAsync(TankerSaleKey input, CancellationToken cancellationToken)
     {
         TankerOutputDto tankerInfo = await _tankerQueryService.Get(input);
-        BedBesItemsOutputDto bedBesInfo = await _besQueryService.GetLatestByCustomerNumberTanker(input);
+        BedBesItemsOutputDto bedBesInfo = await _besQueryService.GetTankerBill(input, tankerInfo.RegisterDateJalali);
         long deliveryAmount = bedBesInfo.SumItems - (bedBesInfo.Water + bedBesInfo.Budget + bedBesInfo.Tax);
         ICollection<StringDictionary> data = new List<StringDictionary>()
         {

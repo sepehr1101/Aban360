@@ -28,11 +28,11 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Queries.Implementati
 
             return result;
         }
-        public async Task<TankerOutputDto> Get(ZoneIdAndCustomerNumber input)
+        public async Task<TankerOutputDto> Get(TankerSaleKey input)
         {
             string dbName = GetDbName(input.ZoneId);
-            string query = GetByCustomerNumber(dbName);
-            TankerOutputDto? result = await _sqlReportConnection.QueryFirstOrDefaultAsync<TankerOutputDto>(query, input);
+            string query = GetBySaleKey(dbName);
+            TankerOutputDto? result = await _sqlReportConnection.QuerySingleOrDefaultAsync<TankerOutputDto>(query, input);
             if (result is null)
             {
                 throw new TankerException(ExceptionLiterals.InvalidCustomerNumber);
@@ -67,10 +67,14 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Queries.Implementati
                     From [{dbName}].dbo.tanker t
 					Left Join [{dbName}].dbo.vosolab a
 						ON 
-                            t.radif=a.radif AND
-                            t.town=a.town AND
-                            a.date_bes >= '1405/06/01' AND
-                            t.date <= a.date_bes
+                            t.radif=a.radif AND t.town=a.town AND t.date=a.date_bes AND
+                            EXISTS (
+                                SELECT 1 FROM [{dbName}].dbo.bed_bes b
+                                WHERE b.radif=t.radif AND b.town=t.town AND b.barge=t.barge
+                                    AND b.date_bed=t.date AND b.cod_enshab=19 AND b.type='1'
+                                    AND TRY_CONVERT(bigint, b.sh_pard1)=TRY_CONVERT(bigint, a.sh_pard)
+                                    AND TRY_CONVERT(bigint, b.sh_ghabs1)=TRY_CONVERT(bigint, a.sh_ghabs)
+                            )
                     Join [Db70].dbo.T51 t51 
                     	ON t.town=t51.C0
                     Join [Db70].dbo.T46 t46 
@@ -81,7 +85,7 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Queries.Implementati
                         t.date BETWEEN @FromDateJalali AND @ToDateJalali AND 
 	                    t.user_hasf=0";
         }
-        private string GetByCustomerNumber(string dbName)
+        private string GetBySaleKey(string dbName)
         {
             return $@"Select 
                     	t.town ZoneId,
@@ -108,10 +112,19 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Queries.Implementati
 						a.type_pay PaymentTypeId,
 						t150.C2 PaymentTypeTitle
                     From [{dbName}].dbo.tanker t
-					Left Join [{dbName}].dbo.vosolab a
-						ON 
-                           t.radif=a.radif AND t.town=a.town AND
-                           t.date<=a.date_bes
+					OUTER APPLY (
+                        SELECT TOP (1) p.sh_ghabs, p.pard, p.sh_pard, p.cod_bank, p.date_bank, p.pay_date, p.type_pay
+                        FROM [{dbName}].dbo.vosolab p
+                        WHERE t.radif=p.radif AND t.town=p.town AND t.date=p.date_bes
+                            AND EXISTS (
+                                SELECT 1 FROM [{dbName}].dbo.bed_bes b
+                                WHERE b.radif=t.radif AND b.town=t.town AND b.barge=t.barge
+                                    AND b.date_bed=t.date AND b.cod_enshab=19 AND b.type='1'
+                                    AND TRY_CONVERT(bigint, b.sh_pard1)=TRY_CONVERT(bigint, p.sh_pard)
+                                    AND TRY_CONVERT(bigint, b.sh_ghabs1)=TRY_CONVERT(bigint, p.sh_ghabs)
+                            )
+                        ORDER BY NULLIF(TRIM(p.pay_date), '') DESC, p.date_bank DESC
+                    ) a
                     Join [Db70].dbo.T51 t51
                     	On t.town=t51.C0
                     Join [Db70].dbo.T46 t46
@@ -119,7 +132,8 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Queries.Implementati
                     Left Join [Db70].dbo.T150 t150
                     	On a.type_pay Collate SQL_Latin1_General_CP1_CI_AS=t150.C1 Collate SQL_Latin1_General_CP1_CI_AS
                     Where 
-                        t.radif=@CustomerNumber AND
+                        t.town=@ZoneId AND t.radif=@CustomerNumber AND t.barge=@Barge AND
+                        t.del=0 AND t.user_hasf=0 AND
                         t.date>='1405/06/01'";
         }
 

@@ -48,6 +48,10 @@ internal static class SalesReportsChecks
                 foreach (var method in before.Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected = (MethodDeclarationSyntax)rename.Visit(method)!;
+                    if (op.Group == "TankerWaterQueries" && op.OldName == "TankerWaterDetailByCustomerNumberGetHandler")
+                        expected = (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(expected.ToFullString()
+                            .Replace("ZoneIdAndCustomerNumber input", "TankerSaleKey input")
+                            .Replace("GetLatestByCustomerNumberTanker(input)", "GetTankerBill(input, tankerInfo.RegisterDateJalali)"))!;
                     Check(after.Members.OfType<MethodDeclarationSyntax>().Any(m => Tokens(m) == Tokens(expected)), "Full method syntax/metadata changed: " + op.OldName + "." + method.Identifier);
                     expectedMethods++; methods++;
                 }
@@ -67,6 +71,9 @@ internal static class SalesReportsChecks
                 foreach (var method in Read(op.ContractSnapshot).DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single().Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected = (MethodDeclarationSyntax)rename.Visit(method)!;
+                    if (op.OldName == "TankerWaterDetailByCustomerNumberGetHandler")
+                        expected = (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(expected.ToFullString()
+                            .Replace("ZoneIdAndCustomerNumber input", "TankerSaleKey input"))!;
                     Check(root.DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single().Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.Text == expected.Identifier.Text && Tokens(m.ReturnType) == Tokens(expected.ReturnType) && Tokens(m.ParameterList) == Tokens(expected.ParameterList)), "Public signature/default/binding changed: " + op.OldContract);
                 }
             }
@@ -92,10 +99,17 @@ internal static class SalesReportsChecks
             var expectedContract = formerVerbAttribute is not null
                 ? CSharpSyntaxTree.ParseText(expected.ToFullString().Replace(formerVerbAttribute, "[HttpPost]")).GetCompilationUnitRoot()
                 : expected;
+            bool tankerWater = consumer.Path.EndsWith("/TankerWaterController.cs", StringComparison.Ordinal);
+            if (tankerWater)
+                expectedContract = CSharpSyntaxTree.ParseText(expectedContract.ToFullString()
+                    .Replace("TankerWaterCalculationOutputDto", "TankerCalculationResultOutputDto")
+                    .Replace("ZoneIdAndCustomerNumberOutputDto input", "TankerSaleKey input")
+                    .Replace("ZoneIdAndCustomerNumber InputDto = new(input.ZoneId, input.CustomerNumber);", "")
+                    .Replace("GetAsync(InputDto,", "GetAsync(input,")).GetCompilationUnitRoot();
             Check(Tokens(expectedContract.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()) == Tokens(after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()), "Consumer executable logic changed: " + consumer.Path);
             var priorClass = before.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(); var actualClass = after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
             Check(priorClass.AttributeLists.Select(Tokens).SequenceEqual(actualClass.AttributeLists.Select(Tokens)), "Controller routes/authorization changed");
-            foreach (var method in (formerVerbAttribute is not null ? expectedContract.DescendantNodes().OfType<ClassDeclarationSyntax>().Single() : priorClass).Members.OfType<MethodDeclarationSyntax>())
+            foreach (var method in (formerVerbAttribute is not null || tankerWater ? expectedContract.DescendantNodes().OfType<ClassDeclarationSyntax>().Single() : priorClass).Members.OfType<MethodDeclarationSyntax>())
             {
                 var actual = actualClass.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.Text == method.Identifier.Text && Tokens(m.ParameterList) == Tokens(method.ParameterList));
                 Check(method.AttributeLists.Select(Tokens).SequenceEqual(actual.AttributeLists.Select(Tokens)) && Tokens(method.ReturnType) == Tokens(actual.ReturnType), "Action binding/permission/response metadata changed");

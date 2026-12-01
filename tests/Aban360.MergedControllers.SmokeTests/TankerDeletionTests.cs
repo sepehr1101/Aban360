@@ -12,6 +12,7 @@ public sealed class TankerDeletionTests
 {
     private const int ZoneId = 131302;
     private const int CustomerNumber = 42005;
+    private const int Barge = 81735;
     private const string LockDate = "1405/08/01";
 
     [Fact]
@@ -22,14 +23,21 @@ public sealed class TankerDeletionTests
 
         Assert.Equal(4, state.Report.Commands.Count);
         Assert.All(state.Report.Commands, command => Assert.True(command.SameTransaction));
-        (string sql, Dictionary<string, object> parameters, _) = state.Report.Commands[1];
+        (string sql, Dictionary<string, object> parameters, _) = state.Report.Commands[2];
         Assert.Contains("INSERT INTO [131302].dbo.Hbedbes", sql, StringComparison.OrdinalIgnoreCase);
         Assert.Matches(@"(?i)FROM \[131302\]\.dbo\.bed_bes\s+WHERE id = @id AND town = @ZoneId", sql);
         Assert.Matches(@"(?i)DELETE FROM \[131302\]\.dbo\.bed_bes\s+WHERE id = @id AND town = @ZoneId", sql);
         Assert.Equal(ZoneId, parameters["ZoneId"]);
         Assert.Equal(CustomerNumber, parameters["CustomerNumber"]);
         Assert.Equal(LockDate, parameters["dateCheckJalali"]);
-        Assert.Contains("CustomerWarehouse", state.Report.Commands[2].Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.All(state.Report.Commands.Take(3), command =>
+        {
+            Assert.Equal(ZoneId, command.Parameters["ZoneId"]);
+            Assert.Equal(CustomerNumber, command.Parameters["CustomerNumber"]);
+            Assert.Equal(Barge, command.Parameters["Barge"]);
+            Assert.Contains("@Barge", command.Sql, StringComparison.OrdinalIgnoreCase);
+        });
+        Assert.Contains("b.sh_pard1 = w.PayId", state.Report.Commands[1].Sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("OpLog", state.Report.Commands[3].Sql, StringComparison.OrdinalIgnoreCase);
         Assert.True(state.Report.Committed);
         Assert.True(state.Report.Events.IndexOf("Commit") > state.Report.Events.IndexOf("Execute4"));
@@ -38,7 +46,7 @@ public sealed class TankerDeletionTests
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
-    public async Task MissingHistoryOrEligibleRowStopsBeforeWarehouseDeletion(int archiveResult)
+    public async Task MissingHistoryOrEligibleRowRollsBackWarehouseDeletion(int archiveResult)
     {
         AuxiliarySqlState state = new();
         state.Report.AffectedRows = sql => sql.Contains(".dbo.Hbedbes", StringComparison.OrdinalIgnoreCase) ? archiveResult : 1;
@@ -49,6 +57,21 @@ public sealed class TankerDeletionTests
             Assert.IsType<InvalidBillCommandException>(error);
         else
             Assert.IsType<ReadingException>(error);
+        Assert.Equal(3, state.Report.Commands.Count);
+        Assert.False(state.Report.Committed);
+        Assert.True(state.Report.TransactionDisposed);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task MissingOrAmbiguousWarehouseBillRollsBackTheSaleUpdate(int warehouseRows)
+    {
+        AuxiliarySqlState state = new();
+        state.Report.AffectedRows = sql => sql.Contains("CustomerWarehouse", StringComparison.OrdinalIgnoreCase) ? warehouseRows : 1;
+
+        await Assert.ThrowsAsync<InvalidBillCommandException>(() => Delete(state));
+
         Assert.Equal(2, state.Report.Commands.Count);
         Assert.False(state.Report.Committed);
         Assert.True(state.Report.TransactionDisposed);
@@ -100,7 +123,7 @@ public sealed class TankerDeletionTests
             ConstructorInfo constructor = typeof(ReturnTransactionFixture.TankerDeleteHandler).GetConstructors().Single();
             ReturnTransactionFixture.TankerDeleteHandler handler = (ReturnTransactionFixture.TankerDeleteHandler)
                 constructor.Invoke(constructor.GetParameters().Select(Resolve).ToArray());
-            await handler.Handle(new TankerDeleteInputDto { ZoneId = ZoneId, CustomerNumber = CustomerNumber },
+            await handler.Handle(new TankerDeleteInputDto { ZoneId = ZoneId, CustomerNumber = CustomerNumber, Barge = Barge },
                 new AppUserManual(), CancellationToken.None);
         }
         finally

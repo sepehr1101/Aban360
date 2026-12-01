@@ -69,6 +69,7 @@
   <None Update="CompactInputs.json" CopyToOutputDirectory="PreserveNewest" /><None Update="CompactConsumers.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><Compile Include="../Aban360.CollectBillsConsolidation.RegressionTests/CollectBillsRuntimeChecks.cs" Link="CollectBillsRuntimeChecks.cs" /></ItemGroup>
   <ItemGroup>
+    <Compile Remove="OriginalSalesReports/TankerWaterDetailByCustomerNumberGetHandler.cs" />
     <None Update="SalesReportsInputs.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="SalesReportsConsumers.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="ServiceConsolidationSalesReports.json" CopyToOutputDirectory="PreserveNewest" />

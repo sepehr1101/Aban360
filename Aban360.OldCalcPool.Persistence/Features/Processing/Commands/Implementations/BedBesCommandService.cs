@@ -73,13 +73,15 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
             }
         }
         public async Task DeleteForTanker(
-            ZoneIdAndCustomerNumber input, string dbName, string dateCheckJalali, string deletionDateJalali, int deletionOperator)
+            TankerSaleKey input, string dbName, string registerDateJalali, string dateCheckJalali, string deletionDateJalali, int deletionOperator)
         {
             string query = GetDeleteQueryForTanker(dbName);
             int rowsAffected = await _connection.ExecuteScalarAsync<int>(query, new
             {
                 input.ZoneId,
                 input.CustomerNumber,
+                input.Barge,
+                registerDateJalali,
                 dateCheckJalali,
                 deletionDateJalali,
                 deletionOperator
@@ -323,11 +325,12 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
         private string GetDeleteQueryForTanker(string dbName)
         {
             return $@"DECLARE @id int;
-                    SELECT TOP (1) @id = id
-                    FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK)
-                    WHERE radif = @CustomerNumber AND town = @ZoneId AND date_bed >= '1405/08/01'
-                        AND date_bed > @dateCheckJalali
-                    ORDER BY date_bed DESC, id DESC;
+                    SELECT @id = MIN(id)
+                    FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK, HOLDLOCK)
+                    WHERE radif = @CustomerNumber AND town = @ZoneId AND barge = @Barge
+                        AND date_bed = @registerDateJalali AND date_bed >= '1405/08/01'
+                        AND date_bed > @dateCheckJalali AND cod_enshab = 19 AND type = '1'
+                    HAVING COUNT(*) = 1;
 
                     IF @id IS NULL
                     BEGIN

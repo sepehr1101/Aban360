@@ -86,12 +86,12 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
             {
                 return await GetResult(calcResult, inputDto);
             }
-            decimal barge = await _variabService.GetAndRenew(inputDto.ZoneId);
+            int barge = (int)await _variabService.GetAndRenew(inputDto.ZoneId);
             await ExecSql(inputDto, calcResult, barge, appUser);
 
-            return await GetResult(calcResult, inputDto);
+            return await GetResult(calcResult, inputDto, barge);
         }
-        private async Task ExecSql(TankerInsertInputDto inputDto, TankerWaterCalculationOutputDto calcResult, decimal barge, IAppUser appUser)
+        private async Task ExecSql(TankerInsertInputDto inputDto, TankerWaterCalculationOutputDto calcResult, int barge, IAppUser appUser)
         {
             string dbName = GetDbName(inputDto.ZoneId);
 
@@ -137,7 +137,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
                 ZoneId = inputDto.ZoneId
             };
         }
-        private TankerInsertDto GetTankerInsertDto(TankerInsertInputDto inputDto, TankerWaterCalculationOutputDto calcResult, int customerNumber, decimal barge)
+        private TankerInsertDto GetTankerInsertDto(TankerInsertInputDto inputDto, TankerWaterCalculationOutputDto calcResult, int customerNumber, int barge)
         {
             return new TankerInsertDto()
             {
@@ -146,7 +146,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
                 FirstName = inputDto.FirstName,
                 Surname = inputDto.Surname ?? string.Empty,
                 Address = inputDto.Address ?? string.Empty,
-                Barge = (int)barge,
+                Barge = barge,
                 Consumption = inputDto.Consumption,
                 Amount = (long)calcResult.Final,
                 IsNotShorb = true,//todo
@@ -156,7 +156,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
         }
         private async Task<BedBesCreateDto> GetBedBesInsertDto(TankerInsertDto tankerInsertDto, TankerWaterCalculationOutputDto calcResult)
         {
-            string currentDateJalali = DateTime.Now.ToShortPersianDateString();
+            string currentDateJalali = tankerInsertDto.CurrentDateJalali;
             string _3digitZoneId = await _t52QueryService.Get(tankerInsertDto.ZoneId);
             string billId = TransactionIdGenerator.GenerateBillId(tankerInsertDto.CustomerNumber.ToString(), _3digitZoneId);
             var (sumItems, jam, payable) = TransactionIdGenerator.GetAmounts(0, (long)calcResult.Final);
@@ -248,11 +248,12 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Im
                 TrackNumber = 0,//todo
             };
         }
-        private async Task<TankerCalculationResultOutputDto> GetResult(TankerWaterCalculationOutputDto calcResult, TankerInsertInputDto inputDto)
+        private async Task<TankerCalculationResultOutputDto> GetResult(TankerWaterCalculationOutputDto calcResult, TankerInsertInputDto inputDto, int barge = 0)
         {
             return new TankerCalculationResultOutputDto()
             {
                 CustomerNumber = calcResult.CustomerNumber,
+                Barge = barge,
                 BillId = calcResult.BillId,
                 PaymentId = calcResult.PaymentId,
                 MobileNumber = calcResult.MobileNumber,

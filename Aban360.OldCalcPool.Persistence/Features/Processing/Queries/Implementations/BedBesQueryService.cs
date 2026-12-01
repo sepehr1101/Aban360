@@ -322,11 +322,12 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
                 commandTimeout: BulkCommandTimeoutSeconds);
             return result;
         }
-        public async Task<BedBesItemsOutputDto> GetLatestByCustomerNumberTanker(ZoneIdAndCustomerNumber input)
+        public async Task<BedBesItemsOutputDto> GetTankerBill(TankerSaleKey input, string registerDateJalali)
         {
             string dbName = GetDbName(input.ZoneId);
-            string query = GetLatestByCustomerNumberQueryTanker(dbName);
-            BedBesItemsOutputDto? result = await _sqlReportConnection.QueryFirstOrDefaultAsync<BedBesItemsOutputDto>(query, input);
+            string query = GetTankerBillQuery(dbName);
+            BedBesItemsOutputDto? result = await _sqlReportConnection.QuerySingleOrDefaultAsync<BedBesItemsOutputDto>(
+                query, new { input.ZoneId, input.CustomerNumber, input.Barge, registerDateJalali });
             if (result is null)
             {
                 throw new InvalidBillIdException(ExceptionLiterals.NotFoundCustomer);
@@ -808,7 +809,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
 						del=0 
                     Order by date_bed Desc";
         }
-        private string GetLatestByCustomerNumberQueryTanker(string dbName)
+        private string GetTankerBillQuery(string dbName)
         {
             return $@"Select 
                         b.id,
@@ -828,7 +829,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
                          On b.town=t51.C0
                      Join [Db70].dbo.T46 t46
                          On t51.C1=t46.C0
-                     Where radif=@customerNumber and date_bed>='1405/06/01'";
+                     Where b.town=@ZoneId AND b.radif=@CustomerNumber AND b.barge=@Barge
+                         AND b.date_bed=@registerDateJalali AND b.cod_enshab=19 AND b.type='1'";
         }
         private string GetIdWithDateIntervalQuery(string dbName)
         {

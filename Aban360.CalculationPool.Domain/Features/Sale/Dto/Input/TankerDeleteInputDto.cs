@@ -1,8 +1,8 @@
-﻿namespace Aban360.CalculationPool.Domain.Features.Sale.Dto.Input
+﻿using Aban360.Common.BaseEntities;
+
+namespace Aban360.CalculationPool.Domain.Features.Sale.Dto.Input
 {
-    public record TankerDeleteInputDto
+    public record TankerDeleteInputDto : TankerSaleKey
     {
-        public int ZoneId { get; set; }
-        public int CustomerNumber { get; set; }
     }
 }

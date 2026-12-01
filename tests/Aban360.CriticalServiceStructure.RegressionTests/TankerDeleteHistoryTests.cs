@@ -19,7 +19,7 @@ public sealed class TankerDeleteHistoryTests
         Assert.True(tankerColumns.Success && billColumns.Success);
         Assert.Equal(Normalize(billColumns.Groups[1].Value), Normalize(tankerColumns.Groups[1].Value));
 
-        Assert.Contains("SELECT TOP (1) @id = id FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK) WHERE radif = @CustomerNumber AND town = @ZoneId AND date_bed >= '1405/08/01' AND date_bed > @dateCheckJalali ORDER BY date_bed DESC, id DESC;", sql);
+        Assert.Contains("SELECT @id = MIN(id) FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK, HOLDLOCK) WHERE radif = @CustomerNumber AND town = @ZoneId AND barge = @Barge AND date_bed = @registerDateJalali AND date_bed >= '1405/08/01' AND date_bed > @dateCheckJalali AND cod_enshab = 19 AND type = '1' HAVING COUNT(*) = 1;", sql);
         Assert.Contains("sh_ghabs1, sh_pard1, @deletionDateJalali, @deletionOperator FROM [{dbName}].dbo.bed_bes WHERE id = @id AND town = @ZoneId;", sql);
         Assert.Contains("IF @@ROWCOUNT <> 1 BEGIN SELECT -1; RETURN; END; DELETE FROM [{dbName}].dbo.bed_bes WHERE id = @id AND town = @ZoneId AND date_bed > @dateCheckJalali;", sql);
     }
@@ -31,7 +31,7 @@ public sealed class TankerDeleteHistoryTests
         string command = ReadMethod(Commands + "BedBesCommandService.cs", "DeleteForTanker");
         Assert.Contains("IF @id IS NULL BEGIN SELECT 0; RETURN; END; INSERT INTO", sql);
         Assert.Contains("SELECT @@ROWCOUNT;", sql);
-        Assert.Contains("input.ZoneId, input.CustomerNumber, dateCheckJalali, deletionDateJalali, deletionOperator }, _transaction)", command);
+        Assert.Contains("input.ZoneId, input.CustomerNumber, input.Barge, registerDateJalali, dateCheckJalali, deletionDateJalali, deletionOperator }, _transaction)", command);
         Assert.Contains("if (rowsAffected == -1) { throw new InvalidBillCommandException", command);
         Assert.Contains("if (rowsAffected != 1) { throw new ReadingException", command);
     }
@@ -42,9 +42,9 @@ public sealed class TankerDeleteHistoryTests
         string handler = ReadMethod(Handler, "ExecSql");
         string entryPoint = ReadMethod(Handler, "Handle");
         Assert.Contains("string dateCheckJalali = await _variabService.GetDateCheck(inputDto.ZoneId);", entryPoint);
-        Assert.Contains("await ExecSql(tankerDeleteDto, zoneIdAndCustomerNumber, dateCheckJalali, appUser, opLogText);", entryPoint);
+        Assert.Contains("await ExecSql(tankerDeleteDto, dateCheckJalali, appUser, opLogText);", entryPoint);
         Assert.Contains("BedBesCommandService bedBesCommandService = new(connection, transaction);", handler);
-        Assert.Contains("await tankerCommandService.Delete(tankerDeleteDto, dbName); await bedBesCommandService.DeleteForTanker( zoneIdAndCustomerNumber, dbName, dateCheckJalali, DateTime.Now.ToShortPersianDateString(), _operator); await billCommandService.DeleteForTanker(zoneIdAndCustomerNumber); await opLogCommandService.Insert(opLogText, appUser); transaction.Commit();", handler);
+        Assert.Contains("await tankerCommandService.Delete(tankerDeleteDto, dbName); await billCommandService.DeleteForTanker(tankerDeleteDto, dbName, tankerDeleteDto.RegisterDateJalali); await bedBesCommandService.DeleteForTanker( tankerDeleteDto, dbName, tankerDeleteDto.RegisterDateJalali, dateCheckJalali, tankerDeleteDto.CurrentDateJalali, _operator); await opLogCommandService.Insert(opLogText, appUser); transaction.Commit();", handler);
     }
 
     private static string ReadMethod(string path, string name)
