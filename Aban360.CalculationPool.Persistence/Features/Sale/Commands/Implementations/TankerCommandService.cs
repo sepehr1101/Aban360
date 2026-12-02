@@ -67,7 +67,7 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Commands.Implementat
                                 AND EXISTS (
                                     SELECT 1 FROM [{dbName}].dbo.bed_bes b
                                     WHERE b.town=@ZoneId AND b.radif=@CustomerNumber AND b.barge=@Barge
-                                        AND b.date_bed=@RegisterDateJalali AND b.cod_enshab=19 AND b.type='1'
+                                        AND b.date_bed=@RegisterDateJalali AND b.cod_enshab=19 --AND b.type='1'
                                         AND TRY_CONVERT(bigint, b.sh_pard1)=TRY_CONVERT(bigint, p.sh_pard)
                                         AND TRY_CONVERT(bigint, b.sh_ghabs1)=TRY_CONVERT(bigint, p.sh_ghabs)
                                 )

@@ -6,7 +6,6 @@ using Aban360.Common.Categories.ApiResponse;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
 using Aban360.NotificationPool.Application.Features.Sms;
-using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output;
 using Hangfire;
 using Microsoft.AspNetCore.Mvc;
 using ITankerWaterQueriesService = global::Aban360.CalculationPool.Application.Features.Sale.Services.ITankerWaterQueriesService;

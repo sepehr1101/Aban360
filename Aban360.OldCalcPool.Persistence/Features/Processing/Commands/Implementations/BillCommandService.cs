@@ -447,9 +447,10 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                         AND EXISTS (
                             SELECT 1 FROM [{dbName}].dbo.bed_bes b WITH (UPDLOCK, HOLDLOCK)
                             WHERE b.town = w.ZoneId AND b.radif = w.CustomerNumber AND b.barge = @Barge
-                                AND b.date_bed = w.RegisterDay AND b.cod_enshab = 19 AND b.type = '1'
-                                AND b.sh_ghabs1 = w.BillId COLLATE DATABASE_DEFAULT
-                                AND b.sh_pard1 = w.PayId COLLATE DATABASE_DEFAULT
+                                AND b.date_bed collate SQL_Latin1_General_CP1_CI_AS = w.RegisterDay COLLATE SQL_Latin1_General_CP1_CI_AS
+                                AND b.cod_enshab = 19 --AND b.type = '1'
+                                AND b.sh_ghabs1 COLLATE SQL_Latin1_General_CP1_CI_AS = w.BillId COLLATE SQL_Latin1_General_CP1_CI_AS
+                                AND b.sh_pard1 COLLATE SQL_Latin1_General_CP1_CI_AS = w.PayId COLLATE SQL_Latin1_General_CP1_CI_AS
                         );";
         }
         private string GetInsertReturnByRepairCommand(string dbName)

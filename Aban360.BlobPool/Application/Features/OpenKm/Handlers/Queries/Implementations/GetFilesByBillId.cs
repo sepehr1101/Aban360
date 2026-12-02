@@ -1,7 +1,6 @@
 using Aban260.BlobPool.Infrastructure.Providers.OpenKm.Contracts;
 using Aban360.BlobPool.Application.Features.OpenKm.Handlers.Queries.Contracts;
 using Aban360.BlobPool.Domain.Providers.Dto;
-using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
@@ -46,10 +45,9 @@ namespace Aban360.BlobPool.Application.Features.OpenKm.Handlers.Queries.Implemen
             
             if (!string.IsNullOrWhiteSpace(trackNumber))
             {
-                TrackingOutputDto tracking = await _trackingQueryService.GetLatest(input);
                 if (!int.TryParse(trackNumber, out int parsedTrackNumber) ||
                     parsedTrackNumber <= 0 ||
-                    tracking.TrackNumber != parsedTrackNumber)
+                    !await _trackingQueryService.ExistsByBillIdAndTrackNumber(input, parsedTrackNumber))
                 {
                     throw new InvalidTrackNumberException("شماره پیگیری با شناسه قبض مطابقت ندارد.");
                 }
@@ -66,7 +64,7 @@ namespace Aban360.BlobPool.Application.Features.OpenKm.Handlers.Queries.Implemen
                 }
                 else
                 {
-                    if (string.IsNullOrWhiteSpace(trackNumber) || input == "null")
+                    if (string.IsNullOrWhiteSpace(trackNumber))
                     {
                         throw new BaseException("در صورتی که انشعاب به‌تازگی ثبت شده است، از بخش پیگیری درخواست استفاده نمایید");
                     }
@@ -74,15 +72,17 @@ namespace Aban360.BlobPool.Application.Features.OpenKm.Handlers.Queries.Implemen
                     {
                         throw new InvalidTrackNumberException(ExceptionLiterals.InvalidTrackNumber);
                     }
-                    await _trackingQueryService.GetLatest(parsedTrackNumber);
-                    bool trackNumberFolderExists = await _openKmQueryService.CheckFolderExists($"r_{trackNumber}");
+                    string requestFolder = $"r_{trackNumber}";
+                    await _trackingQueryService.GetLatest(parsedTrackNumber);//check trackNumber exists
+
+                    bool trackNumberFolderExists = await _openKmQueryService.CheckFolderExists(requestFolder);
                     if (!trackNumberFolderExists)
                     {
                         throw new BaseException("شناسه قبض و شماره پیگیری هردو بطور همزمان مقدار ناصحیح دارند");
                     }
 
                     //billId folder not exists, tracknumber folder exists
-                    string uuid = await _openKmQueryService.GetFolderUuid($"r_{trackNumber}");
+                    string uuid = await _openKmQueryService.GetFolderUuid(requestFolder);
                     await _openKmQueryService.RenameFolder(uuid, input);
                 }
             }

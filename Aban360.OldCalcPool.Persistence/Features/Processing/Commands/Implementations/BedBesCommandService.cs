@@ -329,7 +329,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK, HOLDLOCK)
                     WHERE radif = @CustomerNumber AND town = @ZoneId AND barge = @Barge
                         AND date_bed = @registerDateJalali AND date_bed >= '1405/08/01'
-                        AND date_bed > @dateCheckJalali AND cod_enshab = 19 AND type = '1'
+                        AND date_bed > @dateCheckJalali AND cod_enshab = 19 --AND type = '1'
                     HAVING COUNT(*) = 1;
 
                     IF @id IS NULL

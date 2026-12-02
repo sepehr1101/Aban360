@@ -171,35 +171,38 @@ public sealed class ExistingScenariosTests
             Check(!startAuditFailure.DestinationExists && startAuditFailure.Uploads == 0,
                 "starting audit failure still prevents remote writes");
         }
-        foreach (string? number in new string?[] { null, "", "20", "00000000020" })
+        foreach (string? number in new string?[] { null, "", "10", "20", "00000000020" })
         {
             var lookup = new ArchiveLookupFixture();
             var files = await lookup.Run(number);
             string[] expected = string.IsNullOrWhiteSpace(number)
                 ? ["folder:123", "files:123"]
-                : ["tracking:123", "folder:123", "files:123"];
+                : [$"tracking:123:{int.Parse(number)}", "folder:123", "files:123"];
             Check(files.Documents.Count == 0 && lookup.Calls.SequenceEqual(expected),
-                "Optional request numbers are accepted; supplied numbers are validated before OpenKM");
+                "Each linked request can read the bill folder, including an earlier request for the same bill");
         }
-        var unknownBill = new ArchiveLookupFixture { LatestTrackNumber = null };
-        try { await unknownBill.Run("20"); throw new Exception("Unknown bill accepted for supplied request number"); }
-        catch (InvalidBillIdException)
-        {
-            Check(unknownBill.Calls.SequenceEqual(new[] { "tracking:123" }), "Unknown bill rejected before OpenKM");
-        }
-        foreach (string number in new[] { "10", "30", "0", "-1", "invalid", "null" })
+        foreach (string number in new[] { "30", "40", "50" })
         {
             var lookup = new ArchiveLookupFixture();
-            try { await lookup.Run(number); throw new Exception("Invalid or mismatched request accepted"); }
+            try { await lookup.Run(number); throw new Exception("Unlinked, mismatched, or unknown request accepted"); }
             catch (InvalidTrackNumberException)
             {
-                Check(lookup.Calls.SequenceEqual(new[] { "tracking:123" }), "Mismatched request rejected even when bill folder exists");
+                Check(lookup.Calls.SequenceEqual(new[] { $"tracking:123:{number}" }), "Request rejected before accessing OpenKM");
+            }
+        }
+        foreach (string number in new[] { "0", "-1", "invalid", "null" })
+        {
+            var lookup = new ArchiveLookupFixture();
+            try { await lookup.Run(number); throw new Exception("Malformed request accepted"); }
+            catch (InvalidTrackNumberException)
+            {
+                Check(lookup.Calls.Count == 0, "Malformed request rejected before tracking lookup");
             }
         }
         var renameLookup = new ArchiveLookupFixture { BillFolderExists = false };
-        await renameLookup.Run("20");
-        Check(renameLookup.Calls.SequenceEqual(new[] { "tracking:123", "folder:123", "member:123", "latest:20", "folder:r_20", "uuid:r_20", "rename:123", "files:123" }),
-            "Matching request preserves existing folder rename flow");
+        await renameLookup.Run("00000000020");
+        Check(renameLookup.Calls.SequenceEqual(new[] { "tracking:123:20", "folder:123", "member:123", "folder:r_00000000020", "uuid:r_00000000020", "rename:123", "files:123" }),
+            "Matching request preserves the original folder name and uses a single tracking lookup");
         foreach (string? number in new string?[] { null, "" })
         {
             var subscriber = new ArchiveLookupFixture { BillFolderExists = false, MemberZoneId = 1 };
@@ -236,7 +239,6 @@ public sealed class ExistingScenariosTests
 
 sealed class ArchiveLookupFixture
 {
-    public int? LatestTrackNumber = 20;
     public bool BillFolderExists = true;
     public int? MemberZoneId;
     public List<string> Calls { get; } = new();
@@ -245,15 +247,17 @@ sealed class ArchiveLookupFixture
     {
         var tracking = Proxy.Create<ITrackingQueryService>((method, args) =>
         {
-            if (method.Name == "GetLatest" && args[0] is string)
+            if (method.Name == nameof(ITrackingQueryService.ExistsByBillIdAndTrackNumber) &&
+                args[0] is string billId && args[1] is int number)
             {
-                Calls.Add($"tracking:{args[0]}");
-                return LatestTrackNumber.HasValue ? Task.FromResult(new TrackingOutputDto { TrackNumber = LatestTrackNumber.Value, BillId = "123" }) : Task.FromException<TrackingOutputDto>(new InvalidBillIdException("Invalid bill"));
-            }
-            if (method.Name == "GetLatest")
-            {
-                Calls.Add($"latest:{args[0]}");
-                return Task.FromResult(new TrackingOutputDto { TrackNumber = (int)args[0]!, BillId = "123" });
+                Calls.Add($"tracking:{billId}:{number}");
+                string? linkedBill = number switch
+                {
+                    10 or 20 => "123",
+                    30 => "456",
+                    _ => null,
+                };
+                return Task.FromResult(linkedBill is not null && linkedBill == billId);
             }
             throw new InvalidOperationException(method.Name);
         });

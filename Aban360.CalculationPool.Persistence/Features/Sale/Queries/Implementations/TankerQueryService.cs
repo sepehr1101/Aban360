@@ -67,11 +67,11 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Queries.Implementati
                     From [{dbName}].dbo.tanker t
 					Left Join [{dbName}].dbo.vosolab a
 						ON 
-                            t.radif=a.radif AND t.town=a.town AND t.date=a.date_bes AND
+                            t.radif=a.radif AND t.town=a.town AND t.date=a.date_bank AND
                             EXISTS (
                                 SELECT 1 FROM [{dbName}].dbo.bed_bes b
                                 WHERE b.radif=t.radif AND b.town=t.town AND b.barge=t.barge
-                                    AND b.date_bed=t.date AND b.cod_enshab=19 AND b.type='1'
+                                    AND b.date_bed=t.date AND b.cod_enshab=19 --AND b.type='1'
                                     AND TRY_CONVERT(bigint, b.sh_pard1)=TRY_CONVERT(bigint, a.sh_pard)
                                     AND TRY_CONVERT(bigint, b.sh_ghabs1)=TRY_CONVERT(bigint, a.sh_ghabs)
                             )

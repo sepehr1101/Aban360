@@ -6,6 +6,7 @@ using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
 using Dapper;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
 namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
@@ -15,6 +16,20 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
         public TrackingQueryService(IConfiguration configuration)
             : base(configuration)
         {
+        }
+
+        public async Task<bool> ExistsByBillIdAndTrackNumber(string billId, int trackNumber)
+        {
+            const string query = """
+                SELECT CAST(CASE WHEN EXISTS (
+                    SELECT 1
+                    FROM AbAndFazelab.dbo.Tracking
+                    WHERE BillID = @BillId AND TrackNumber = @TrackNumber
+                ) THEN 1 ELSE 0 END AS bit);
+                """;
+
+            using SqlConnection connection = _sqlReportConnection;
+            return await connection.ExecuteScalarAsync<bool>(query, new { BillId = billId, TrackNumber = trackNumber });
         }
 
         public async Task<TrackingOutputDto?> GetFirstStep(int trackNumber, bool hasException = true)

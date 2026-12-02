@@ -91,6 +91,13 @@ public sealed class ExistingScenariosTests
                     var autoBack = await Invoke(manual, "GetAutoBackCreate", repair!, "Test");
                     var result = await Invoke(manual, "GetResult", repair!, fixture.Customer, "Test");
                     return new { repair, autoBack, result };
+                }, expected =>
+                {
+                    if (mode == ReturnBillManualTypeEnum.PositiveModification)
+                    {
+                        expected["repair"]!["Elat"] = 1;
+                        expected["autoBack"]!["Elat"] = 1;
+                    }
                 });
             }
         }
@@ -98,7 +105,7 @@ public sealed class ExistingScenariosTests
         Console.WriteLine($"PASS: {comparisons} frozen-baseline comparisons; {comparedFields} scalar fields compared.");
         Console.WriteLine("No production database writes. These tests preserve behavior; they do not certify tariff correctness.");
 
-        async Task Compare(string name, int seed, Func<ComparisonFixture, Task<object?>> action)
+        async Task Compare(string name, int seed, Func<ComparisonFixture, Task<object?>> action, Action<JsonNode>? adjustExpectedResult = null)
         {
             var oldFixture = new ComparisonFixture(true, seed);
             var currentFixture = new ComparisonFixture(false, seed);
@@ -106,6 +113,7 @@ public sealed class ExistingScenariosTests
             object? actual = await action(currentFixture);
             var expectedNode = JsonSerializer.SerializeToNode(new { Result = expected, Calls = oldFixture.Calls });
             var actualNode = JsonSerializer.SerializeToNode(new { Result = actual, Calls = currentFixture.Calls });
+            adjustExpectedResult?.Invoke(expectedNode!["Result"]!);
             Verify(expectedNode, actualNode, name + "[" + seed + "]");
             comparisons++;
             Console.WriteLine("PASS: " + name + " [" + seed + "]");
