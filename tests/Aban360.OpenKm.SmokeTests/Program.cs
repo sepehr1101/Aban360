@@ -199,10 +199,13 @@ public sealed class ExistingScenariosTests
                 Check(lookup.Calls.Count == 0, "Malformed request rejected before tracking lookup");
             }
         }
-        var renameLookup = new ArchiveLookupFixture { BillFolderExists = false };
+        ArchiveLookupFixture renameLookup = new() { BillFolderExists = false };
         await renameLookup.Run("00000000020");
-        Check(renameLookup.Calls.SequenceEqual(new[] { "tracking:123:20", "folder:123", "member:123", "folder:r_00000000020", "uuid:r_00000000020", "rename:123", "files:123" }),
-            "Matching request preserves the original folder name and uses a single tracking lookup");
+        Check(renameLookup.Calls.SequenceEqual(new[]
+        {
+            "tracking:123:20", "folder:123", "member:123", "latest:20",
+            "folder:r_00000000020", "uuid:r_00000000020", "rename:123", "files:123",
+        }), "Rename validates the tracking record and uses the original zero-padded folder name");
         foreach (string? number in new string?[] { null, "" })
         {
             var subscriber = new ArchiveLookupFixture { BillFolderExists = false, MemberZoneId = 1 };
@@ -258,6 +261,11 @@ sealed class ArchiveLookupFixture
                     _ => null,
                 };
                 return Task.FromResult(linkedBill is not null && linkedBill == billId);
+            }
+            if (method.Name == nameof(ITrackingQueryService.GetLatest) && args is [20, true])
+            {
+                Calls.Add("latest:20");
+                return Task.FromResult(new TrackingOutputDto { TrackNumber = 20 });
             }
             throw new InvalidOperationException(method.Name);
         });

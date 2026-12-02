@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Aban360.Api.Controllers.V1;
 using Aban360.Api.Filters;
+using Aban360.UserPool.Domain.Constants;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -39,18 +40,43 @@ public sealed class ExistingScenariosTests
         Check(groups.Length==11,"Expected nine consolidated classes and two preserved Estate classes");ControllerActionDescriptor reconcile = Xunit.Assert.Single(now, action => Key(action) == "v1/subscription/reconcile-debt|POST");
         Xunit.Assert.Equal("ReconcileDebt", reconcile.ActionName);
         Xunit.Assert.NotNull(reconcile.MethodInfo.GetParameters()[0].GetCustomAttribute<FromBodyAttribute>());
-        now = now.Where(action => action != reconcile).ToArray();
+        ControllerActionDescriptor androidBackup = Xunit.Assert.Single(now, action => Key(action) == "v1/meter-reading/android-backup|POST");
+        Xunit.Assert.Equal("UploadAndroidBackup", androidBackup.ActionName);
+        Xunit.Assert.Equal("multipart/form-data", Xunit.Assert.Single(androidBackup.MethodInfo.GetCustomAttribute<ConsumesAttribute>()!.ContentTypes));
+        Xunit.Assert.Single(all, action => action.AttributeRouteInfo?.Template == "v1/meter-reading/android-backup");
+        now = now.Where(action => action != reconcile && action != androidBackup).ToArray();
         Check(old.Length == now.Length,
             $"Action count changed from {old.Length} to {now.Length}. " +
             $"Removed: {string.Join(", ", old.Select(Key).Except(now.Select(Key)))}. " +
             $"Added: {string.Join(", ", now.Select(Key).Except(old.Select(Key)))}.");
         foreach(var a in old){var group=groups.Single(g=>g.Originals.Contains(a.ControllerTypeInfo.FullName!.Replace(".BeforeBatch151.",".")));var b=now.Single(n=>n.ControllerTypeInfo.FullName==group.Controller&&n.AttributeRouteInfo?.Template==a.AttributeRouteInfo?.Template&&Verbs(n).SequenceEqual(ExpectedVerbs(a)));Check(a.ActionName==b.ActionName,"Action name "+Key(a));
          string Param(ParameterInfo p)=>p.ParameterType.FullName+" "+p.Name+" "+p.IsOptional+" "+p.DefaultValue+" "+string.Join("|",p.GetCustomAttributes().Where(x=>x.GetType().Namespace!="System.Runtime.CompilerServices").Select(x=>x.GetType().FullName).Order());
-         Check(a.MethodInfo.GetParameters().Select(Param).SequenceEqual(b.MethodInfo.GetParameters().Select(Param)),"Parameters "+Key(a));Check(a.MethodInfo.ReturnType==b.MethodInfo.ReturnType,"Return type "+Key(a)); string[] Metadata(MethodInfo m)=>m.GetCustomAttributesData().Where(c=>c.AttributeType.Namespace!="System.Runtime.CompilerServices" && c.AttributeType!=typeof(ActionNameAttribute) && c.AttributeType!=typeof(RouteAttribute) && !typeof(Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute).IsAssignableFrom(c.AttributeType) && c.AttributeType!=typeof(EndpointAuthorizationAttribute) && !(c.AttributeType==typeof(TypeFilterAttribute)&&c.ConstructorArguments.FirstOrDefault().Value is Type ft&&ft==typeof(EndpointAuthorizationFilter))).Select(c=>c.AttributeType.FullName+":"+string.Join("|",c.ConstructorArguments)+":"+string.Join("|",c.NamedArguments.OrderBy(n=>n.MemberName))).Order().ToArray();
-         Check(Metadata(a.MethodInfo).SequenceEqual(Metadata(b.MethodInfo)),"Action filters, authorization policy or request limits changed "+Key(a));
+         Check(a.MethodInfo.GetParameters().Select(Param).SequenceEqual(b.MethodInfo.GetParameters().Select(Param)),"Parameters "+Key(a));Check(a.MethodInfo.ReturnType==b.MethodInfo.ReturnType,"Return type "+Key(a));
+         bool isAdminOnly = Key(b) == "v1/subscription/events-summary-lastdb|POST";
+         bool removedAnonymousAccess = Key(b) == "v1/subscription/sti-lastdb|POST";
+         if (isAdminOnly)
+         {
+             AuthorizeAttribute authorization = Xunit.Assert.Single(b.MethodInfo.GetCustomAttributes<AuthorizeAttribute>());
+             Xunit.Assert.Equal(BaseRoles.Admin, authorization.Roles);
+             Xunit.Assert.Null(authorization.Policy);
+             Xunit.Assert.Null(authorization.AuthenticationSchemes);
+         }
+         string[] Metadata(MethodInfo m, Type? expectedDifference) => m.GetCustomAttributesData()
+             .Where(c => c.AttributeType.Namespace != "System.Runtime.CompilerServices"
+                 && c.AttributeType != typeof(ActionNameAttribute) && c.AttributeType != typeof(RouteAttribute)
+                 && !typeof(Microsoft.AspNetCore.Mvc.Routing.HttpMethodAttribute).IsAssignableFrom(c.AttributeType)
+                 && c.AttributeType != typeof(EndpointAuthorizationAttribute)
+                 && c.AttributeType != expectedDifference
+                 && !(c.AttributeType == typeof(TypeFilterAttribute) && c.ConstructorArguments.FirstOrDefault().Value is Type ft && ft == typeof(EndpointAuthorizationFilter)))
+             .Select(c => c.AttributeType.FullName + ":" + string.Join("|", c.ConstructorArguments) + ":" + string.Join("|", c.NamedArguments.OrderBy(n => n.MemberName)))
+             .Order().ToArray();
+         Check(Metadata(a.MethodInfo, removedAnonymousAccess ? typeof(AllowAnonymousAttribute) : null)
+             .SequenceEqual(Metadata(b.MethodInfo, isAdminOnly ? typeof(AuthorizeAttribute) : null)),
+             "Action filters, authorization policy or request limits changed " + Key(a));
          string[] Responses(MethodInfo m)=>m.GetCustomAttributes<ProducesResponseTypeAttribute>().Select(r=>r.Type.FullName+":"+r.StatusCode).Order().ToArray();Check(Responses(a.MethodInfo).SequenceEqual(Responses(b.MethodInfo)),"Response "+Key(a));
          bool Attr<T>(ControllerActionDescriptor d)where T:Attribute=>d.MethodInfo.IsDefined(typeof(T),true)||d.ControllerTypeInfo.IsDefined(typeof(T),true);
-         Check(Attr<AuthorizeAttribute>(a)==Attr<AuthorizeAttribute>(b)&&Attr<AllowAnonymousAttribute>(a)==Attr<AllowAnonymousAttribute>(b),"Authorization "+Key(a));
+         Check((isAdminOnly || Attr<AuthorizeAttribute>(a)) == Attr<AuthorizeAttribute>(b)
+             && (!removedAnonymousAccess && Attr<AllowAnonymousAttribute>(a)) == Attr<AllowAnonymousAttribute>(b), "Authorization " + Key(a));
          var auth=a.MethodInfo.GetCustomAttributes<TypeFilterAttribute>().SingleOrDefault(f=>f.ImplementationType==typeof(EndpointAuthorizationFilter));Check(auth==null?b.MethodInfo.GetCustomAttribute<EndpointAuthorizationAttribute>()==null:b.MethodInfo.GetCustomAttribute<EndpointAuthorizationAttribute>()?.ControllerName==a.ControllerName,"Permission key "+Key(a));
          Check(a.MethodInfo.GetCustomAttribute<ConsumesAttribute>()?.ContentTypes.SequenceEqual(b.MethodInfo.GetCustomAttribute<ConsumesAttribute>()?.ContentTypes??[])??b.MethodInfo.GetCustomAttribute<ConsumesAttribute>()==null,"Consumes "+Key(a));
          foreach(var verb in ExpectedVerbs(a))Check(all.Count(n=>string.Equals(n.AttributeRouteInfo?.Template,a.AttributeRouteInfo?.Template,StringComparison.OrdinalIgnoreCase)&&Verbs(n).Contains(verb))==1,"Ambiguous route "+Key(a));

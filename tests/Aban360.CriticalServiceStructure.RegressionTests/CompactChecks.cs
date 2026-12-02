@@ -22,6 +22,11 @@ internal static class CompactChecks
         return JsonSerializer.Deserialize<BeforeConsumer[]>(File.ReadAllText(Folder + "consumers.json"))!.SingleOrDefault(c => c.Path == normalized)?.Snapshot ?? path;
     }
     static Op[] ReadOperations() => JsonSerializer.Deserialize<Op[]>(File.ReadAllText(Folder + "operations.json"))!;
+    internal static string CurrentUserPoolSource(string path) => path
+        .Replace("Aban360.UserPool.Application/", "Aban360.UserPool/Application/", StringComparison.Ordinal)
+        .Replace("Aban360.UserPool.Domain/", "Aban360.UserPool/Domain/", StringComparison.Ordinal)
+        .Replace("Aban360.UserPool.Persistence/", "Aban360.UserPool/Persistence/", StringComparison.Ordinal);
+
     internal static void Run()
     {
         var operations = ReadOperations();
@@ -31,7 +36,7 @@ internal static class CompactChecks
         string Tokens(SyntaxNode node) => ConsumerRewrite.Tokens(node);
         string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
         CompilationUnitSyntax Parse(string text) => CSharpSyntaxTree.ParseText(text).GetCompilationUnitRoot();
-        CompilationUnitSyntax Read(string path) => Parse(File.ReadAllText(path));
+        CompilationUnitSyntax Read(string path) => Parse(File.ReadAllText(CurrentUserPoolSource(path)));
         Check(operations.Length == 43 && operations.Select(o => o.Group).Distinct().Count() == 14, "Incomplete compact consolidation selection");
         Check(operations.All(o => o.OldName != "TrackingFlowGetHandler"), "Protected TrackingFlow was selected");
         var invoiceOriginal = Read(operations.Single(o => o.OldName == "InvoiceInserterHandler").Snapshot);
@@ -84,7 +89,7 @@ internal static class CompactChecks
                     names[p.Identifier.ValueText] = parameters.Single(a => Tokens(a.Type!) == Tokens(p.Type!)).Identifier.ValueText;
                 }
                 foreach (var statement in ctor?.Body?.Statements ?? default) expectedCtor.Add(Tokens(new CompactRename(names).Visit(statement)!));
-                Check(!File.Exists(op.Source) && !File.Exists(op.ContractSource), "Duplicate legacy implementation/contract: " + op.OldName);
+                Check(!File.Exists(CurrentUserPoolSource(op.Source)) && !File.Exists(CurrentUserPoolSource(op.ContractSource)), "Duplicate legacy implementation/contract: " + op.OldName);
                 // Runnable test fixtures must retain the original class exactly; only their
                 // containing namespace and imports differ to avoid production name clashes.
                 string runnable = "tests/Aban360.MergedControllers.SmokeTests/OriginalHandlersCompact/" + op.OldName + ".cs";

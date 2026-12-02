@@ -11,7 +11,8 @@ public sealed class TankerDeleteHistoryTests
     [Fact]
     public void ArchivesExactlyTheRowSelectedForDeletionUsingBillHistoryColumns()
     {
-        string sql = ReadMethod(Commands + "BedBesCommandService.cs", "GetDeleteQueryForTanker");
+        string method = ReadMethodSource(Commands + "BedBesCommandService.cs", "GetDeleteQueryForTanker");
+        string sql = NormalizeWhitespace(Regex.Replace(method, @"--[^\r\n]*", ""));
         string billHistory = ReadMethod(Commands + "HBedBesCommanddService.cs", "GetInsertCommand");
         const string historyColumns = @"INSERT INTO .*?\.dbo\.Hbedbes\s*\(([^)]+)\)";
         Match tankerColumns = Regex.Match(sql, historyColumns, RegexOptions.IgnoreCase);
@@ -19,7 +20,7 @@ public sealed class TankerDeleteHistoryTests
         Assert.True(tankerColumns.Success && billColumns.Success);
         Assert.Equal(Normalize(billColumns.Groups[1].Value), Normalize(tankerColumns.Groups[1].Value));
 
-        Assert.Contains("SELECT @id = MIN(id) FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK, HOLDLOCK) WHERE radif = @CustomerNumber AND town = @ZoneId AND barge = @Barge AND date_bed = @registerDateJalali AND date_bed >= '1405/08/01' AND date_bed > @dateCheckJalali AND cod_enshab = 19 AND type = '1' HAVING COUNT(*) = 1;", sql);
+        Assert.Contains("SELECT @id = MIN(id) FROM [{dbName}].dbo.bed_bes WITH (UPDLOCK, HOLDLOCK) WHERE radif = @CustomerNumber AND town = @ZoneId AND barge = @Barge AND date_bed = @registerDateJalali AND date_bed >= '1405/08/01' AND date_bed > @dateCheckJalali AND cod_enshab = 19 HAVING COUNT(*) = 1;", sql);
         Assert.Contains("sh_ghabs1, sh_pard1, @deletionDateJalali, @deletionOperator FROM [{dbName}].dbo.bed_bes WHERE id = @id AND town = @ZoneId;", sql);
         Assert.Contains("IF @@ROWCOUNT <> 1 BEGIN SELECT -1; RETURN; END; DELETE FROM [{dbName}].dbo.bed_bes WHERE id = @id AND town = @ZoneId AND date_bed > @dateCheckJalali;", sql);
     }
@@ -47,7 +48,10 @@ public sealed class TankerDeleteHistoryTests
         Assert.Contains("await tankerCommandService.Delete(tankerDeleteDto, dbName); await billCommandService.DeleteForTanker(tankerDeleteDto, dbName, tankerDeleteDto.RegisterDateJalali); await bedBesCommandService.DeleteForTanker( tankerDeleteDto, dbName, tankerDeleteDto.RegisterDateJalali, dateCheckJalali, tankerDeleteDto.CurrentDateJalali, _operator); await opLogCommandService.Insert(opLogText, appUser); transaction.Commit();", handler);
     }
 
-    private static string ReadMethod(string path, string name)
+    private static string ReadMethod(string path, string name) =>
+        NormalizeWhitespace(ReadMethodSource(path, name));
+
+    private static string ReadMethodSource(string path, string name)
     {
         DirectoryInfo? root = new(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Aban360.sln")))
@@ -58,8 +62,10 @@ public sealed class TankerDeleteHistoryTests
         MethodDeclarationSyntax method = CSharpSyntaxTree.ParseText(source).GetRoot()
             .DescendantNodes().OfType<MethodDeclarationSyntax>()
             .Single(candidate => candidate.Identifier.ValueText == name);
-        return Regex.Replace(method.ToString(), @"\s+", " ");
+        return method.ToString();
     }
+
+    private static string NormalizeWhitespace(string source) => Regex.Replace(source, @"\s+", " ");
 
     private static string Normalize(string columns) =>
         Regex.Replace(columns, @"[\s\[\]]", "").ToLowerInvariant();

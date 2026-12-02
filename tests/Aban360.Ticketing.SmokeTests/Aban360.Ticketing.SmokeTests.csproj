@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Aban360.UserPool.Persistence/Aban360.UserPool.Persistence.csproj" />
+    <ProjectReference Include="../../Aban360.UserPool/Aban360.UserPool.csproj" />
     <ProjectReference Include="../../Aban360.NotificationPool/Aban360.NotificationPool.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.0" />
     <PackageReference Include="AutoMapper" Version="13.0.1" />
@@ -17,10 +17,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Versioning" Version="5.1.0" />
     <Using Include="Microsoft.AspNetCore.Http" />
     <Using Include="Microsoft.Extensions.Logging" />
-    <Compile Include="../../Aban360.UserPool.Application/Features/Ticketing/**/*.cs" LinkBase="Production" />
-    <Compile Include="../../Aban360.UserPool.Application/Features/Auth/Validations/BaseValidator.cs" LinkBase="Production" />
-    <Compile Include="../../Aban360.UserPool.Application/Exceptions/InvalidIdException.cs" LinkBase="Production" />
-    <Compile Include="../../Aban360.UserPool.Application/Extensions/ConfigureServices.cs" LinkBase="Production" />
+    <Compile Include="../../Aban360.UserPool/Application/Features/Ticketing/Services/Implementations/TicketHandlerValidation.cs" LinkBase="LegacySupport" />
     <Compile Include="../../Aban360.Api/Controllers/V1/UserPool/Ticketing/**/*.cs" LinkBase="Production" />
     <Compile Include="../../Aban360.Api/Models/Ticketing/*.cs" LinkBase="Production" />
     <Compile Include="../../Aban360.Api/Controllers/V1/BaseController.cs" LinkBase="Production" />

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using FluentMigrator.Runner;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -33,7 +33,7 @@ namespace Aban360.Common.Db.Extensions
         {
             System.Reflection.Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies()
                  .Where(assembly => assembly.GetName().Name is string name &&
-                     (name.Contains("Persistence", StringComparison.Ordinal) || name is "Aban360.LocationPool" or "Aban360.CommunicationPool" or "Aban360.InstallationPool" or "Aban360.WorkflowPool" or "Aban360.SystemPool" or "Aban360.MeterPool" or "Aban360.PaymentPool" or "Aban360.TaxPool" or "Aban360.BlobPool"))
+                     (name.Contains("Persistence", StringComparison.Ordinal) || name is "Aban360.LocationPool" or "Aban360.CommunicationPool" or "Aban360.InstallationPool" or "Aban360.WorkflowPool" or "Aban360.SystemPool" or "Aban360.MeterPool" or "Aban360.PaymentPool" or "Aban360.TaxPool" or "Aban360.BlobPool" or "Aban360.UserPool"))
                  .ToArray();
             return services
                 .AddFluentMigratorCore()

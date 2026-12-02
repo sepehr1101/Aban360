@@ -15,7 +15,7 @@ namespace Aban360.UserPool.Application.Extensions
             services.Scan(scan =>
                           scan
                             .FromAssemblies(Assembly.GetExecutingAssembly())
-                            .AddClasses(publicOnly: false)
+                            .AddClasses(classes => classes.InNamespaces("Aban360.UserPool.Application"), publicOnly: false)
                             .UsingRegistrationStrategy(RegistrationStrategy.Throw)
                             .AsMatchingInterface()
                             .WithScopedLifetime());

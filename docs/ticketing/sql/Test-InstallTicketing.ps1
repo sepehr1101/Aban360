@@ -1,7 +1,7 @@
 # Static verification only. Does not connect to SQL Server or execute SQL.
 $ErrorActionPreference = 'Stop'
 $workspacePath = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
-$migrationPath = Join-Path $workspacePath 'Aban360.UserPool.Persistence/Migrations/1405_08_04_Ticketing.cs'
+$migrationPath = Join-Path $workspacePath 'Aban360.UserPool/Persistence/Migrations/1405_08_04_Ticketing.cs'
 $installPath = Join-Path $PSScriptRoot 'InstallTicketing.sql'
 $migrationText = [IO.File]::ReadAllText($migrationPath)
 $installText = [IO.File]::ReadAllText($installPath)

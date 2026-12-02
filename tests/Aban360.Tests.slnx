@@ -35,5 +35,6 @@
   <Project Path="Aban360.Tariff.RegressionTests/Aban360.Tariff.RegressionTests.csproj" />
   <Project Path="Aban360.Ticketing.SmokeTests/Aban360.Ticketing.SmokeTests.csproj" />
   <Project Path="Aban360.UserBrief.SmokeTests/Aban360.UserBrief.SmokeTests.csproj" />
+  <Project Path="Aban360.UserPool.Tests/Aban360.UserPool.Tests.csproj" />
   <Project Path="Aban360.WaterReceivables.SmokeTests/Aban360.WaterReceivables.SmokeTests.csproj" />
 </Solution>

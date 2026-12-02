@@ -37,7 +37,11 @@ public sealed class TankerDeletionTests
             Assert.Equal(Barge, command.Parameters["Barge"]);
             Assert.Contains("@Barge", command.Sql, StringComparison.OrdinalIgnoreCase);
         });
-        Assert.Contains("b.sh_pard1 = w.PayId", state.Report.Commands[1].Sql, StringComparison.OrdinalIgnoreCase);
+        string warehouseSql = state.Report.Commands[1].Sql;
+        const string collation = "COLLATE SQL_Latin1_General_CP1_CI_AS";
+        Assert.Contains($"b.date_bed {collation} = w.RegisterDay {collation}", warehouseSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"b.sh_ghabs1 {collation} = w.BillId {collation}", warehouseSql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"b.sh_pard1 {collation} = w.PayId {collation}", warehouseSql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("OpLog", state.Report.Commands[3].Sql, StringComparison.OrdinalIgnoreCase);
         Assert.True(state.Report.Committed);
         Assert.True(state.Report.Events.IndexOf("Commit") > state.Report.Events.IndexOf("Execute4"));

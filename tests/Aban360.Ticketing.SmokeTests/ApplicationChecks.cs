@@ -1,9 +1,12 @@
+using System.Reflection;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.Exceptions;
 using Aban360.UserPool.Application.Extensions;
+using Aban360.UserPool.Application.Features.Ticketing.Services;
 using Aban360.UserPool.Application.Features.Ticketing.Handlers.Commands.Create.Contracts;
 using Aban360.UserPool.Application.Features.Ticketing.Handlers.Commands.Update.Contracts;
 using Aban360.UserPool.Application.Features.Ticketing.Handlers.Queries.Contracts;
+using Aban360.UserPool.Application.Features.Ticketing.Mappings;
 using Aban360.UserPool.Application.Features.Ticketing.Validations;
 using Aban360.UserPool.Domain.Features.Auth.Entities;
 using Aban360.UserPool.Domain.Features.Ticketing.Dto.Commands;
@@ -13,6 +16,7 @@ using Aban360.UserPool.Persistence.Contexts.Implementation;
 using Aban360.UserPool.Persistence.Contexts.UnitOfWork;
 using Aban360.UserPool.Persistence.Extensions;
 using AutoMapper;
+using AutoMapper.Internal;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -39,11 +43,12 @@ internal static class ApplicationChecks
         services.AddUserPoolPersistenceInjections();
         services.AddUserPoolApplicationInjections();
         if (consolidated) ConsolidationBaseline.UseConsolidatedServices(services);
+        else ConsolidationBaseline.UseOriginalHandlers(services);
         using var provider = services.BuildServiceProvider();
         using var scope = provider.CreateScope();
         var sp = scope.ServiceProvider;
         var serviceTypes = ConsolidationBaseline.Operations.Select(o => o.Service).Distinct()
-            .Select(name => typeof(ApplicationChecks).Assembly.GetType(name, true)!).ToArray();
+            .Select(name => typeof(ITicketService).Assembly.GetType(name, true)!).ToArray();
         Check(serviceTypes.Length == 4 && ConsolidationBaseline.Operations.Length == 20, "Four ticketing services cover all twenty original operations");
         using (var otherScope = provider.CreateScope())
         {
@@ -59,7 +64,7 @@ internal static class ApplicationChecks
         {
             var assembly = typeof(ApplicationChecks).Assembly;
             var before = assembly.GetType(operation.OldContract, true)!.GetMethod(operation.OldMethod)!;
-            var after = assembly.GetType(operation.Service, true)!.GetMethod(operation.Method)!;
+            MethodInfo after = typeof(ITicketService).Assembly.GetType(operation.Service, true)!.GetMethod(operation.Method)!;
             Check(before.ReturnType == after.ReturnType && before.GetParameters().Select(p => p.ParameterType)
                 .SequenceEqual(after.GetParameters().Select(p => p.ParameterType)), "Ticketing operation signature: " + operation.Method);
         }
@@ -78,7 +83,12 @@ internal static class ApplicationChecks
         context.TicketStatuses.AddRange(new[] { "New", "InProgress", "Answered", "Closed" }
             .Select((code, index) => new TicketStatus { Id = (short)(index + 1), Code = code, Title = code }));
         await context.SaveChangesAsync();
-        sp.GetRequiredService<IMapper>().ConfigurationProvider.AssertConfigurationIsValid();
+        IGlobalConfiguration mappings = sp.GetRequiredService<IMapper>().ConfigurationProvider.Internal();
+        mappings.AssertConfigurationIsValid<TicketMapper>();
+        mappings.AssertConfigurationIsValid<TicketAttachmentMapper>();
+        mappings.AssertConfigurationIsValid<TicketMessageMapper>();
+        mappings.AssertConfigurationIsValid<TicketRatingMapper>();
+        mappings.AssertConfigurationIsValid<TicketStatusMapper>();
         Check(true, "All ticketing mapper profiles validate");
         var handlerContracts = typeof(ITicketCreateHandler).Assembly.GetTypes()
             .Where(t => t.IsInterface && t.Namespace != null && t.Namespace.Contains("Ticketing.Handlers"));

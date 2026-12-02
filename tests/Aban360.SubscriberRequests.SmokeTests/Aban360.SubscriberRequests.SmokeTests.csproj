@@ -7,8 +7,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Aban360.UserPool.Domain/Features/SubscriberRequests/*.cs" LinkBase="Production" />
-    <Compile Include="../../Aban360.UserPool.Application/Features/SubscriberRequests/*.cs" LinkBase="Production" />
+    <Compile Include="../../Aban360.UserPool/Domain/Features/SubscriberRequests/*.cs" LinkBase="Production" />
+    <Compile Include="../../Aban360.UserPool/Application/Features/SubscriberRequests/*.cs" LinkBase="Production" />
     <Compile Include="../../Aban360.Common/Exceptions/BaseException.cs" LinkBase="Production" />
   </ItemGroup>
 </Project>

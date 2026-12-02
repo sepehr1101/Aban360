@@ -12,7 +12,7 @@
 3. فایل `InstallTicketing.sql` را باز کنید و مقدار `REPLACE_WITH_DATABASE_NAME` را با نام دقیق دیتابیس عوض کنید.
 4. FILESTREAM باید فعال و Filegroup پیش‌فرض آن دارای Container فعال و قابل‌نوشتن باشد.
    راهنمای آماده‌سازی دستی در کامنت ابتدای فایل
-   `Aban360.UserPool.Persistence/Migrations/1405_08_04_Ticketing.cs` موجود است.
+   `Aban360.UserPool/Persistence/Migrations/1405_08_04_Ticketing.cs` موجود است.
    این اسکریپت نصب، تنظیمات سرور یا Filegroup را خودش تغییر نمی‌دهد.
 5. **تمام فایل** را یکجا، خارج از تراکنش دیگری اجرا کنید؛ فقط قسمت CREATE را انتخاب و اجرا نکنید.
 6. پیام `Ticketing installation committed successfully.` و خروجی‌های بررسی را کنترل کنید:

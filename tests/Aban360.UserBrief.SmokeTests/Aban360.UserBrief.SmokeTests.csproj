@@ -7,8 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Aban360.UserPool.Application/Aban360.UserPool.Application.csproj" />
-    <ProjectReference Include="../../Aban360.UserPool.Persistence/Aban360.UserPool.Persistence.csproj" />
+    <ProjectReference Include="../../Aban360.UserPool/Aban360.UserPool.csproj" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="8.0.1" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

@@ -50,6 +50,7 @@ internal static class ApiChecks
         builder.Services.AddDbContext<UserPoolContext>(options => options.UseInMemoryDatabase(databaseName));
         builder.Services.AddUserPoolPersistenceInjections();
         builder.Services.AddUserPoolApplicationInjections();
+        if (!consolidated) ConsolidationBaseline.UseOriginalHandlers(builder.Services);
         var sms = new TicketSmsFake();
         builder.Services.AddSingleton<ISmsOldHandler>(sms);
         var controllerAssembly = typeof(TicketController).Assembly;
