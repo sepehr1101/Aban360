@@ -217,7 +217,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
             IEnumerable<BedBesCreateDto> result = await _sqlReportConnection.QueryAsync<BedBesCreateDto>(query, input);
             return result;
         }
-        public async Task<int> GetCountInDateBed(int zoneId, int customernumber, string date, bool isPreviousDate)
+        public async Task<int> GetCountInDateBed(int zoneId, int customernumber, string date, bool isPreviousDate, bool includeReturned = false)
         {
             string dbName = GetDbName(zoneId);
             //string dbName = "Atlas";
@@ -227,6 +227,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
                 zoneId = zoneId,
                 customerNumber = customernumber,
                 isPreviousDate = isPreviousDate,
+                includeReturned,
                 date = date
             };
             int count = await _sqlReportConnection.QueryFirstOrDefaultAsync<int>(query, @params);
@@ -745,7 +746,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
                         	radif=@customerNumber AND
 	                        ((@isPreviousDate=1 AND pri_date=@date) OR
 	                        (@isPreviousDate<>1 AND today_date=@date)) AND
-                            del=0";
+                            (@includeReturned = 1 OR del = 0)";
         }
         private string GetLatest(string dbName)
         {

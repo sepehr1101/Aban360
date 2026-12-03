@@ -21,9 +21,10 @@ internal sealed class ReadingBlockService : IReadingBlockService
 {
     private readonly IMapper _mapper;
     private readonly IReadingBlockQueryService _queries;
+    private readonly IReadingBoundQueryService _boundQueries;
     private readonly IReadingBlockCommandService _commands;
 
-    public ReadingBlockService(IMapper mapper, IReadingBlockQueryService queries, IReadingBlockCommandService commands)
+    public ReadingBlockService(IMapper mapper, IReadingBlockQueryService queries, IReadingBlockCommandService commands, IReadingBoundQueryService boundQueries)
     {
         mapper.NotNull(nameof(mapper));
         _mapper = mapper;
@@ -31,6 +32,8 @@ internal sealed class ReadingBlockService : IReadingBlockService
         _queries = queries;
         commands.NotNull(nameof(commands));
         _commands = commands;
+        boundQueries.NotNull(nameof(boundQueries));
+        _boundQueries = boundQueries;
     }
 
     public async Task<ReadingBlockGetDto> GetSingleAsync(short id,CancellationToken cancellationToken)
@@ -48,18 +51,28 @@ internal sealed class ReadingBlockService : IReadingBlockService
     public async Task UpdateAsync(ReadingBlockUpdateDto updateDto, CancellationToken cancellationToken)
     {
         ReadingBlock readingBlock = await _queries.Get(updateDto.Id);
+        ReadingBound previousBound = readingBlock.ReadingBound;
+        ReadingBound destinationBound = readingBlock.ReadingBoundId == updateDto.ReadingBoundId
+            ? previousBound
+            : await _boundQueries.Get(updateDto.ReadingBoundId);
         _mapper.Map(updateDto, readingBlock);
+        previousBound.IsValid = false;
+        destinationBound.IsValid = false;
     }
 
     public async Task DeleteAsync(ReadingBlockDeleteDto deleteDto, CancellationToken cancellationToken)
     {
         ReadingBlock readingBlock = await _queries.Get(deleteDto.Id);
+        ReadingBound bound = readingBlock.ReadingBound;
         await _commands.Remove(readingBlock);
+        bound.IsValid = false;
     }
 
     public async Task CreateAsync(ReadingBlockCreateDto createDto, CancellationToken cancellationToken)
     {
-        var readingBlock = _mapper.Map<ReadingBlock>(createDto);
+        ReadingBlock readingBlock = _mapper.Map<ReadingBlock>(createDto);
+        ReadingBound bound = await _boundQueries.Get(readingBlock.ReadingBoundId);
         await _commands.Add(readingBlock);
+        bound.IsValid = false;
     }
 }

@@ -132,6 +132,26 @@ public sealed class BillBalanceTransactionTests
         AssertCommittedBalances(state, -Amount);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(25)]
+    public async Task SystemReturnCopiesRegionalConsumptionAndReversesItInWarehouse(int consumption)
+    {
+        AuxiliarySqlState state = CreateState();
+        await Execute(state, "confirm", returnConsumption: consumption);
+
+        var regionalInsert = Assert.Single(state.Report.Commands, command =>
+            command.Sql.Contains("INSERT INTO [131302].dbo.REPAIR", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal((decimal)consumption, regionalInsert.Parameters["Masraf"]);
+
+        var warehouseInsert = Assert.Single(state.Report.Commands, command =>
+            command.Sql.Contains("insert into [CustomerWarehouse].dbo.Bills", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains("IIF(type in(1,9) or (type=4 and elat=1) or (type=6 and elat =1),1,-1)*b.masraf Consumption",
+            warehouseInsert.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("from [131302].dbo.REPAIR b", warehouseInsert.Sql, StringComparison.OrdinalIgnoreCase);
+        Assert.True(regionalInsert.SameTransaction && warehouseInsert.SameTransaction);
+    }
+
     [Fact]
     public async Task AConfirmedRequestCannotBeConfirmedAgainEvenByAnAdmin()
     {
@@ -163,7 +183,7 @@ public sealed class BillBalanceTransactionTests
         }
     }
 
-    private static AuxiliarySqlState CreateState()
+    internal static AuxiliarySqlState CreateState()
     {
         AuxiliarySqlState state = new();
         state.Report.RequireSameConnection = true;
@@ -196,14 +216,16 @@ public sealed class BillBalanceTransactionTests
         Assert.Empty(state.Main.Commands);
     }
 
-    private static async Task Execute(AuxiliarySqlState state, string operation,
+    internal static async Task Execute(AuxiliarySqlState state, string operation,
         AppUserManual? user = null, UserRole[]? roles = null, bool previouslyReturned = false,
-        bool previouslyConfirmed = false, bool mismatch = false, WaterReturnTransactionKind kind = WaterReturnTransactionKind.SystemReturn)
+        bool previouslyConfirmed = false, bool mismatch = false,
+        WaterReturnTransactionKind kind = WaterReturnTransactionKind.SystemReturn, decimal returnConsumption = 0)
     {
         RepairGetDto repair = new()
         {
             Id = 17, Town = Zone, Radif = Customer, Baha = Amount, JalaseNo = 111,
             PriDate = "1405/01/01", TodayDate = "1405/02/01", DateBed = "1405/02/02",
+            Masraf = returnConsumption, Type = "5",
         };
         AutoBackGetByBargeDto[] atlasRows = Enumerable.Range(1, 3).Select(index => new AutoBackGetByBargeDto
         {

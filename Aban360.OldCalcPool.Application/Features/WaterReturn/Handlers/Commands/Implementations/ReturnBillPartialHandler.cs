@@ -19,6 +19,7 @@ using Aban360.OldCalcPool.Persistence.Features.Rules.Queries.Contracts;
 using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Commands;
 using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Queries;
 using Aban360.OldCalcPools.Persistence.Features.WaterReturn.Queries.Contracts;
+using Aban360.UserPool.Persistence.Features.Auth.Queries.Contracts;
 using DNTPersianUtils.Core;
 using FluentValidation;
 
@@ -26,6 +27,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 {
     internal sealed class ReturnBillPartialHandler : IReturnBillPartialHandler
     {
+        private readonly IUserRoleQueryService _userRoleQueryService;
         private readonly ISQueryService _sQueryService;
         private readonly IBedBesQueryService _bedBesQueryService;
         private readonly IZaribCQueryService _zaribCQueryService;
@@ -53,8 +55,12 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             IOldTariffEngine oldTariffEngine,
             IReturnBillBaseHandler returnBillBaseHandler,
             IRepairQueryService repairQueryService,
-            IBillReturnCauseQueryService billReturnCauseQueryService)
+            IBillReturnCauseQueryService billReturnCauseQueryService,
+            IUserRoleQueryService userRoleQueryService)
         {
+            _userRoleQueryService = userRoleQueryService;
+            _userRoleQueryService.NotNull(nameof(userRoleQueryService));
+
             _sQueryService = sQueryService;
             _sQueryService.NotNull(nameof(sQueryService));
 
@@ -79,15 +85,15 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 
         public async Task<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>> Handle(ReturnBillPartialInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
         {
-            CustomerInfoOutputDto customerInfo = await Validate(inputDto, appUser, cancellationToken);
+            (CustomerInfoOutputDto customerInfo, bool allowRepeatedReturn) = await Validate(inputDto, appUser, cancellationToken);
             const int jalaseNumber = 0;
-            var (bedBesInfo, bedBesResult) = await GetBedBesCreateDto(inputDto, customerInfo);
+            var (bedBesInfo, bedBesResult) = await GetBedBesCreateDto(inputDto, customerInfo, allowRepeatedReturn);
 
             float consumptionAverage = 0;
             int domesticCAmount = 0;
             if (BurstPipe.Contains(inputDto.ReturnCauseId))
             {
-                await BurstPipeValidate(bedBesResult, inputDto.ReturnCauseId, appUser);
+                await BurstPipeValidate(bedBesResult, inputDto.ReturnCauseId, allowRepeatedReturn);
 
                 if (inputDto.UserInput.HasValue && inputDto.UserInput.Value > 0)
                 {
@@ -135,6 +141,9 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             AutoBackCreateDto bedBes = _returnBillBaseHandler.GetBedBes(bedBesResult, bedBesInfo.Count(), jalaseNumber, input.ReturnCauseId, input.Description);
             AutoBackCreateDto newCalculation = _returnBillBaseHandler.GetNewCalculation(abBahaResult, bedBesResult, input.ReturnCauseId, bedBesInfo.Count(), hadarConsumption ?? 0, (long)(finalAmount ?? 0), jalaseNumber, input.Description);
             AutoBackCreateDto different = _returnBillBaseHandler.GetDifferent(bedBesResult, newCalculation, jalaseNumber, input.Description);
+            bool isPositiveConsumption = await _billReturnCauseQueryService.IsPositiveConsumption(input.ReturnCauseId);
+            // Bills reverses the sign of the regional Repair consumption for a system return.
+            different.Masraf = isPositiveConsumption ? 0 : Math.Abs(different.Masraf);
 
             return await _returnBillBaseHandler.GetReturn(bedBes, newCalculation, different, customerInfo, bedBesInfo.Count(), input.IsConfirm, true, appUser, fromDateJalali, toDateJalali);
         }
@@ -191,9 +200,9 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 return abBahaResult;
             }
         }
-        private async Task<(IEnumerable<BedBesCreateDto>, BedBesCreateDto)> GetBedBesCreateDto(ReturnBillPartialInputDto input, CustomerInfoOutputDto customerInfo)
+        private async Task<(IEnumerable<BedBesCreateDto>, BedBesCreateDto)> GetBedBesCreateDto(ReturnBillPartialInputDto input, CustomerInfoOutputDto customerInfo, bool allowRepeatedReturn)
         {
-            IEnumerable<BedBesCreateDto> bedBesInfo = await _returnBillBaseHandler.GetBedBesList(customerInfo, input.FromDateJalali, input.ToDateJalali);
+            IEnumerable<BedBesCreateDto> bedBesInfo = await _returnBillBaseHandler.GetBedBesList(customerInfo, input.FromDateJalali, input.ToDateJalali, allowRepeatedReturn);
             BedBesCreateDto bedBesResult = _returnBillBaseHandler.GetBedbes(bedBesInfo, customerInfo);
 
             return (bedBesInfo, bedBesResult);
@@ -234,23 +243,24 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 
             return (olgo, c);
         }
-        private async Task<CustomerInfoOutputDto> Validate(ReturnBillPartialInputDto input, IAppUser appUser, CancellationToken cancellationToken)
+        private async Task<(CustomerInfoOutputDto CustomerInfo, bool AllowRepeatedReturn)> Validate(ReturnBillPartialInputDto input, IAppUser appUser, CancellationToken cancellationToken)
         {
             await _returnBillBaseHandler.PartialValidate(input, cancellationToken);
             await _returnBillBaseHandler.ReturnCauseValidate(isPartial: true, input.ReturnCauseId);
-            CustomerInfoOutputDto customerInfo = await _returnBillBaseHandler.RealDateValidate(appUser, input.BillId, input.FromDateJalali, input.ToDateJalali);
+            bool allowRepeatedReturn = await RepeatReturnPermission.IsAllowed(appUser, _userRoleQueryService);
+            CustomerInfoOutputDto customerInfo = await _returnBillBaseHandler.RealDateValidate(appUser, input.BillId, input.FromDateJalali, input.ToDateJalali, allowRepeatedReturn);
             if (ValidateDomesticBurstPieConsumptionAverage(input, customerInfo.UsageId))
             {
                 throw new ReturnedBillException(ExceptionLiterals.InvalidReturnDomesticConsumptionAverage);
             }
 
-            return customerInfo;
+            return (customerInfo, allowRepeatedReturn);
         }
         private bool ValidateDomesticBurstPieConsumptionAverage(ReturnBillPartialInputDto input, int usageId)
         {
             return input.ReturnCauseId == (int)ReturnCauseEnum.LooleTarakidegi && !_returnBillBaseHandler.IsDomestic(usageId) && (input.UserInput is null || input.UserInput <= 0);
         }
-        private async Task BurstPipeValidate(BedBesCreateDto bedBesResult, int returnCauseId, IAppUser appUser)
+        private async Task BurstPipeValidate(BedBesCreateDto bedBesResult, int returnCauseId, bool allowRepeatedReturn)
         {
             RepairDateValidateDto repairDateValidateDto = new()
             {
@@ -263,7 +273,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             BillReturnCauseGetDto returnCauseInfo = await _billReturnCauseQueryService.Get((short)returnCauseId);
 
             RepairedOutputDto? repairOutput = await _repairQueryService.GetRepairDateValidate(repairDateValidateDto);
-            if (repairOutput != null && !appUser.IsAdmin)
+            if (repairOutput != null && !allowRepeatedReturn)
             {
                 throw new ReturnedBillException(ExceptionLiterals.InvalidReturn(returnCauseInfo.Title));
             }

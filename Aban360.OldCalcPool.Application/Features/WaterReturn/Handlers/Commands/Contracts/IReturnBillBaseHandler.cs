@@ -15,14 +15,14 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         AutoBackCreateDto GetFullNewCalculation(BedBesCreateDto bedBes, int returnCauseId, int bedbesCount, int jalaseNumber, string? description);
         AutoBackCreateDto GetNewCalculation(AbBahaCalculationDetails tariffInfo, BedBesCreateDto bedBes, int returnCauseId, int bedbesCount, float? consumptionHadar, long? abHadarAmount, int jalaseNumber, string? description);
         AutoBackCreateDto GetDifferent(BedBesCreateDto bedBes, AutoBackCreateDto repair, int jalaseNumber, string? description);
-        Task<IEnumerable<BedBesCreateDto>> GetBedBesList(CustomerInfoOutputDto customerInfo, string fromDateJalali, string toDateJalali);
+        Task<IEnumerable<BedBesCreateDto>> GetBedBesList(CustomerInfoOutputDto customerInfo, string fromDateJalali, string toDateJalali, bool allowRepeatedReturn = false);
         BedBesCreateDto GetBedbes(IEnumerable<BedBesCreateDto> input, CustomerInfoOutputDto customerInfo);
         AutoBackCreateDto GetBedBes(BedBesCreateDto bedBes, int bedBesCount, int jalaseNumber, int returnCauseId, string? description);
         Task<int> GetMinutesNumber(IDbConnection connection, IDbTransaction transaction, CancellationToken cancellationToken = default);
         Task FullValidate(ReturnBillFullInputDto input, CancellationToken cancellationToken);
         Task PartialValidate(ReturnBillPartialInputDto input, CancellationToken cancellationToken);
         void AmountValidate(decimal repairSumItems, decimal previousSumItems);
-        Task<CustomerInfoOutputDto> RealDateValidate(IAppUser appUser, string billId, string fromDateJalali, string toDateJalali);
+        Task<CustomerInfoOutputDto> RealDateValidate(IAppUser appUser, string billId, string fromDateJalali, string toDateJalali, bool allowRepeatedReturn = false);
         Task<float> GetConsumptionAverage(string fromDateJalali, string toDateJalali, ReturnedBillCalculationTypeEnum calculationType, float? userInput, CustomerInfoOutputDto customerInfo, int returnCauseId);
         Task ReturnCauseValidate(bool isPartial, int returnCauseId);
         bool IsDomestic(int customerNumber);

@@ -65,7 +65,7 @@ public sealed class ExistingScenariosTests
                         ReturnCauseId = 2, IsConfirm = false, MinutesNumber = 98765, Description = "Test"
                     }, new AppUserManual(), CancellationToken.None));
 
-            foreach (int cause in new[] { 1, 2, 5, 7, 9 })
+            foreach (int cause in new[] { 1, 2, 3, 5, 6, 7, 9 })
             {
                 await Compare("partial-handler-preview-cause-" + cause, seed, async fixture =>
                     await ((IReturnBillPartialHandler)fixture.Create("ReturnBillPartialHandler")).Handle(
@@ -74,7 +74,12 @@ public sealed class ExistingScenariosTests
                             BillId = fixture.Customer.BillId, FromDateJalali = "1404/01/01", ToDateJalali = "1404/04/01",
                             ReturnCauseId = cause, IsConfirm = false, MinutesNumber = 98765, Description = "Test",
                             CalculationType = ReturnedBillCalculationTypeEnum.UserInput, UserInput = 10.25f
-                        }, new AppUserManual(), CancellationToken.None));
+                        }, new AppUserManual(), CancellationToken.None), expected =>
+                    {
+                        JsonNode returned = expected["ReportData"]!["ReturnValues"]!;
+                        decimal originalConsumption = returned["Consumption"]!.GetValue<decimal>();
+                        returned["Consumption"] = cause is 3 or 5 or 6 ? Math.Abs(originalConsumption) : 0;
+                    });
             }
 
             foreach (ReturnBillManualTypeEnum mode in Enum.GetValues<ReturnBillManualTypeEnum>())

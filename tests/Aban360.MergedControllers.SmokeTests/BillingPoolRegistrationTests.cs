@@ -3,8 +3,12 @@ using Aban360.CalculationPool.Application.Features.MeterReading.Services;
 using Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Contracts;
 using Aban360.CalculationPool.Application.Features.ServiceLink.Services;
 using Aban360.ClaimPool.Application.Features.Request.Services;
+using Aban360.Common.Db.DbSeeder.Contracts;
 using Aban360.OldCalcPool.Application.Features.Processing.Services;
 using Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Contracts;
+using Aban360.OldCalcPool.Application.Features.WaterReturn.Validations;
+using Aban360.OldCalcPool.Persistence.DbSeeder.Implementations;
+using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries;
 using FluentValidation;
 using Hangfire;
 using Microsoft.Extensions.Configuration;
@@ -13,6 +17,13 @@ using Xunit;
 using ApiController = Aban360.Api.Controllers.V1.BaseController;
 using BridgeController = Aban360.BrdigeApi.Controllers.V1.BaseController;
 
+// Host registration scans loaded assemblies while other fixtures emit DispatchProxy types.
+[CollectionDefinition("Billing host registration", DisableParallelization = true)]
+public sealed class BillingHostRegistrationCollection
+{
+}
+
+[Collection("Billing host registration")]
 public sealed class BillingPoolRegistrationTests
 {
     [Theory]
@@ -73,6 +84,16 @@ public sealed class BillingPoolRegistrationTests
             Assert.Equal(service.ImplementationType, instance.GetType());
             Assert.Same(instance, first.ServiceProvider.GetRequiredService(contract));
             Assert.NotSame(instance, second.ServiceProvider.GetRequiredService(contract));
+        }
+
+        Assert.IsType<ReturnBillManualValidator>(Assert.Single(first.ServiceProvider.GetServices<IValidator<ReturnBillManualInputDto>>()));
+        Assert.IsType<ReturnBillConfirmValidator>(Assert.Single(first.ServiceProvider.GetServices<IValidator<ReturnBillConfirmeByBillIdInputDto>>()));
+
+        foreach (Type seeder in new[] { typeof(BillReturnCauseSeeder), typeof(VirtualCategorySeeder) })
+        {
+            ServiceDescriptor seederRegistration = Assert.Single(services, descriptor =>
+                descriptor.ServiceType == typeof(IDataSeeder) && descriptor.ImplementationType == seeder);
+            Assert.Equal(ServiceLifetime.Scoped, seederRegistration.Lifetime);
         }
     }
 }

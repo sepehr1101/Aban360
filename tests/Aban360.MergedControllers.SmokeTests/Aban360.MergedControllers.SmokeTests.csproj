@@ -75,7 +75,7 @@
     <None Update="ServiceConsolidationSalesReports.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <ReturnTransactionSource Include="../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnBillSetConfirmHandler.cs;../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnedBillRemoveHandler.cs">
+    <ReturnTransactionSource Include="../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnBillSetConfirmHandler.cs;../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnedBillRemoveHandler.cs;../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/RepeatReturnPermission.cs">
       <SourceNamespace>Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Implementations</SourceNamespace>
     </ReturnTransactionSource>
     <ReturnTransactionSource Include="../../Aban360.OldCalcPool.Application/Features/Processing/Services/BillRemovalService.cs;../../Aban360.OldCalcPool.Application/Features/Processing/Services/BillGenerationService.cs">

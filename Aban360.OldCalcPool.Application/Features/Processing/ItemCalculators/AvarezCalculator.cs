@@ -19,6 +19,9 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
         const int _2000 = 2000;
         public TariffItemResult Calculate(ConsumptionPartialInfo consumptionPartialInfo, CustomerInfoOutputDto customerInfo, double monthlyConsumption)
         {
+            //در تاریخ 11 آذر 1405 به درخواست خانم قرمزی از دفتر تعرفه ها، عوارض صنعتی صفر شد
+            return new TariffItemResult();
+
             if (consumptionPartialInfo.StartDateJalali.MoreOrEq(date1404_12_29))
             {
                 return new TariffItemResult();

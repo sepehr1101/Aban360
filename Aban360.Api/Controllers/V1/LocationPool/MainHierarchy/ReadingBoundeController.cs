@@ -5,6 +5,10 @@ using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Commands;
 using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Queries;
 using Aban360.LocationPool.Persistence.Contexts.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
+using Aban360.Common.Exceptions;
 
 namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
 {
@@ -37,8 +41,10 @@ namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReadingBoundUpdateDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Update([FromBody] ReadingBoundUpdateDto updateDto, CancellationToken cancellationToken)
         {
+            await using IDbContextTransaction transaction = await _uow.GetDatabase().BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             await _service.UpdateAsync(updateDto, cancellationToken);
             await _uow.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Ok(updateDto);
         }
@@ -49,17 +55,20 @@ namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReadingBoundIsValidUpdateDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> IsValidUpdate([FromBody] ReadingBoundIsValidUpdateDto updateDto, CancellationToken cancellationToken)
         {
+            await using IDbContextTransaction transaction = await _uow.GetDatabase().BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
             try
             {
                 await _service.ValidateAsync(updateDto, cancellationToken);
 
             }
-            catch
+            catch (ReadingException)
             {
                 await _uow.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
                 throw;
             }
             await _uow.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
 
             return Ok(updateDto);
         }

@@ -6,6 +6,8 @@ using Aban360.ClaimPool.Application.Features.Land.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.EntityFrameworkCore;
+using Aban360.UserPool.Persistence.Contexts.Implementation;
 
 static class CrudChecks
 {
@@ -39,13 +41,19 @@ static class CrudChecks
             bool saves = handler != typeof(ICustomerMaintenanceService) &&
                 dependencies.Any(p => p.ParameterType.Name == "IUnitOfWork");
             int steps = saves ? 2 : 1;
+            bool usesBoundTransaction = expected.Route is "v1/reading-block/create" or "v1/reading-block/update"
+                or "v1/reading-block/delete" or "v1/reading-bound/update";
             covered++;
             foreach (var mode in new[] { "success", "handler-failure", "handler-cancel", "await-handler" }
                 .Concat(saves ? new[] { "save-failure", "save-cancel", "await-save" } : Array.Empty<string>()))
             {
                 scenarios++;
                 using var cancellation = new CancellationTokenSource();
-                if (mode.EndsWith("cancel")) cancellation.Cancel();
+                if (mode.EndsWith("cancel") && !usesBoundTransaction) cancellation.Cancel();
+                using LocationPoolContext? transactionContext = usesBoundTransaction
+                    ? new LocationPoolContext(new DbContextOptionsBuilder<LocationPoolContext>()
+                        .UseSqlServer(new SqlRecording().Connection).Options)
+                    : null;
                 var token = cancellation.Token;
                 var payload = Sample(parameters[0].ParameterType)!;
                 var calls = new List<string>();
@@ -63,6 +71,8 @@ static class CrudChecks
                 }
                 var state = new InvocationState((contract, method, args) =>
                 {
+                    if (contract.Name == "IUnitOfWork" && method.Name == "GetDatabase" && transactionContext is not null)
+                        return transactionContext.Database;
                     if (contract == handler && (method.Name == "Handle" || method.Name == expected.Action + "Async"))
                     {
                         Check(calls.Count == 0, "Handler ordering changed: " + expected.Route);

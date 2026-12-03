@@ -526,7 +526,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 Description = description
             };
         }
-        public async Task<IEnumerable<BedBesCreateDto>> GetBedBesList(CustomerInfoOutputDto customerInfo, string fromDateJalali, string toDateJalali)
+        public async Task<IEnumerable<BedBesCreateDto>> GetBedBesList(CustomerInfoOutputDto customerInfo, string fromDateJalali, string toDateJalali, bool allowRepeatedReturn = false)
         {
             ZoneCustomerFromToDateDto bedBesGetDto = new(customerInfo.ZoneId, customerInfo.Radif, fromDateJalali, toDateJalali);
             IEnumerable<BedBesCreateDto> bedBesInfo = await _bedBesQueryService.Get(bedBesGetDto);
@@ -536,7 +536,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 throw new ReturnedBillException(ExceptionLiterals.NotFoundBillsToRemoved);
             }
 
-            if (bedBesInfo.Any(x => x.Del))
+            if (!allowRepeatedReturn && bedBesInfo.Any(x => x.Del))
             {
                 throw new ReturnedBillException(ExceptionLiterals.InvalidBillWithDel);
             }
@@ -725,7 +725,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         {
             _ = repairSumItems > previousSumItems ? throw new ReturnedBillException(ExceptionLiterals.RepairAmountMoreThanBedBesAmount) : 0;
         }
-        public async Task<CustomerInfoOutputDto> RealDateValidate(IAppUser appUser, string billId, string fromDateJalali, string toDateJalali)
+        public async Task<CustomerInfoOutputDto> RealDateValidate(IAppUser appUser, string billId, string fromDateJalali, string toDateJalali, bool allowRepeatedReturn = false)
         {
             if (fromDateJalali.CompareTo(_invalidReturnLesstThan1401) < 0)
             {
@@ -737,7 +737,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 
             async Task DateValidate(string date, string exceptionMessage, bool isPreviousDate)
             {
-                int count = await _bedBesQueryService.GetCountInDateBed(customerInfo.ZoneId, customerInfo.Radif, date, isPreviousDate);
+                int count = await _bedBesQueryService.GetCountInDateBed(customerInfo.ZoneId, customerInfo.Radif, date, isPreviousDate, allowRepeatedReturn);
                 _ = count <= 0 ? throw new ReturnedBillException(exceptionMessage) : 0;
             }
             await DateValidate(fromDateJalali, ExceptionLiterals.InvalidFromDate, true);

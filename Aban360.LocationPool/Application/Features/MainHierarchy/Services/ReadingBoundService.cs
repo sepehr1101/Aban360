@@ -7,6 +7,8 @@ using Aban360.LocationPool.Domain.Features.MainHierarchy.Entities;
 using Aban360.LocationPool.Persistence.Features.MainHierarchy.Commands.Contracts;
 using Aban360.LocationPool.Persistence.Features.MainHierarchy.Queries.Contracts;
 using AutoMapper;
+using System.Globalization;
+using System.Numerics;
 
 namespace Aban360.LocationPool.Application.Features.MainHierarchy.Services;
 
@@ -62,6 +64,7 @@ internal sealed class ReadingBoundService : IReadingBoundService
     {
         ReadingBound readingBound = await _readingBoundQueryService.Get(updateDto.Id);
         _mapper.Map(updateDto, readingBound);
+        readingBound.IsValid = false;
     }
 
     public async Task ValidateAsync(ReadingBoundIsValidUpdateDto updateDto, CancellationToken cancellationToken)
@@ -70,45 +73,59 @@ internal sealed class ReadingBoundService : IReadingBoundService
         readingBound.IsValid = false;
 
         ICollection<ReadingBlock> readingBlocks = await _readingBlockQueryService.GetByBoundId(readingBound.Id);
-        if (!readingBlocks.Any())
+        if (readingBlocks.Count == 0 || readingBlocks.Any(block =>
+            string.IsNullOrWhiteSpace(block.FromReadingNumber) || string.IsNullOrWhiteSpace(block.ToReadingNumber)))
         {
             throw new ReadingException(ExceptionLiterals.ReadingBlockNotFound);
         }
-        ICollection<ReadingBlock> readingBlockOrdered = readingBlocks.OrderBy(block => block.FromReadingNumber).ToList();
-        string fromReadingNumber = readingBlockOrdered?.FirstOrDefault()?.FromReadingNumber ?? string.Empty;
-        string toReadingNumber = readingBlockOrdered?.OrderByDescending(block => block.FromReadingNumber)?.FirstOrDefault()?.ToReadingNumber ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(fromReadingNumber) || string.IsNullOrWhiteSpace(toReadingNumber))
+        BigInteger boundStart = ParseReadingNumber(readingBound.FromReadingNumber);
+        BigInteger boundEnd = ParseReadingNumber(readingBound.ToReadingNumber);
+        if (readingBound.FromReadingNumber.Length != readingBound.ToReadingNumber.Length || boundStart > boundEnd)
         {
-            throw new ReadingException(ExceptionLiterals.ReadingBlockNotFound);
+            throw new ReadingException(ExceptionLiterals.InvalidBlocksReadingNumber);
         }
 
-        string perToReadingNumber = "";
-        for (int i = 0; i < (readingBlockOrdered?.Count() ?? 0); i++)
+        int readingNumberLength = readingBound.FromReadingNumber.Length;
+        BigInteger expectedStart = boundStart;
+        bool firstBlock = true;
+        foreach (ReadingBlock block in readingBlocks.OrderBy(block => block.FromReadingNumber, StringComparer.Ordinal))
         {
-            ReadingBlock? block = readingBlockOrdered.ElementAt(i);
-
-            if (fromReadingNumber.Length != block.FromReadingNumber.Length || fromReadingNumber.Length != block.ToReadingNumber.Length)
+            if (block.FromReadingNumber.Length != readingNumberLength || block.ToReadingNumber.Length != readingNumberLength)
             {
                 throw new ReadingException(ExceptionLiterals.InvalidBlocksReadingNumberChars);
             }
 
-            if (i == 0 && readingBound.FromReadingNumber != block.FromReadingNumber)
+            BigInteger blockStart = ParseReadingNumber(block.FromReadingNumber);
+            BigInteger blockEnd = ParseReadingNumber(block.ToReadingNumber);
+            if (blockStart > blockEnd)
             {
-                throw new ReadingException(ExceptionLiterals.InvalidBoundAndBlockStartReadingNumber);
+                throw new ReadingException(ExceptionLiterals.InvalidBlocksReadingNumber);
             }
-            if (i > 0)
+            if (blockStart != expectedStart)
             {
-                if (Convert.ToInt32(block.FromReadingNumber) != Convert.ToInt32(perToReadingNumber) + 1)
-                {
-                    throw new ReadingException(string.Format(ExceptionLiterals.InvalidStartReadingNumber, block.Title));
-                }
+                throw new ReadingException(firstBlock
+                    ? ExceptionLiterals.InvalidBoundAndBlockStartReadingNumber
+                    : string.Format(ExceptionLiterals.InvalidStartReadingNumber, block.Title));
             }
 
-            perToReadingNumber = block.ToReadingNumber;
+            expectedStart = blockEnd + 1;
+            firstBlock = false;
         }
 
+        if (expectedStart != boundEnd + 1)
+        {
+            throw new ReadingException(ExceptionLiterals.InvalidBoundAndBlockEndReadingNumber);
+        }
         readingBound.IsValid = true;
+    }
 
+    private static BigInteger ParseReadingNumber(string readingNumber)
+    {
+        if (string.IsNullOrEmpty(readingNumber) || !readingNumber.All(char.IsAsciiDigit))
+        {
+            throw new ReadingException(ExceptionLiterals.InvalidBlocksReadingNumber);
+        }
+        return BigInteger.Parse(readingNumber, NumberStyles.None, CultureInfo.InvariantCulture);
     }
 
     public async Task DeleteAsync(ReadingBoundDeleteDto deleteDto, CancellationToken cancellationToken)
@@ -120,7 +137,7 @@ internal sealed class ReadingBoundService : IReadingBoundService
     public async Task CreateAsync(ReadingBoundCreateDto createDto, CancellationToken cancellationToken)
     {
         ReadingBound readingBound = _mapper.Map<ReadingBound>(createDto);
-        readingBound.IsValid = true;
+        readingBound.IsValid = false;
         await _readingBoundCommandService.Add(readingBound);
     }
 

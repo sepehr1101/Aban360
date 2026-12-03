@@ -23,6 +23,18 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
             return result;
         }
 
+        public async Task<bool> IsPositiveConsumption(int returnCauseId)
+        {
+            const string query = """
+                SELECT IsPositiveConsumption
+                FROM [Db70].dbo.ReturnCause
+                WHERE Id = @returnCauseId
+                """;
+            using System.Data.IDbConnection connection = _sqlReportConnection;
+            bool? isPositiveConsumption = await connection.QuerySingleOrDefaultAsync<bool?>(query, new { returnCauseId });
+            return isPositiveConsumption ?? true;
+        }
+
         public async Task<IEnumerable<BillReturnCauseGetDto>> Get()
         {
             string query = GetAllQuery();

@@ -86,7 +86,11 @@ static class ServiceConsolidationChecks
                     ?? throw new InvalidOperationException($"Missing service method {implementation.FullName}.{operation.Method}");
                 Check(before.ReturnType == after.ReturnType && before.GetParameters().Select(p => p.ParameterType).SequenceEqual(after.GetParameters().Select(p => p.ParameterType)),
                     "Application signature changed: " + operation.Feature + "." + operation.Method);
-                await Compare(original, before, implementation, after, true, operation.Feature);
+                // Changed mutation behavior is covered by ReadingBoundValidityTests.
+                bool invalidatesBound = (operation.Feature == "ReadingBound" && operation.Method == "UpdateAsync")
+                    || (operation.Feature == "ReadingBlock" && operation.Method is "CreateAsync" or "UpdateAsync" or "DeleteAsync");
+                if (!invalidatesBound)
+                    await Compare(original, before, implementation, after, true, operation.Feature);
             }
         }
 
@@ -139,7 +143,10 @@ static class ServiceConsolidationChecks
                     && Attributes(pair.First.GetCustomAttributesData()).SequenceEqual(Attributes(pair.Second.GetCustomAttributesData()))),
                     "Consumer binding or defaults changed: " + current.Name + "." + before.Name);
                 // Actual file opening is exercised by ReportGeneration.SmokeTests.
-                if (!(current.Name == "ServerReportsController" && before.Name == "Download"))
+                // These endpoints now use a relational transaction. Keep checking their HTTP contract.
+                bool usesBoundTransaction = (current.Name == "ReadingBoundeController" && before.Name is "Update" or "IsValidUpdate")
+                    || (current.Name == "ReadingBlockController" && before.Name is "Create" or "Update" or "Delete");
+                if (!usesBoundTransaction && !(current.Name == "ServerReportsController" && before.Name == "Download"))
                     await Compare(original, before, current, after!, false, current.Name);
                 consumerMethods++;
             }
@@ -216,9 +223,9 @@ static class ServiceConsolidationChecks
             {
                 foreach (var mode in new[] { "bound-empty", "bound-blank", "bound-length", "bound-start", "bound-gap", "bound-nonnumeric", "bound-reversed" })
                 {
-                    var result = await Mode(mode);
+                    var result = await Mode(mode, compareBaseline: mode != "bound-nonnumeric");
                     Check(mode == "bound-reversed" ? result.Error is null
-                        : result.Error?.Contains(mode == "bound-nonnumeric" ? "FormatException:" : "ReadingException:") == true,
+                        : result.Error?.Contains("ReadingException:") == true,
                         "Reading bound validation branch changed: " + mode);
                     var expectedMessage = mode switch
                     {
@@ -226,6 +233,7 @@ static class ServiceConsolidationChecks
                         "bound-length" => Aban360.Common.Literals.ExceptionLiterals.InvalidBlocksReadingNumberChars,
                         "bound-start" => Aban360.Common.Literals.ExceptionLiterals.InvalidBoundAndBlockStartReadingNumber,
                         "bound-gap" => string.Format(Aban360.Common.Literals.ExceptionLiterals.InvalidStartReadingNumber, "sample-Title"),
+                        "bound-nonnumeric" => Aban360.Common.Literals.ExceptionLiterals.InvalidBlocksReadingNumber,
                         _ => null
                     };
                     if (expectedMessage is not null) Check(result.Error?.EndsWith(expectedMessage) == true, "Wrong reading bound rejection: " + mode);
@@ -286,24 +294,18 @@ static class ServiceConsolidationChecks
                     previous = outcome;
                 }
             }
-            async Task<Outcome> Mode(string mode)
+            async Task<Outcome> Mode(string mode, bool compareBaseline = true)
             {
-                var a = await Execute(oldType, oldMethod, new ServiceProbe(realMapping ? mapper : null, token) { Mode = mode });
                 var b = await Execute(newType, newMethod, new ServiceProbe(realMapping ? mapper : null, token) { Mode = mode });
-                Equal(a, b, mode); return b;
+                if (compareBaseline)
+                {
+                    var a = await Execute(oldType, oldMethod, new ServiceProbe(realMapping ? mapper : null, token) { Mode = mode });
+                    Equal(a, b, mode);
+                }
+                return b;
             }
             void Equal(Outcome before, Outcome after, string mode)
             {
-                if (realMapping && label == "ReadingBound" && newMethod.Name == "CreateAsync")
-                {
-                    // Newly created bounds start valid. Preserve every other recorded argument and outcome.
-                    before = before with
-                    {
-                        Calls = before.Calls.Select(call => call.Contains("IReadingBoundCommandService.Add(", StringComparison.Ordinal)
-                            ? call.Replace("\"IsValid\":false", "\"IsValid\":true", StringComparison.Ordinal)
-                            : call).ToArray()
-                    };
-                }
                 // Preserve the faulty frozen handler; explicitly verify the authorized correction.
                 if (correctedSubscription && before.Error?.StartsWith("AutoMapper.AutoMapperMappingException:") == true)
                 {

@@ -5,6 +5,9 @@ using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Commands;
 using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Queries;
 using Aban360.LocationPool.Persistence.Contexts.Contracts;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using System.Data;
 
 namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
 {
@@ -27,8 +30,7 @@ namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReadingBlockCreateDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Create([FromBody] ReadingBlockCreateDto createDto, CancellationToken cancellationToken)
         {
-            await _service.CreateAsync(createDto, cancellationToken);
-            await _uow.SaveChangesAsync(cancellationToken);
+            await SaveBlockChange(() => _service.CreateAsync(createDto, cancellationToken), cancellationToken);
 
             return Ok(createDto);
         }
@@ -38,8 +40,7 @@ namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
         [ProducesResponseType(typeof(ApiResponseEnvelope<>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Update([FromBody] ReadingBlockUpdateDto updateDto, CancellationToken cancellationToken)
         {
-            await _service.UpdateAsync(updateDto, cancellationToken);
-            await _uow.SaveChangesAsync(cancellationToken);
+            await SaveBlockChange(() => _service.UpdateAsync(updateDto, cancellationToken), cancellationToken);
 
             return Ok(updateDto);
         }
@@ -49,10 +50,17 @@ namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReadingBlockDeleteDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Delete([FromBody] ReadingBlockDeleteDto deleteDto, CancellationToken cancellationToken)
         {
-            await _service.DeleteAsync(deleteDto, cancellationToken);
-            await _uow.SaveChangesAsync(cancellationToken);
+            await SaveBlockChange(() => _service.DeleteAsync(deleteDto, cancellationToken), cancellationToken);
 
             return Ok(deleteDto);
+        }
+
+        private async Task SaveBlockChange(Func<Task> change, CancellationToken cancellationToken)
+        {
+            await using IDbContextTransaction transaction = await _uow.GetDatabase().BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            await change();
+            await _uow.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
 
         [HttpGet, HttpPost]

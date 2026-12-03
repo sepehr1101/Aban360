@@ -99,7 +99,7 @@ public sealed class TankerDeletionTests
         Assert.True(state.Report.TransactionDisposed);
     }
 
-    private static async Task Delete(AuxiliarySqlState state)
+    internal static async Task Delete(AuxiliarySqlState state)
     {
         HttpContextAccessor context = new() { HttpContext = new DefaultHttpContext() };
         context.HttpContext.Connection.RemoteIpAddress = IPAddress.Loopback;

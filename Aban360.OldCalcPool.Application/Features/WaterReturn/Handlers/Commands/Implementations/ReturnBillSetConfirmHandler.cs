@@ -33,7 +33,6 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 {
     internal sealed class ReturnBillSetConfirmHandler : AbstractBaseConnection, IReturnBillSetConfirmHandler
     {
-        private const int RepeatReturnRoleId = 64;
         private readonly IHttpContextAccessor _contextAccessor;
         private readonly IAutoBackQueryService _autoBackQueryService;
         private readonly IRepairQueryService _repairQueryService;
@@ -115,9 +114,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 bool alreadyReturnedInWarehouse = transactionKind == WaterReturnTransactionKind.SystemReturn &&
                     billsIdToReturn.Any(bill => bill.OldDbDel == true);
                 if ((alreadyReturnedInWarehouse || bedBesIds.Any(bill => bill.IsReturned)) &&
-                    !appUser.IsAdmin &&
-                    !(await _userRoleQueryService.GetIncludeRoles(appUser.UserId))
-                        .Any(userRole => userRole.RoleId == RepeatReturnRoleId && userRole.Role is { ValidTo: null }))
+                    !await RepeatReturnPermission.IsAllowed(appUser, _userRoleQueryService))
                 {
                     throw new ReturnedBillException(alreadyReturnedInWarehouse
                         ? ExceptionLiterals.InvalidBillIdToReturn
