@@ -10,6 +10,7 @@ namespace Aban360.Common.Db.Extensions
             services.AddTransient<ICommonZoneService, CommonZoneService>();
             services.AddScoped<IVariabOperationValidationService, VariabService>();
             services.AddTransient<ICommonMemberQueryService, CommonMemberQueryService>();
+            services.AddTransient<IPreviousMeterReadingQueryService, PreviousMeterReadingQueryService>();
             services.AddTransient<IOpLogQueryService, OpLogQueryService>();
             services.AddTransient<IOpLogCommandService, OpLogCommandService>();
         }

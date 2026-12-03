@@ -145,6 +145,7 @@ internal static class DockerSqlTests
         Console.WriteLine("PASS: Docker SQL Server migrations, Communication presence, Installation round-trip, Workflow seeding, System FAQ, Meter counter state and Atlas bank receipts.");
         await ConnectDisconnectDockerSqlTests.RunAsync(database);
         await VariabOperationDockerSqlTests.RunAsync(database);
+        await PreviousReadingDockerSqlTests.RunAsync(database);
     }
 
     private static async Task RunSqlScriptAsync(string connectionString, string path)

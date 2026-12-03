@@ -1,9 +1,8 @@
 ﻿using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Services;
+using Aban360.Common.Db.Services.Dtos;
 using Aban360.Common.Extensions;
-using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries;
-using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using Aban360.ReportPool.Domain.Features.InvoiceInfo.Dto;
@@ -14,21 +13,21 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
     internal sealed class BillLatestListGetHandler : IBillLatestListGetHandler
     {
         private readonly IBillQueryService _billQueryService;
-        private readonly IBedBesQueryService _bedBesQueryService;
+        private readonly IPreviousMeterReadingQueryService _previousMeterReadingQueryService;
         private readonly ICommonZoneService _commonZoneService;
         private readonly ICommonMemberQueryService _commonMemberQueryService;
         private string _title = ReportLiterals.WaterLatestList;
         public BillLatestListGetHandler(
             IBillQueryService billQueryService,
-            IBedBesQueryService bedBesQueryService,
+            IPreviousMeterReadingQueryService previousMeterReadingQueryService,
             ICommonZoneService commonZoneService,
             ICommonMemberQueryService commonMemberQueryService)
         {
             _billQueryService = billQueryService;
             _billQueryService.NotNull(nameof(billQueryService));
 
-            _bedBesQueryService = bedBesQueryService;
-            _bedBesQueryService.NotNull(nameof(bedBesQueryService));
+            _previousMeterReadingQueryService = previousMeterReadingQueryService;
+            _previousMeterReadingQueryService.NotNull(nameof(previousMeterReadingQueryService));
 
             _commonZoneService = commonZoneService;
             _commonZoneService.NotNull(nameof(commonZoneService));
@@ -44,7 +43,8 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
             foreach (var item in data)
             {
                 MemberInfoGetDto memberInfo = await _commonMemberQueryService.Get(new ZoneIdAndCustomerNumber(item.ZoneId, item.CustomerNumber));
-                BedBesPreviousNumberAndDateOutputDto? billInfo = await _bedBesQueryService.GetPreviousDateAndNumber(new ZoneIdAndCustomerNumber(item.ZoneId, item.CustomerNumber), item.BillId, true);
+                PreviousMeterReadingDto? billInfo = await _previousMeterReadingQueryService.GetPreviousDateAndNumber(
+                    new ZoneIdAndCustomerNumber(item.ZoneId, item.CustomerNumber));
                 
                 item.PreviousNumber = billInfo is not null ? billInfo.PreviousNumber : 1;
                 item.PreviousDateJalali = billInfo is not null ? billInfo.PreviousDateJalali : memberInfo.MeterInstallationDateJalali;
@@ -71,7 +71,8 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
                 if (item.IsReturned)
                 {
                     MemberInfoGetDto memberInfo = await _commonMemberQueryService.Get(new ZoneIdAndCustomerNumber(item.ZoneId, item.CustomerNumber));
-                    BedBesPreviousNumberAndDateOutputDto? billInfo = await _bedBesQueryService.GetPreviousDateAndNumber(new ZoneIdAndCustomerNumber(item.ZoneId, item.CustomerNumber), item.BillId, true);
+                    PreviousMeterReadingDto? billInfo = await _previousMeterReadingQueryService.GetPreviousDateAndNumber(
+                        new ZoneIdAndCustomerNumber(item.ZoneId, item.CustomerNumber));
 
                     item.PreviousNumber = billInfo is not null ? billInfo.PreviousNumber : 1;
                     item.PreviousDateJalali = billInfo is not null ? billInfo.PreviousDateJalali : memberInfo.MeterInstallationDateJalali;
