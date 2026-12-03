@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Aban360.OldCalcPool.Application/Aban360.OldCalcPool.Application.csproj" />
+    <ProjectReference Include="../../Aban360.OldCalcPool/Aban360.OldCalcPool.csproj" />
     <ProjectReference Include="../../Aban360.CalculationPool.Application/Aban360.CalculationPool.Application.csproj" />
   </ItemGroup>
 </Project>

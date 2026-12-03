@@ -27,7 +27,7 @@
     <ProjectReference Include="..\Aban360.ClaimPool.GatewayAdhoc\Aban360.ClaimPool.GatewayAdhoc.csproj" />
     <ProjectReference Include="..\Aban360.CommunicationPool\Aban360.CommunicationPool.csproj" />
     <ProjectReference Include="..\Aban360.NotificationPool\Aban360.NotificationPool.csproj" />
-    <ProjectReference Include="..\Aban360.OldCalcPool.Application\Aban360.OldCalcPool.Application.csproj" />
+    <ProjectReference Include="..\Aban360.OldCalcPool\Aban360.OldCalcPool.csproj" />
     <ProjectReference Include="..\Aban360.ReportPool.GatewayAdhoc\Aban360.ReportPool.GatewayAdhoc.csproj" />
   </ItemGroup>
 

@@ -27,9 +27,15 @@ namespace Aban360.PaymentPool.Persistence.Migrations
                 DECLARE @constraintName sysname;
                 SELECT @constraintName=name FROM sys.key_constraints
                 WHERE parent_object_id=OBJECT_ID(N'[PaymentPool].[BankReceiptImport]') AND type='UQ'
-                    AND INDEX_COL(N'[PaymentPool].[BankReceiptImport]', unique_index_id, 1)='FileHash';
+                    AND INDEX_COL(N'[PaymentPool].[BankReceiptImport]', unique_index_id, 1)='FileHash'
+                    AND INDEX_COL(N'[PaymentPool].[BankReceiptImport]', unique_index_id, 2) IS NULL;
                 IF @constraintName IS NOT NULL
-                    EXEC(N'ALTER TABLE [PaymentPool].[BankReceiptImport] DROP CONSTRAINT ' + QUOTENAME(@constraintName));
+                BEGIN
+                    DECLARE @dropConstraintSql nvarchar(max) =
+                        N'ALTER TABLE [PaymentPool].[BankReceiptImport] DROP CONSTRAINT ' + QUOTENAME(@constraintName);
+                    EXEC sys.sp_executesql @dropConstraintSql;
+                END;
+                DROP INDEX IF EXISTS IX_BankReceiptImport_FileHash ON [PaymentPool].[BankReceiptImport];
                 CREATE UNIQUE INDEX UX_BankReceiptImport_ActiveFileHash
                     ON [PaymentPool].[BankReceiptImport](FileHash) WHERE IsDeleted=0;");
         }

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Aban360.Common.Exceptions;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -5,6 +6,51 @@ using Xunit;
 
 public sealed class OldCalcPoolSqlTests
 {
+    [OldCalcSqlTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ReturnCauseMigrationSetsTheDefaultsAndPreservesValuesOnRerun(bool overrideDefault) =>
+        WithDatabases(async (db, database, _) =>
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "001_ReturnCause_IsPositiveConsumption.sql");
+            string script = await File.ReadAllTextAsync(path);
+            string[] batches = Regex.Split(script, @"^[\t ]*GO[\t ]*\r?$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            Assert.Equal("USE [Db70];", batches[0].Trim());
+
+            db.ChangeDatabase(database);
+            try
+            {
+                await db.ExecuteAsync("""
+                    CREATE TABLE dbo.ReturnCause (Id int NOT NULL PRIMARY KEY);
+                    INSERT dbo.ReturnCause (Id) VALUES (0), (1), (2), (3), (4), (5), (6), (7);
+                    """);
+
+                async Task ApplyMigration()
+                {
+                    foreach (string batch in batches.Skip(1).Where(batch => !string.IsNullOrWhiteSpace(batch)))
+                        await db.ExecuteAsync(batch);
+                }
+
+                const string flags = "SELECT IsPositiveConsumption FROM dbo.ReturnCause ORDER BY Id";
+                await ApplyMigration();
+                bool[] expected = [true, true, true, false, true, false, false, true, true];
+                Assert.Equal(expected[..8], (await db.QueryAsync<bool>(flags)).ToArray());
+                await db.ExecuteAsync("INSERT dbo.ReturnCause (Id) VALUES (8);");
+                if (overrideDefault)
+                {
+                    await db.ExecuteAsync("UPDATE dbo.ReturnCause SET IsPositiveConsumption = 1 WHERE Id = 3;");
+                    expected[3] = true;
+                }
+
+                await ApplyMigration();
+                Assert.Equal(expected, (await db.QueryAsync<bool>(flags)).ToArray());
+            }
+            finally
+            {
+                db.ChangeDatabase("master");
+            }
+        });
+
     [OldCalcSqlTheory]
     [InlineData("success")]
     [InlineData("archive-failure")]

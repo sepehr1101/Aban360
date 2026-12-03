@@ -11,7 +11,8 @@ namespace Aban360.OldCalcPool.Persistence.Extensions
             services.Scan(scan =>
                 scan
                     .FromAssemblies(Assembly.GetExecutingAssembly())
-                    .AddClasses(publicOnly: false)
+                    .AddClasses(classes => classes.InNamespaces("Aban360.OldCalcPool.Persistence",
+                        "Aban360.OldCalcPools.Persistence"), publicOnly: false)
                     .UsingRegistrationStrategy(RegistrationStrategy.Append)
                     .AsImplementedInterfaces()
                     .WithScopedLifetime());

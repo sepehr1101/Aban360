@@ -30,7 +30,7 @@ internal static class SqlIntegrationChecks
             INSERT dbo.repair (jalase_no) VALUES (200);
             CREATE TABLE dbo.ReviewReturns (Number int NOT NULL PRIMARY KEY);");
         string scriptPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "../../../../../Aban360.OldCalcPool.Persistence/Migrations/Manual/Atlas/002_ReturnBillMinutesCounter.sql"));
+            "../../../../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Atlas/002_ReturnBillMinutesCounter.sql"));
         string script = await File.ReadAllTextAsync(scriptPath);
         foreach (string batch in Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase))
             if (!string.IsNullOrWhiteSpace(batch)) await setup.ExecuteAsync(batch);

@@ -12231,8 +12231,8 @@
     ],
     "ContentTypes": [],
     "Shapes": [
-      "input:updateDto:ReadingBoundIsValidUpdateDto{id:Int32:NotNull:;isValid:Boolean:NotNull:}",
-      "output:200:ApiResponseEnvelope\u003CReadingBoundIsValidUpdateDto\u003E{data:ReadingBoundIsValidUpdateDto{id:Int32:NotNull:;isValid:Boolean:NotNull:}:Nullable:;errors:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:;httpStatusCode:Int32:NotNull:;meta:ApiMeta{nextAction:String:NotNull:;serverDateTime:DateTime:NotNull:}:NotNull:;success:Boolean:NotNull:;successMessage:String:Nullable:;warnings:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:}"
+      "input:updateDto:ReadingBoundIsValidUpdateDto{id:Int32:NotNull:}",
+      "output:200:ApiResponseEnvelope\u003CReadingBoundIsValidUpdateDto\u003E{data:ReadingBoundIsValidUpdateDto{id:Int32:NotNull:}:Nullable:;errors:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:;httpStatusCode:Int32:NotNull:;meta:ApiMeta{nextAction:String:NotNull:;serverDateTime:DateTime:NotNull:}:NotNull:;success:Boolean:NotNull:;successMessage:String:Nullable:;warnings:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:}"
     ]
   },
   {

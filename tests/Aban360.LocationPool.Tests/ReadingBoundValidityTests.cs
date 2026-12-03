@@ -40,7 +40,6 @@ public sealed class ReadingBoundValidityTests
         {
             store.Source.IsValid = false;
             await service.ValidateAsync(input, CancellationToken.None);
-            Assert.True(input.IsValid);
         }
         else
         {

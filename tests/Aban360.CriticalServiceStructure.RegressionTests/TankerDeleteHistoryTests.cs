@@ -5,7 +5,7 @@ using Xunit;
 
 public sealed class TankerDeleteHistoryTests
 {
-    private const string Commands = "Aban360.OldCalcPool.Persistence/Features/Processing/Commands/Implementations/";
+    private const string Commands = "Aban360.OldCalcPool/Persistence/Features/Processing/Commands/Implementations/";
     private const string Handler = "Aban360.CalculationPool.Application/Features/Sale/Handlers/Commands/Implementations/TankerDeleteHandler.cs";
 
     [Fact]

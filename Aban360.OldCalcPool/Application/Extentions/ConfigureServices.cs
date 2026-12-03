@@ -15,7 +15,8 @@ namespace Aban360.OldCalcPool.Application.Extentions
             services.Scan(scan =>
                           scan
                             .FromAssemblies(Assembly.GetExecutingAssembly())
-                            .AddClasses(publicOnly: false)
+                            .AddClasses(classes => classes.InNamespaces("Aban360.OldCalcPool.Application",
+                                "Aban360.CalculationPool.Application.Features.WaterReturn.Validations"), publicOnly: false)
                             .UsingRegistrationStrategy(RegistrationStrategy.Throw)
                             .AsMatchingInterface()
                             .WithScopedLifetime());

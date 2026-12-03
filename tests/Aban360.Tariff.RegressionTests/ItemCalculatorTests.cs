@@ -8,7 +8,7 @@ public sealed class ItemCalculatorTests
 {
     private const string Start = "1405/04/01";
     private const string End = "1405/04/31";
-    private static readonly Assembly Application = Assembly.Load("Aban360.OldCalcPool.Application");
+    private static readonly Assembly Application = typeof(Aban360.OldCalcPool.Application.Features.Processing.Services.IBillGenerationService).Assembly;
 
     [Theory]
     [InlineData(0, 0, 0)]
@@ -33,13 +33,13 @@ public sealed class ItemCalculatorTests
     }
 
     [Theory]
-    [InlineData("1404/12/01", "1404/12/25", 4, 8, 25_000, 20_000)]
-    [InlineData("1404/12/01", "1404/12/25", 4, 8, 25_001, 200_000)]
-    [InlineData("1404/12/01", "1404/12/25", 1, 8, 25_001, 0)]
-    [InlineData("1405/01/01", "1405/01/30", 4, 8, 25_001, 0)]
-    public void IndustrialLevyUsesThresholdAndEndOfTariff(string start, string end, int usage, int branch, double monthly, double expected)
+    [InlineData("1404/12/01", "1404/12/25", 4, 8, 25_000)]
+    [InlineData("1404/12/01", "1404/12/25", 4, 8, 25_001)]
+    [InlineData("1404/12/01", "1404/12/25", 1, 8, 25_001)]
+    [InlineData("1405/01/01", "1405/01/30", 4, 8, 25_001)]
+    public void IndustrialLevyIsZeroEvenForPreviouslyChargeablePeriods(string start, string end, int usage, int branch, double monthly)
     {
-        Assert.Equal(expected, Invoke("AvarezCalculator", "Calculate",
+        Assert.Equal(0d, Invoke("AvarezCalculator", "Calculate",
             Period(start, end, 10), Customer(usage, branch), monthly).Summation);
     }
 

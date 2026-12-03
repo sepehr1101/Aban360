@@ -6,7 +6,7 @@ using Aban360.OldCalcPool.Domain.Features.Rules.Dto.Queries;
 
 public sealed class SewageDiscountTests
 {
-    private static readonly Assembly tariffAssembly = Assembly.Load("Aban360.OldCalcPool.Application");
+    private static readonly Assembly tariffAssembly = typeof(Aban360.OldCalcPool.Application.Features.Processing.Services.IBillGenerationService).Assembly;
     private static readonly CustomerInfoOutputDto customer = new()
     {
         BranchType = (int)BranchTypeEnum.Behzisti,

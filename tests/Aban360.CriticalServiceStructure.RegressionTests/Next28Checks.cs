@@ -40,7 +40,7 @@ internal static class Next28Checks
         int checks = 0;
         void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
         CompilationUnitSyntax Read(string path) => CSharpSyntaxTree.ParseText(
-            File.ReadAllText(CompactChecks.CurrentUserPoolSource(CompactChecks.PriorSource(path)))).GetCompilationUnitRoot();
+            File.ReadAllText(CompactChecks.CurrentSource(CompactChecks.PriorSource(path)))).GetCompilationUnitRoot();
         string Tokens(SyntaxNode node) => string.Join("|", node.DescendantTokens().Select(t => t.RawKind + ":" + t.Text));
         string ReadBaselineRevision(string path)
         {
@@ -118,8 +118,8 @@ internal static class Next28Checks
                     }
                     Check(Tokens(Read(op.ContractSource)) == Tokens(CSharpSyntaxTree.ParseText(ReadBaselineRevision(op.ContractSource)).GetRoot()), "Persisted Hangfire contract changed");
                 }
-                else Check(!File.Exists(CompactChecks.CurrentUserPoolSource(op.Source)) &&
-                    !File.Exists(CompactChecks.CurrentUserPoolSource(op.ContractSource)), "Legacy production declaration remains: " + op.Name);
+                else Check(!File.Exists(CompactChecks.CurrentSource(op.Source)) &&
+                    !File.Exists(CompactChecks.CurrentSource(op.ContractSource)), "Legacy production declaration remains: " + op.Name);
             }
             Check(service.Members.OfType<MethodDeclarationSyntax>().Count() == expectedMethods, "Unexpected service methods: " + group.Key);
             var contract = Read(group.Key).DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single();

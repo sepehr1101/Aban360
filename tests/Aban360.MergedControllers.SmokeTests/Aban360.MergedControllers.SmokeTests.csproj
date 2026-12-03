@@ -9,6 +9,8 @@
     <ProjectReference Include="../../Aban360.Api/Aban360.Api.csproj" />
     <ProjectReference Include="../../Aban360.BrdigeApi/Aban360.BrdigeApi.csproj" />
     <None Update="Contracts.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Db70/001_ReturnCause_IsPositiveConsumption.sql"
+          Link="001_ReturnCause_IsPositiveConsumption.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/ServiceConsolidation15/Contracts/**/*.cs" Link="LegacyContracts15/%(Filename)%(Extension)" />
@@ -75,10 +77,10 @@
     <None Update="ServiceConsolidationSalesReports.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <ReturnTransactionSource Include="../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnBillSetConfirmHandler.cs;../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnedBillRemoveHandler.cs;../../Aban360.OldCalcPool.Application/Features/WaterReturn/Handlers/Commands/Implementations/RepeatReturnPermission.cs">
+    <ReturnTransactionSource Include="../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnBillSetConfirmHandler.cs;../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnedBillRemoveHandler.cs;../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/RepeatReturnPermission.cs">
       <SourceNamespace>Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Implementations</SourceNamespace>
     </ReturnTransactionSource>
-    <ReturnTransactionSource Include="../../Aban360.OldCalcPool.Application/Features/Processing/Services/BillRemovalService.cs;../../Aban360.OldCalcPool.Application/Features/Processing/Services/BillGenerationService.cs">
+    <ReturnTransactionSource Include="../../Aban360.OldCalcPool/Application/Features/Processing/Services/BillRemovalService.cs;../../Aban360.OldCalcPool/Application/Features/Processing/Services/BillGenerationService.cs">
       <SourceNamespace>Aban360.OldCalcPool.Application.Features.Processing.Services</SourceNamespace>
     </ReturnTransactionSource>
     <ReturnTransactionSource Include="../../Aban360.CalculationPool.Application/Features/Sale/Handlers/Commands/Implementations/TankerDeleteHandler.cs">
