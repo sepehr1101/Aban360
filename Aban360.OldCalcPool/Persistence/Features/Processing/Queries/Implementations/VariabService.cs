@@ -2,7 +2,6 @@
 using Aban360.Common.Literals;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Dapper;
-using DNTPersianUtils.Core;
 using Microsoft.Extensions.Configuration;
 
 namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementations
@@ -58,25 +57,6 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
             decimal bargeMotam = await _sqlReportConnection.QueryFirstOrDefaultAsync<decimal>(GetBargeMotamQuery(dbName, isAtlas), new { zoneId });
             return bargeMotam;
         }
-        public async Task<bool> IsOperationValid(int zoneId, string operationDate)
-        {
-            string dateCheck = await _sqlReportConnection.QuerySingleAsync<string>(GetCheckDate1(GetDbName(zoneId)), new { @zoneId });
-            if (operationDate.CompareTo(dateCheck) <= 0)
-            {
-                return false;
-            }
-            string _40daysAgo = DateTime.Now.AddDays(-40).ToShortPersianDateString();
-            if (operationDate.CompareTo(_40daysAgo) <= 0)
-            {
-                return false;
-            }
-            string today = DateTime.Now.ToShortPersianDateString();
-            if (today.Substring(5, 2) != operationDate.Substring(5, 2))
-            {
-                //return false; //TODO: در صورتی که ماه متفاوت باشد اما دوره بسته نشده باشد موقتا گیر نده 1405/03/02 
-            }
-            return true;
-        }
         public async Task<int> GetAndRenewRadif(int zoneId)
         {
             int radif = await _sqlReportConnection.QuerySingleAsync<int>(GetRadifQuery(GetDbName(zoneId)), new { zoneId });
@@ -124,12 +104,6 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
         {
             string query = $"USE [{dbName}] " +
                 $"UPDATE variab SET radif=radif+1 Where town=@zoneId;";
-            return query;
-        }
-        private string GetCheckDate1(string dbName)
-        {
-            string query = @$"USE [{dbName}]
-                            SELECT date_check FROM variab Where town=@zoneId";
             return query;
         }
 

@@ -33,7 +33,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
     internal sealed class ReturnedBillRemoveHandler : AbstractBaseConnection, IReturnedBillRemoveHandler
     {
         private readonly IHttpContextAccessor _contextAccessor;
-        private readonly IVariabService _variabService;
+        private readonly IVariabOperationValidationService _variabService;
         private readonly IRepairQueryService _repairQueryService;
         private readonly IBedBesQueryService _bedBesQueryService;
         private readonly IBillQueryService _billQueryService;
@@ -42,7 +42,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         private readonly IValidator<WaterReturedRemoveInputDto> _validator;
         public ReturnedBillRemoveHandler(
             IHttpContextAccessor contextAccessor,
-            IVariabService variabService,
+            IVariabOperationValidationService variabService,
             IRepairQueryService repairQueryService,
             IBedBesQueryService bedBesQueryService,
             IBillQueryService billQueryService,

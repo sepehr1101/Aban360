@@ -1,6 +1,4 @@
-﻿using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
-using Aban360.CalculationPool.Persistence.Features.MeterReading.Queries.Contracts;
-using Aban360.Common.ApplicationUser;
+﻿using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
@@ -21,8 +19,6 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
         private readonly IBillQueryService _billQueryService;
         private readonly IBedBesQueryService _bedBesQueryService;
         private readonly ILatestWaterMeterInfoQueryService _latestWaterMeterInfoQueryService;
-        private readonly IMeterReadingDetailQueryService _meterReadingDetailQueryService;
-        private readonly IMeterFlowQueryService _meterFlowQueryService;
         private readonly ICommonMemberQueryService _commonMemberQueryService;
         private readonly ICommonZoneService _commonZoneService;
         private int _firstMeterNumber = 0;
@@ -30,8 +26,6 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
             IBillQueryService billQueryService,
             IBedBesQueryService bedBesQueryService,
             ILatestWaterMeterInfoQueryService latestWaterMeterInfoQueryService,
-            IMeterFlowQueryService meterFlowQueryService,
-            IMeterReadingDetailQueryService meterReadingDetailQueryService,
             ICommonMemberQueryService commonMemberQueryService,
             ICommonZoneService commonZoneService)
         {
@@ -43,12 +37,6 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
 
             _latestWaterMeterInfoQueryService = latestWaterMeterInfoQueryService;
             _latestWaterMeterInfoQueryService.NotNull(nameof(latestWaterMeterInfoQueryService));
-
-            _meterFlowQueryService = meterFlowQueryService;
-            _meterFlowQueryService.NotNull(nameof(meterFlowQueryService));
-
-            _meterReadingDetailQueryService = meterReadingDetailQueryService;
-            _meterReadingDetailQueryService.NotNull(nameof(meterReadingDetailQueryService));
 
             _commonMemberQueryService = commonMemberQueryService;
             _commonMemberQueryService.NotNull(nameof(commonMemberQueryService));

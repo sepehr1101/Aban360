@@ -12,9 +12,9 @@ using System.Data;
 using static Aban360.Common.Extensions.IoExtensions;
 using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Contracts;
 using Aban360.ReportPool.Domain.Base;
+using Aban360.Common.Enums;
 using Aban360.Common.Literals;
 using Aban360.Common.Db.Constants.Literals;
-using Aban360.ClaimPool.Domain.Constants;
 
 namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Implementations
 {

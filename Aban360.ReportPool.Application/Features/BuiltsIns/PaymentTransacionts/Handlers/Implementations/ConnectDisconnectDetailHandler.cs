@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
+﻿using Aban360.ReportPool.Persistence.Features.BuiltIns.PaymentTransactions.Contracts;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
@@ -12,11 +12,11 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.
 {
     internal sealed class ConnectDisconnectDetailHandler : IConnectDisconnectDetailHandler
     {
-        private readonly IConnectDisconnectQueryService _connectDisconnectQueryService;
+        private readonly IConnectDisconnectReportQueryService _connectDisconnectQueryService;
         private readonly IValidator<ConnectDisconnectDetailInputDto> _validator;
         private string _title = ReportLiterals.ConnectDisconnectDetail;
         public ConnectDisconnectDetailHandler(
-            IConnectDisconnectQueryService connectDisconnectQueryService,
+            IConnectDisconnectReportQueryService connectDisconnectQueryService,
             IValidator<ConnectDisconnectDetailInputDto> validator)
         {
             _connectDisconnectQueryService = connectDisconnectQueryService;

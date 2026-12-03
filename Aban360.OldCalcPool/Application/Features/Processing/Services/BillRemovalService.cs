@@ -31,7 +31,7 @@ public interface IBillRemovalService
 
 internal sealed class BillRemovalService : AbstractBaseConnection, IBillRemovalService
 {
-    public BillRemovalService(IHttpContextAccessor contextAccessor, ICustomerInfoQueryService customerInfoQueryService, IBedBesQueryService billQueryService, IConfiguration configuration, IVariabService variabService, ITavizQueryService tavizQueryService, ICommonMemberQueryService customerInfoService) : base(configuration)
+    public BillRemovalService(IHttpContextAccessor contextAccessor, ICustomerInfoQueryService customerInfoQueryService, IBedBesQueryService billQueryService, IConfiguration configuration, IVariabOperationValidationService variabService, ITavizQueryService tavizQueryService, ICommonMemberQueryService customerInfoService) : base(configuration)
     {
         _contextAccessor = contextAccessor;
         _contextAccessor.NotNull(nameof(contextAccessor));
@@ -52,7 +52,7 @@ internal sealed class BillRemovalService : AbstractBaseConnection, IBillRemovalS
     private readonly IHttpContextAccessor _contextAccessor;
     private readonly ICustomerInfoQueryService _customerInfoQueryService;
     private readonly IBedBesQueryService _billQueryService;
-    private readonly IVariabService _variabService;
+    private readonly IVariabOperationValidationService _variabService;
     private readonly IBedBesQueryService _bedBesQueryService;
     private readonly ITavizQueryService _tavizQueryService;
     private int _operator = 666;

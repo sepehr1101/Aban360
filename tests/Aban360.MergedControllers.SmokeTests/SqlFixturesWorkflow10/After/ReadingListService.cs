@@ -1,7 +1,6 @@
 using TrackingCommandService = SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.Commands.TrackingCommandService;
 using DetailCommandService = SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.Commands.DetailCommandService;
 using Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Contracts;
-using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
@@ -10,6 +9,7 @@ using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
+using Aban360.Common.Enums;
 using Aban360.Common.Literals;
 using Aban360.LocationPool.Domain.Features.MainHierarchy.Entities;
 using Aban360.LocationPool.Persistence.Features.MainHierarchy.Queries.Contracts;

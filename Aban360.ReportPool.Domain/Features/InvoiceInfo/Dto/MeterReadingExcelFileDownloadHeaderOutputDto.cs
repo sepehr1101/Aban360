@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Domain.Constants;
+﻿using Aban360.Common.Enums;
 using DNTPersianUtils.Core;
 
 namespace Aban360.ReportPool.Domain.Features.InvoiceInfo.Dto

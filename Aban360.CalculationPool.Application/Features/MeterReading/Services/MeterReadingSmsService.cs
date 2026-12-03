@@ -6,6 +6,7 @@ using Aban360.CalculationPool.Persistence.Features.MeterReading.Queries.Contract
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Extensions;
+using Aban360.Common.Enums;
 using Aban360.Common.Literals;
 using Aban360.CommunicationPool.Domain.Features.Sms.Commands;
 using Aban360.CommunicationPool.Domain.Features.Sms.Queries;

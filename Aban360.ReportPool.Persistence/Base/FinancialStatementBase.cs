@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Domain.Constants;
+﻿using Aban360.Common.Enums;
 using Microsoft.Extensions.Configuration;
 
 namespace Aban360.ReportPool.Persistence.Base

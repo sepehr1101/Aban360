@@ -1,7 +1,7 @@
 ﻿using Aban360.Common.BaseEntities;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
-using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
+using Aban360.Common.Db.Services;
 using Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Contracts;
 using Aban360.ReportPool.Domain.Features.BuiltIns.WaterTransactions.Inputs;
 using Aban360.ReportPool.Domain.Features.ConsumersInfo.Dto;
@@ -18,12 +18,12 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
         private readonly IWaterInvoiceQueryService _waterInvoiceQueryService;
         private readonly IWaterInvoiceWithLastDbQueryService _waterInvoiceWithLastDbQueryService;
         private readonly ICustomerInfoQueryService _customerInfoQueryService;
-        private readonly IVariabService _variabService;
+        private readonly IVariabOperationValidationService _variabService;
 
         public WaterInvoiceHandler(IWaterInvoiceQueryService waterInvoiceQueryService,
             IWaterInvoiceWithLastDbQueryService waterInvoiceWithLastDbQueryService,
             ICustomerInfoQueryService customerInfoQueryService,
-            IVariabService variabService)
+            IVariabOperationValidationService variabService)
         {
             _waterInvoiceQueryService = waterInvoiceQueryService;
             _waterInvoiceQueryService.NotNull(nameof(waterInvoiceQueryService));

@@ -1,4 +1,4 @@
-﻿namespace Aban360.ReportPool.Domain.Features.BuiltIns.PaymentsTransactions.Inputs
+﻿namespace Aban360.ClaimPool.Domain.Features.Land.Dto.Queries
 {
     public record ConnectDisconnectGetWithConditionDto
     {

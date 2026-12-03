@@ -27,7 +27,7 @@ namespace BeforeServiceNext28
         private readonly IHttpContextAccessor _contextAccessor;
         private readonly ICustomerInfoQueryService _customerInfoQueryService;
         private readonly IBedBesQueryService _billQueryService;
-        private readonly IVariabService _variabService;
+        private readonly IVariabOperationValidationService _variabService;
         private readonly IBedBesQueryService _bedBesQueryService;
         private readonly ITavizQueryService _tavizQueryService;
         private int _operator = 666;
@@ -37,7 +37,7 @@ namespace BeforeServiceNext28
             ICustomerInfoQueryService customerInfoQueryService,
             IBedBesQueryService billQueryService,
             IConfiguration configuration,
-            IVariabService variabService,
+            IVariabOperationValidationService variabService,
             IBedBesQueryService bedBesQueryService,
             ITavizQueryService tavizQueryService)
                 : base(configuration)

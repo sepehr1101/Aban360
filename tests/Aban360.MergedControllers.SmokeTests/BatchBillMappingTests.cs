@@ -1,7 +1,7 @@
 using System.Reflection;
 using Aban360.CalculationPool.Application.Features.MeterReading.Services;
 using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
-using Aban360.ClaimPool.Domain.Constants;
+using Aban360.Common.Enums;
 using Aban360.Common.BaseEntities;
 using Aban360.OldCalcPool.Domain.Features.Db70.Dto.Queries;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;

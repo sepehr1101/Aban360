@@ -1,4 +1,4 @@
-﻿using Aban360.BlobPool.GatewayAddHoc.Features.OpenKm.Contracts;
+﻿using Aban360.Common.Authentication;
 using Aban360.Common.Extensions;
 using Aban360.ReportPool.Domain.Features.ConsumersInfo.Dto;
 using Microsoft.Extensions.Options;
@@ -17,20 +17,20 @@ namespace Aban360.ReportPool.Infrastructure.Features.Geo
     internal sealed class GisService : IGisService
     {
         private readonly GeoOptions _options;
-        private readonly ITokenService _tokenService;
+        private readonly IEsbTokenProvider _tokenProvider;
         private readonly HttpClient _httpClient;
         private const string _accept = "*/*";
         private const string _contentType = "application/json";
         public GisService(
             IOptions<GeoOptions> options,
-            ITokenService tokenService,
+            IEsbTokenProvider tokenProvider,
             HttpClient httpClient)
         {
             _options = options.Value;
             _options.NotNull(nameof(_options));
 
-            _tokenService = tokenService;
-            _tokenService.NotNull(nameof(tokenService));
+            _tokenProvider = tokenProvider;
+            _tokenProvider.NotNull(nameof(tokenProvider));
 
             _httpClient = httpClient;
             _httpClient.NotNull(nameof(httpClient));
@@ -40,7 +40,7 @@ namespace Aban360.ReportPool.Infrastructure.Features.Geo
         {
             try
             {
-                var token = await _tokenService.GetToken();
+                AuthenticationHeaderValue token = await _tokenProvider.GetAuthenticationHeaderAsync();
                 string requestUrl = _options.BaseUrl + _options.CustomerLocation;
 
                 var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
