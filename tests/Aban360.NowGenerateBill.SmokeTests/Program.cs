@@ -33,6 +33,37 @@ public sealed class ExistingScenariosTests
     [Xunit.Fact]
     public Task ExistingScenarios() => Main([]);
 
+    private static async Task VerifyFreeBillPreviousReading(IBillGenerationService handler)
+    {
+        MethodInfo validate = handler.GetType().GetMethod(
+            "FreeGenerateBillInputPreviousDataValidate", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("Previous reading validation was not found.");
+        CustomerLastInfoGetDto customer = new() { MeterInstallationDateJalali = "1403/01/10" };
+        Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries.BedBesPreviousNumberAndDateOutputDto history =
+            new() { PreviousDateJalali = "1404/03/15", PreviousNumber = 83 };
+
+        Task Validate(string date, int number, bool hasHistory)
+        {
+            FreeGenerateBillInputDto input = new() { PreviousDateJalali = date, PreviousMeterNumber = number };
+            return (Task)validate.Invoke(handler, [input, customer, hasHistory ? history : null])!;
+        }
+
+        await Validate("1404/03/15", 83, true);
+        await Validate("1403/01/10", 1, false);
+
+        InvalidBillCommandException staleDate = await Xunit.Assert.ThrowsAsync<InvalidBillCommandException>(
+            () => Validate("1403/01/10", 83, true));
+        Xunit.Assert.Equal(ExceptionLiterals.InvalidPreviousDateJalali, staleDate.Message);
+
+        InvalidBillCommandException staleNumber = await Xunit.Assert.ThrowsAsync<InvalidBillCommandException>(
+            () => Validate("1404/03/15", 1, true));
+        Xunit.Assert.Equal(ExceptionLiterals.InvalidPreviousNumber, staleNumber.Message);
+
+        InvalidBillCommandException firstBillNumber = await Xunit.Assert.ThrowsAsync<InvalidBillCommandException>(
+            () => Validate("1403/01/10", 0, false));
+        Xunit.Assert.Equal(ExceptionLiterals.InvalidPreviousNumber, firstBillNumber.Message);
+    }
+
     internal static async Task Main(string[] args)
     {
 
@@ -63,6 +94,7 @@ public sealed class ExistingScenariosTests
             parameter.ParameterType.IsInstanceOfType(new NowGenerateBillValidator()) ? new NowGenerateBillValidator() :
             Stub.For(parameter.ParameterType, (_, _) => throw new Exception("Bill processing must not run"))).ToArray();
         var handler = (IBillGenerationService)Activator.CreateInstance(handlerType, arguments)!;
+        await VerifyFreeBillPreviousReading(handler);
         var invalid = new NowGenerateBillInputDto { BillId = "", MobileNumber = "", CurrentMeterNumber = 0 };
         using var cancellation = new CancellationTokenSource();
         var valid = new NowGenerateBillInputDto { BillId = "1234567890123", MobileNumber = "09123456789", CurrentMeterNumber = 100 };
