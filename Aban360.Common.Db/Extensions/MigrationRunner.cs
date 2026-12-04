@@ -31,18 +31,25 @@ namespace Aban360.Common.Db.Extensions
         }
         private static ServiceProvider CreateServices(IServiceCollection services, string connectionString)
         {
-            System.Reflection.Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies()
-                 .Where(assembly => assembly.GetName().Name is string name &&
-                     (name.Contains("Persistence", StringComparison.Ordinal) || name is "Aban360.LocationPool" or "Aban360.CommunicationPool" or "Aban360.InstallationPool" or "Aban360.WorkflowPool" or "Aban360.SystemPool" or "Aban360.MeterPool" or "Aban360.PaymentPool" or "Aban360.TaxPool" or "Aban360.BlobPool" or "Aban360.UserPool"))
-                 .ToArray();
             return services
                 .AddFluentMigratorCore()
                 .ConfigureRunner(rb => rb
                     .AddSqlServer()
                     .WithGlobalConnectionString(connectionString)
-                    .ScanIn(assemblies).For.All())
+                    .ScanIn(GetMigrationAssemblies()).For.All())
                 .AddLogging(lb => lb.AddFluentMigratorConsole())
                 .BuildServiceProvider(false);
+        }
+
+        internal static System.Reflection.Assembly[] GetMigrationAssemblies()
+        {
+            return AppDomain.CurrentDomain.GetAssemblies()
+                .Where(assembly => assembly.GetName().Name is string name &&
+                    (name.Contains("Persistence", StringComparison.Ordinal) ||
+                     name is "Aban360.LocationPool" or "Aban360.CommunicationPool" or "Aban360.InstallationPool" or
+                         "Aban360.WorkflowPool" or "Aban360.SystemPool" or "Aban360.MeterPool" or "Aban360.PaymentPool" or
+                         "Aban360.TaxPool" or "Aban360.BlobPool" or "Aban360.UserPool" or "Aban360.ReportPool"))
+                .ToArray();
         }
 
         private static void EnsureDatabase(string connectionString, [Optional] DatabaseCreationParameters? databaseCreationParameters, [Optional] string dbName)

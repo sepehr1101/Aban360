@@ -15,7 +15,9 @@ namespace Aban360.Api.Extensions
             builder.Services.AddHangfire(x =>
             {
                 x.UseSimpleAssemblyNameTypeSerializer()
-                    .UseTypeResolver(typeName => Hangfire.Common.TypeHelper.DefaultTypeResolver(Aban360.UserPool.UserPoolAssemblyNames.MapLegacyTypeName(typeName)))
+                    .UseTypeResolver(typeName => Hangfire.Common.TypeHelper.DefaultTypeResolver(
+                        Aban360.ReportPool.ReportPoolAssemblyNames.MapLegacyTypeName(
+                            Aban360.UserPool.UserPoolAssemblyNames.MapLegacyTypeName(typeName))))
                     .UseRecommendedSerializerSettings()
                     .UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection"));
             });

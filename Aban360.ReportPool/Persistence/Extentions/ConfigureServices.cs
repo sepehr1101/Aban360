@@ -11,7 +11,7 @@ namespace Aban360.ReportPool.Persistence.Extentions
         {
             services.Scan(scan =>
                     scan.FromAssemblies(Assembly.GetExecutingAssembly())
-                    .AddClasses(publicOnly: false)
+                    .AddClasses(classes => classes.InNamespaces("Aban360.ReportPool.Persistence"), publicOnly: false)
                     .UsingRegistrationStrategy(RegistrationStrategy.Append)
                     .AsImplementedInterfaces()
                     .WithScopedLifetime());

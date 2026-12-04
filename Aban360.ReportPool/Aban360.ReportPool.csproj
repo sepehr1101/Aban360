@@ -1,5 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -7,31 +6,32 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Features\BuiltIns\WaterTransactions\Implementations\ReadingStatusStatementQueryService.cs~RF4127f6dc.TMP" />
-    <None Remove="DbSeeder\DataScript\TileScript.sql" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="DbSeeder\DataScript\TileScript.sql">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
-
-  <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="13.0.1" />
     <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="DNTPersianUtils.Core" Version="6.4.0" />
     <PackageReference Include="FluentMigrator" Version="6.2.0" />
+    <PackageReference Include="FluentValidation" Version="11.10.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.10.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Http.Features" Version="2.3.0" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.12" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration.FileExtensions" Version="8.0.1" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
     <PackageReference Include="Scrutor" Version="6.0.1" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.5" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Aban360.Common.Db\Aban360.Common.Db.csproj" />
     <ProjectReference Include="..\Aban360.Common\Aban360.Common.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Domain\Aban360.ReportPool.Domain.csproj" />
+    <ProjectReference Include="..\Aban360.Common.Db\Aban360.Common.Db.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Remove="Persistence\DbSeeder\DataScript\TileScript.sql" />
+    <Content Include="Persistence\DbSeeder\DataScript\TileScript.sql"
+             Link="DbSeeder\DataScript\TileScript.sql"
+             TargetPath="DbSeeder\DataScript\TileScript.sql"
+             CopyToOutputDirectory="Always" />
+  </ItemGroup>
 </Project>

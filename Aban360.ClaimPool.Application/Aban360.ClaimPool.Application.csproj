@@ -21,8 +21,7 @@
     <ProjectReference Include="..\Aban360.ClaimPool.Persistence\Aban360.ClaimPool.Persistence.csproj" />
     <ProjectReference Include="..\Aban360.LocationPool\Aban360.LocationPool.csproj" />
     <ProjectReference Include="..\Aban360.OldCalcPool\Aban360.OldCalcPool.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Application\Aban360.ReportPool.Application.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Infrastructure\Aban360.ReportPool.Infrastructure.csproj" />
+    <ProjectReference Include="..\Aban360.ReportPool\Aban360.ReportPool.csproj" />
     <ProjectReference Include="..\Aban360.UserPool\Aban360.UserPool.csproj" />
   </ItemGroup>
 

@@ -85,9 +85,7 @@
     <ProjectReference Include="..\Aban360.NotificationPool\Aban360.NotificationPool.csproj" />
     <ProjectReference Include="..\Aban360.OldCalcPool\Aban360.OldCalcPool.csproj" />
     <ProjectReference Include="..\Aban360.PaymentPool\Aban360.PaymentPool.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Application\Aban360.ReportPool.Application.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Infrastructure\Aban360.ReportPool.Infrastructure.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Persistence\Aban360.ReportPool.Persistence.csproj" />
+    <ProjectReference Include="..\Aban360.ReportPool\Aban360.ReportPool.csproj" />
     <ProjectReference Include="..\Aban360.SystemPool\Aban360.SystemPool.csproj" />
     <ProjectReference Include="..\Aban360.TaxPool\Aban360.TaxPool.csproj" />
     <ProjectReference Include="..\Aban360.UserPool\Aban360.UserPool.csproj" />

@@ -11,8 +11,7 @@
     <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.0" />
     <ProjectReference Include="..\Aban360.ClaimPool.Application\Aban360.ClaimPool.Application.csproj" />
     <ProjectReference Include="..\Aban360.LocationPool\Aban360.LocationPool.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Application\Aban360.ReportPool.Application.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Domain\Aban360.ReportPool.Domain.csproj" />
+    <ProjectReference Include="..\Aban360.ReportPool\Aban360.ReportPool.csproj" />
     <ProjectReference Include="..\Aban360.UserPool\Aban360.UserPool.csproj" />
     <PackageReference Include="DNTPersianUtils.Core" Version="6.4.0" />
     <PackageReference Include="Microsoft.AspNetCore.Http.Features" Version="2.3.0" />

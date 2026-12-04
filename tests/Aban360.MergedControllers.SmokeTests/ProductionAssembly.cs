@@ -11,6 +11,7 @@ internal static class ProductionAssembly
         "Aban360.MeterPool.Application" => "Aban360.MeterPool",
         "Aban360.OldCalcPool.Application" or "Aban360.OldCalcPool.Domain" or "Aban360.OldCalcPool.Persistence" => "Aban360.OldCalcPool",
         "Aban360.PaymentPool.Application" => "Aban360.PaymentPool",
+        "Aban360.ReportPool.Application" => "Aban360.ReportPool",
         "Aban360.SystemPool.Application" => "Aban360.SystemPool",
         "Aban360.TaxPool.Application" => "Aban360.TaxPool",
         "Aban360.UserPool.Application" or "Aban360.UserPool.Domain" or "Aban360.UserPool.Persistence" => "Aban360.UserPool",

@@ -1,4 +1,5 @@
 using Aban360.ReportPool.Application.Features.FlatReports.Services;
+using Aban360.ReportPool;
 using Aban360.Api.Hubs.Contracts;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
@@ -186,7 +187,7 @@ namespace Aban360.Api.Cronjobs
         }
 
         private static Type ResolveReportType(string? name) =>
-            (string.IsNullOrWhiteSpace(name) ? null : Type.GetType(name, throwOnError: false)
+            (string.IsNullOrWhiteSpace(name) ? null : Type.GetType(ReportPoolAssemblyNames.MapLegacyTypeName(name), throwOnError: false)
                 ?? AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(name, throwOnError: false)).FirstOrDefault(type => type is not null))
             ?? throw new InvalidOperationException($"Report type '{name}' was not found.");
 

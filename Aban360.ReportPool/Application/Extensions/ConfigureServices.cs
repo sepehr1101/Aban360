@@ -18,7 +18,7 @@ namespace Aban360.ReportPool.Application.Extensions
             services.Scan(scan =>
                           scan
                             .FromAssemblies(Assembly.GetExecutingAssembly())
-                            .AddClasses(publicOnly: false)
+                            .AddClasses(classes => classes.InNamespaces("Aban360.ReportPool.Application"), publicOnly: false)
                             .UsingRegistrationStrategy(RegistrationStrategy.Throw)
                             .AsMatchingInterface()
                             .WithScopedLifetime());

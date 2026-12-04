@@ -8,12 +8,10 @@ namespace Aban360.ReportPool.GatewayAdhoc.Extensions
     {
         public static void AddReportPoolGatewayInjections(this IServiceCollection services)
         {
-            services.AddAutoMapper(Assembly.GetExecutingAssembly());
-
             services.Scan(scan =>
                           scan
                             .FromAssemblies(Assembly.GetExecutingAssembly())
-                            .AddClasses(publicOnly: false)
+                            .AddClasses(classes => classes.InNamespaces("Aban360.ReportPool.GatewayAdhoc"), publicOnly: false)
                             .UsingRegistrationStrategy(RegistrationStrategy.Throw)
                             .AsMatchingInterface()
                             .WithScopedLifetime());

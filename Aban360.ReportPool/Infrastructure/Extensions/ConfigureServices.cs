@@ -8,11 +8,10 @@ namespace Aban360.ReportPool.Infrastructure.Extensions
     {
         public static void AddReportPoolInfrastructureInjections(this IServiceCollection services)
         {
-            services.AddAutoMapper(Assembly.GetExecutingAssembly());
             services.Scan(scan =>
                           scan
                             .FromAssemblies(Assembly.GetExecutingAssembly())
-                            .AddClasses(publicOnly: false)
+                            .AddClasses(classes => classes.InNamespaces("Aban360.ReportPool.Infrastructure"), publicOnly: false)
                             .UsingRegistrationStrategy(RegistrationStrategy.Throw)
                             .AsMatchingInterface()
                             .WithScopedLifetime());

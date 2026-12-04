@@ -193,14 +193,17 @@ public sealed class ExistingScenariosTests
             Check(legacyMethod is not null, "Previously stored concrete Hangfire job method identity and parameters remain available");
 
             foreach (var name in typeof(IReportGenerator).Assembly.GetReferencedAssemblies()
-                .Where(name => name.Name!.StartsWith("Aban360.") && name.Name.EndsWith(".Application"))) Assembly.Load(name);
+                .Where(name => name.Name!.StartsWith("Aban360.") && name.Name.EndsWith(".Application")
+                    || name.Name == "Aban360.ReportPool")) Assembly.Load(name);
             var metadataMethod = fixture.Generator.GetType().GetMethod("CreateServerReportDto", BindingFlags.Instance | BindingFlags.NonPublic)!;
             var resolveType = fixture.Generator.GetType().GetMethod("ResolveReportType", BindingFlags.Static | BindingFlags.NonPublic)!;
             int realMethods = 0;
             var incompatible = new List<string>();
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies()
-                .Where(assembly => assembly.GetName().Name!.StartsWith("Aban360.") && assembly.GetName().Name!.EndsWith(".Application")))
-            foreach (var targetType in assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters))
+                .Where(assembly => assembly.GetName().Name!.StartsWith("Aban360.") && assembly.GetName().Name!.EndsWith(".Application")
+                    || assembly.GetName().Name == "Aban360.ReportPool"))
+            foreach (var targetType in assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters
+                && (assembly.GetName().Name != "Aban360.ReportPool" || type.Namespace?.StartsWith("Aban360.ReportPool.Application.", StringComparison.Ordinal) == true)))
             foreach (var method in targetType.GetInterfaces().SelectMany(contract => targetType.GetInterfaceMap(contract).TargetMethods)
                 .Distinct().Where(method => !method.ContainsGenericParameters && method.ReturnType.IsGenericType
                     && method.ReturnType.GetGenericTypeDefinition() == typeof(Task<>)
