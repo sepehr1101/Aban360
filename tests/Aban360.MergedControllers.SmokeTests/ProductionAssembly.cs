@@ -5,6 +5,7 @@ internal static class ProductionAssembly
     internal static Assembly Load(string name) => Assembly.Load(name switch
     {
         "Aban360.BlobPool.Application" or "Aban360.BlobPool.GatewayAddHoc" => "Aban360.BlobPool",
+        "Aban360.CalculationPool.Application" or "Aban360.CalculationPool.Domain" or "Aban360.CalculationPool.GatewayAdhoc" or "Aban360.CalculationPool.Infrastructure" or "Aban360.CalculationPool.Persistence" => "Aban360.CalculationPool",
         "Aban360.CommunicationPool.Application" => "Aban360.CommunicationPool",
         "Aban360.InstallationPool.Application" => "Aban360.InstallationPool",
         "Aban360.LocationPool.Application" or "Aban360.LocationPool.GatewayAdhoc" => "Aban360.LocationPool",

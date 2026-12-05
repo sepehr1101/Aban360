@@ -32,7 +32,7 @@ public sealed class ExistingScenariosTests
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "Aban360.sln"))) root = root.Parent;
         Directory.SetCurrentDirectory(root!.FullName);
         const string fx = "tests/Aban360.CollectBillsConsolidation.RegressionTests/Snapshots/";
-        const string target = "Aban360.CalculationPool.Application/Features/CollectBills/Services/CollectBillsApplicationService.cs";
+        const string target = "Aban360.CalculationPool/Application/Features/CollectBills/Services/CollectBillsApplicationService.cs";
         int checks = 0;
         void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; }
         string Tokens(SyntaxNode node) => string.Join(" ", node.DescendantTokens().Select(t => t.Text));
@@ -67,7 +67,7 @@ public sealed class ExistingScenariosTests
         Check(unifiedContract.Members.Count == 9, "Unexpected unified contract size");
         foreach (var method in current.Members.OfType<MethodDeclarationSyntax>().Where(m => m.Modifiers.Any(SyntaxKind.PublicKeyword)))
             Check(unifiedContract.Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.Text == method.Identifier.Text && Tokens(m.ReturnType) == Tokens(method.ReturnType) && m.ParameterList.Parameters.Select(p => Tokens(p.Type!)).SequenceEqual(method.ParameterList.Parameters.Select(p => Tokens(p.Type!)))), "Missing unified entry point: " + method.Identifier);
-        var legacySource = Parse(File.ReadAllText("Aban360.CalculationPool.Application/Features/Base/CollectBillsDetailJobService.cs"));
+        var legacySource = Parse(File.ReadAllText("Aban360.CalculationPool/Application/Features/Base/CollectBillsDetailJobService.cs"));
         Check(Tokens(legacySource.DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single()) == Tokens(Parse(Snapshot(0)).DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single()), "Persisted job interface changed");
         foreach (var old in Class(Snapshot(0)).Members.OfType<MethodDeclarationSyntax>().Where(m => m.Modifiers.Any(SyntaxKind.PublicKeyword)))
         {
@@ -93,9 +93,9 @@ public sealed class ExistingScenariosTests
         }
         Check(controllerNow.Members.OfType<MethodDeclarationSyntax>().Count() == 6, "GET/POST action count changed");
         Check(Tokens(Class(File.ReadAllText("Aban360.Api/Cronjobs/CollectBillsJob.cs"))) == Tokens(Class(Snapshot(5).Replace("ICollectBillsDetailJobService", "ICollectBillsApplicationService"))), "Recurring job behavior changed");
-        Check(!File.Exists("Aban360.CalculationPool.Application/Features/CollectBills/Services/CollectBillsFilesService.cs"), "Duplicate implementation remains");
-        Check(!File.Exists("Aban360.CalculationPool.Application/Features/CollectBills/Handlers/Queries/Implementations/CollectBillsDetailWithLastStepGetHadler.cs"), "Old handler remains");
-        Check(!File.Exists("Aban360.CalculationPool.Application/Features/CollectBills/Handlers/Queries/Contracts/ICollectBillsDetailWithLastStepGetHadler.cs"), "Old report contract remains");
+        Check(!File.Exists("Aban360.CalculationPool/Application/Features/CollectBills/Services/CollectBillsFilesService.cs"), "Duplicate implementation remains");
+        Check(!File.Exists("Aban360.CalculationPool/Application/Features/CollectBills/Handlers/Queries/Implementations/CollectBillsDetailWithLastStepGetHadler.cs"), "Old handler remains");
+        Check(!File.Exists("Aban360.CalculationPool/Application/Features/CollectBills/Handlers/Queries/Contracts/ICollectBillsDetailWithLastStepGetHadler.cs"), "Old report contract remains");
 
 
         int runtimeChecks=await CollectBillsRuntimeChecks.Run();

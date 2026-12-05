@@ -23,6 +23,11 @@ internal static class CompactChecks
     }
     static Op[] ReadOperations() => JsonSerializer.Deserialize<Op[]>(File.ReadAllText(Folder + "operations.json"))!;
     internal static string CurrentSource(string path) => path
+        .Replace("Aban360.CalculationPool.Application/", "Aban360.CalculationPool/Application/", StringComparison.Ordinal)
+        .Replace("Aban360.CalculationPool.Domain/", "Aban360.CalculationPool/Domain/", StringComparison.Ordinal)
+        .Replace("Aban360.CalculationPool.Persistence/", "Aban360.CalculationPool/Persistence/", StringComparison.Ordinal)
+        .Replace("Aban360.CalculationPool.Infrastructore/", "Aban360.CalculationPool/Infrastructure/", StringComparison.Ordinal)
+        .Replace("Aban360.CalculationPool.GatewayAdhoc/", "Aban360.CalculationPool/GatewayAdhoc/", StringComparison.Ordinal)
         .Replace("Aban360.UserPool.Application/", "Aban360.UserPool/Application/", StringComparison.Ordinal)
         .Replace("Aban360.UserPool.Domain/", "Aban360.UserPool/Domain/", StringComparison.Ordinal)
         .Replace("Aban360.UserPool.Persistence/", "Aban360.UserPool/Persistence/", StringComparison.Ordinal)
@@ -43,14 +48,14 @@ internal static class CompactChecks
         Check(operations.Length == 43 && operations.Select(o => o.Group).Distinct().Count() == 14, "Incomplete compact consolidation selection");
         Check(operations.All(o => o.OldName != "TrackingFlowGetHandler"), "Protected TrackingFlow was selected");
         var invoiceOriginal = Read(operations.Single(o => o.OldName == "InvoiceInserterHandler").Snapshot);
-        var invoiceModels = Read("Aban360.CalculationPool.Application/Features/Bill/Handlers/Commands/Create/Implementation/InvoiceLineItemModels.cs");
+        var invoiceModels = Read("Aban360.CalculationPool/Application/Features/Bill/Handlers/Commands/Create/Implementation/InvoiceLineItemModels.cs");
         foreach (var model in invoiceOriginal.DescendantNodes().OfType<RecordDeclarationSyntax>())
             Check(invoiceModels.DescendantNodes().OfType<RecordDeclarationSyntax>().Any(n => Tokens(n) == Tokens(model)), "Invoice support record changed: " + model.Identifier);
         Check(invoiceModels.DescendantNodes().OfType<BaseNamespaceDeclarationSyntax>().Single().Name.ToString() == "Aban360.CalculationPool.Application.Features.Bill.Handlers.Commands.Create.Implementation", "Invoice support type namespace changed");
         var factory = Read("Aban360.LocationPool.Application/Features/MainHierarchy/Factories/LocationTreeFactory.cs").DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
         Check(Tokens(factory) == Tokens(Read(Folder + "Support/LocationTreeFactory.txt").DescendantNodes().OfType<ClassDeclarationSyntax>().Single()), "Location factory changed during consolidation");
         Check(Tokens(factory) == Tokens(Read("tests/Aban360.MergedControllers.SmokeTests/SupportCompact/LocationTreeFactory.cs").DescendantNodes().OfType<ClassDeclarationSyntax>().Single()), "Location factory test substitute differs from production");
-        var engineContract = Read("Aban360.CalculationPool.Application/Features/Base/IBaseIntervalTariffEngine.cs").DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single();
+        var engineContract = Read("Aban360.CalculationPool/Application/Features/Base/IBaseIntervalTariffEngine.cs").DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single();
         var engineShim = Read("tests/Aban360.MergedControllers.SmokeTests/SupportCompact/IBaseIntervalTariffEngine.cs").DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single();
         Check(engineContract.Members.Select(Tokens).SequenceEqual(engineShim.Members.Select(Tokens)), "Frozen internal tariff-engine contract differs from production");
         foreach (var group in operations.GroupBy(o => o.Output))

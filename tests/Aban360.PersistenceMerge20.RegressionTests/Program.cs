@@ -51,10 +51,12 @@ public sealed class ExistingScenariosTests
         }
         string Tokens(SyntaxNode node) => string.Join(" ", node.DescendantTokens().Select(t => t.Kind() + ":" + t.Text));
         string Signature(MethodDeclarationSyntax method) => method.Identifier.Text + "(" + string.Join(",", method.ParameterList.Parameters.Select(p => p.Type!.ToString())) + ")";
+        string CurrentPath(string path) => Path.Combine(root, path.Replace(
+            "Aban360.CalculationPool.Persistence/", "Aban360.CalculationPool/Persistence/", StringComparison.Ordinal));
         var baselineTrees = new List<SyntaxTree>();
         foreach (var item in items)
         {
-            var currentTree = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(root, item.RepositoryPath)));
+            var currentTree = CSharpSyntaxTree.ParseText(File.ReadAllText(CurrentPath(item.RepositoryPath)));
             Check(!currentTree.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error), item.Name + " parses");
             var current = currentTree.GetRoot().DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
             var count = currentTree.GetLineSpan(current.Span);
@@ -65,7 +67,7 @@ public sealed class ExistingScenariosTests
             var expectedMethods = 0;
             foreach (var (oldType, oldPath, query) in new[] { (item.CommandType, item.CommandPath, false), (item.QueryType, item.QueryPath, true) })
             {
-                Check(!File.Exists(Path.Combine(root, oldPath)), "Old implementation removed: " + oldType);
+                Check(!File.Exists(CurrentPath(oldPath)), "Old implementation removed: " + oldType);
                 var name = oldType.Split('.').Last();
                 var source = File.ReadAllText(Path.Combine(testDirectory, "Baseline", name + ".cs.txt"));
                 var syntax = CSharpSyntaxTree.ParseText(source).GetRoot();
@@ -91,7 +93,7 @@ public sealed class ExistingScenariosTests
             }
             Check(current.Members.Count == expectedMethods + expectedFields + 1, item.Name + " has no additional members or operations");
             foreach (var contract in item.Contracts)
-                Check(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root, contract.Key)))) == contract.Value, "Contract unchanged: " + contract.Key);
+                Check(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(CurrentPath(contract.Key)))) == contract.Value, "Contract unchanged: " + contract.Key);
         }
         Console.WriteLine($"Source review passed: {methodsChecked} unchanged operations and {checks} structural/contract checks.");
 

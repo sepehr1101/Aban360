@@ -1,4 +1,3 @@
-using Aban360.CalculationPool.Persistence.Features.MeterReading.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations;
 using Aban360.Common.ApplicationUser;
@@ -45,7 +44,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
     internal sealed class BillGenerationService : AbstractBaseConnection, IBillGenerationService
     {
         private readonly IHttpContextAccessor _contextAccessor;
-        private readonly ICustomerInfoService _customerInfoService;
+        private readonly IBillGenerationBalanceQueryService _customerInfoService;
         private readonly IOldTariffEngine _tariffEngine;
         private readonly ICommonMemberQueryService _commonMemberQueryService;
         private readonly IBedBesQueryService _bedBesQueryService;
@@ -112,7 +111,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private static int _NowGenerateBillinvalidLTConsumption = 1;
         private static int _NowGenerateBillinvalidLTDistanceDay = 10;
         private static int _ExpireCurrentMothToGenerateBill = 8;
-        public BillGenerationService(IHttpContextAccessor contextAccessor, ICustomerInfoService customerInfoService, IOldTariffEngine tariffEngine, ICommonMemberQueryService commonMemberQueryService, IBedBesQueryService bedBesQueryService, IConfiguration configuration, IValidator<FreeGenerateBillInputDto> validator, IVariabService variabService, IValidator<GenerateBillInputDto> generateBillvalidator, ICommonZoneService commonZoneService, ISubscriptionEventQueryService subscriptionEventQueryService, IOpLogCommandService opLogCommandService, IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, INowGenerateBillRequestService requestService) : base(configuration)
+        public BillGenerationService(IHttpContextAccessor contextAccessor, IBillGenerationBalanceQueryService customerInfoService, IOldTariffEngine tariffEngine, ICommonMemberQueryService commonMemberQueryService, IBedBesQueryService bedBesQueryService, IConfiguration configuration, IValidator<FreeGenerateBillInputDto> validator, IVariabService variabService, IValidator<GenerateBillInputDto> generateBillvalidator, ICommonZoneService commonZoneService, ISubscriptionEventQueryService subscriptionEventQueryService, IOpLogCommandService opLogCommandService, IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, INowGenerateBillRequestService requestService) : base(configuration)
         {
             _contextAccessor = contextAccessor;
             _contextAccessor.NotNull(nameof(contextAccessor));

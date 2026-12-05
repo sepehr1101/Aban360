@@ -8,6 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Aban360.OldCalcPool/Aban360.OldCalcPool.csproj" />
-    <ProjectReference Include="../../Aban360.CalculationPool.Application/Aban360.CalculationPool.Application.csproj" />
+    <ProjectReference Include="../../Aban360.CalculationPool/Aban360.CalculationPool.csproj" />
   </ItemGroup>
 </Project>

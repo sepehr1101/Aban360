@@ -1,4 +1,4 @@
-﻿using Aban360.Api.Extensions;
+using Aban360.Api.Extensions;
 using Aban360.Api.Filters;
 using Aban360.UserPool.Domain.Constants;
 using Hangfire;
@@ -16,8 +16,9 @@ namespace Aban360.Api.Extensions
             {
                 x.UseSimpleAssemblyNameTypeSerializer()
                     .UseTypeResolver(typeName => Hangfire.Common.TypeHelper.DefaultTypeResolver(
+                        Aban360.CalculationPool.CalculationPoolAssemblyNames.MapLegacyTypeName(
                         Aban360.ReportPool.ReportPoolAssemblyNames.MapLegacyTypeName(
-                            Aban360.UserPool.UserPoolAssemblyNames.MapLegacyTypeName(typeName))))
+                            Aban360.UserPool.UserPoolAssemblyNames.MapLegacyTypeName(typeName)))))
                     .UseRecommendedSerializerSettings()
                     .UseSqlServerStorage(builder.Configuration.GetConnectionString("DefaultConnection"));
             });

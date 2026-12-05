@@ -85,9 +85,14 @@ internal static class Next28Checks
                     Check(Tokens(expected) == Tokens(actual), "Operation changed: " + op.Name + "." + method.Identifier);
                     expectedMethods++;
                 }
+                // The existing Variab split narrowed this dependency to operation validation.
+                TypeSyntax ExpectedDependency(TypeSyntax type) =>
+                    op.Name == "RemoveBillHandler" && type is IdentifierNameSyntax { Identifier.ValueText: "IVariabService" }
+                        ? SyntaxFactory.IdentifierName("IVariabOperationValidationService") : type;
                 foreach (var field in original.Members.OfType<FieldDeclarationSyntax>())
                 {
                     var expected = (FieldDeclarationSyntax)rename.Visit(field)!;
+                    expected = expected.WithDeclaration(expected.Declaration.WithType(ExpectedDependency(expected.Declaration.Type)));
                     Check(service.Members.OfType<FieldDeclarationSyntax>().Any(f => Tokens(f) == Tokens(expected)), "Field or initializer changed: " + op.Name + "." + field);
                 }
                 foreach (var nested in original.Members.OfType<BaseTypeDeclarationSyntax>())
@@ -96,7 +101,7 @@ internal static class Next28Checks
                 var afterCtor = service.Members.OfType<ConstructorDeclarationSyntax>().Single();
                 var ctorNames = new Dictionary<string, string>(op.Names);
                 foreach (var parameter in beforeCtor?.ParameterList.Parameters ?? default)
-                    ctorNames[parameter.Identifier.ValueText] = afterCtor.ParameterList.Parameters.Single(p => Tokens(p.Type!) == Tokens(parameter.Type!)).Identifier.ValueText;
+                    ctorNames[parameter.Identifier.ValueText] = afterCtor.ParameterList.Parameters.Single(p => Tokens(p.Type!) == Tokens(ExpectedDependency(parameter.Type!))).Identifier.ValueText;
                 var ctorRename = new Rename(ctorNames);
                 foreach (var statement in beforeCtor?.Body?.Statements ?? default)
                     Check(afterCtor.Body!.Statements.Any(s => Tokens(s) == Tokens(ctorRename.Visit(statement)!)), "Constructor guard/assignment lost: " + op.Name);

@@ -26,7 +26,7 @@ internal static class SalesReportsChecks
         int checks = 0, methods = 0;
         void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; }
         string Tokens(SyntaxNode n) => ConsumerRewrite.Tokens(n);
-        CompilationUnitSyntax Read(string p) => CSharpSyntaxTree.ParseText(File.ReadAllText(p)).GetCompilationUnitRoot();
+        CompilationUnitSyntax Read(string p) => CSharpSyntaxTree.ParseText(File.ReadAllText(CompactChecks.CurrentSource(p))).GetCompilationUnitRoot();
         string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
         Check(operations.Length == 16 && operations.Count(o => !o.OldName.EndsWith("Service")) == 13 && consumers.Length == 7, "Incomplete approved selection");
         var dependencyCounts = new Dictionary<string, int> { ["Article11"] = 5, ["InstallationAndEquipment"] = 5, ["TankerWaterDistanceTariff"] = 3, ["MeterReadingChangeReports"] = 4, ["TankerWaterQueries"] = 2 };

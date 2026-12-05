@@ -113,7 +113,7 @@ public sealed partial class TariffEngineTests
     private static object CreateEngine(string name, Func<MethodInfo, object?[], object> respond,
         IValidator<TariffTestImaginaryInput>? imaginaryValidator = null)
     {
-        Type engine = Assembly.Load("Aban360.CalculationPool.Application")
+        Type engine = Assembly.Load("Aban360.CalculationPool")
             .GetType("Aban360.CalculationPool.Application.Features.Base." + name, throwOnError: true)!;
         ConstructorInfo constructor = engine.GetConstructors().Single();
         object Dependency(ParameterInfo parameter)

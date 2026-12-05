@@ -10,9 +10,9 @@
     <PackageDownload Include="Microsoft.EntityFrameworkCore.InMemory" Version="[8.0.0]" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Reference Include="../../Aban360.Api/bin/$(Configuration)/net8.0/*.dll"
-               Exclude="../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.BlobPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban260.BlobPool.Infrastructure.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.CalculationPool.Persistence.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.Persistence.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.InstallationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.LocationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.OldCalcPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
-    <Reference Include="Aban360.CalculationPool.Persistence">
-      <HintPath>../../Aban360.CalculationPool.Persistence/bin/$(Configuration)/net8.0/Aban360.CalculationPool.Persistence.dll</HintPath>
+               Exclude="../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.BlobPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban260.BlobPool.Infrastructure.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.CalculationPool.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.Persistence.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.InstallationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.LocationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.OldCalcPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
+    <Reference Include="Aban360.CalculationPool">
+      <HintPath>../../Aban360.CalculationPool/bin/$(Configuration)/net8.0/Aban360.CalculationPool.dll</HintPath>
     </Reference>
     <Reference Include="Aban360.ClaimPool.Persistence">
       <HintPath>../../Aban360.ClaimPool.Persistence/bin/$(Configuration)/net8.0/Aban360.ClaimPool.Persistence.dll</HintPath>

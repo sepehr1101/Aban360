@@ -20,9 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Aban360.BlobPool\Aban360.BlobPool.csproj" />
-    <ProjectReference Include="..\Aban360.CalculationPool.Application\Aban360.CalculationPool.Application.csproj" />
-    <ProjectReference Include="..\Aban360.CalculationPool.Domain\Aban360.CalculationPool.Domain.csproj" />
-    <ProjectReference Include="..\Aban360.CalculationPool.Persistence\Aban360.CalculationPool.Persistence.csproj" />
+    <ProjectReference Include="..\Aban360.CalculationPool\Aban360.CalculationPool.csproj" />
     <ProjectReference Include="..\Aban360.CalculationPoolTest.Application\Aban360.CalculationPoolTest.Application.csproj" />
     <ProjectReference Include="..\Aban360.Common.Db\Aban360.Common.Db.csproj" />
     <ProjectReference Include="..\Aban360.Common\Aban360.Common.csproj" />

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,7 +10,7 @@
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.10.0" />
     <PackageReference Include="Scrutor" Version="6.0.1" />
     <ProjectReference Include="..\Aban360.BlobPool\Aban360.BlobPool.csproj" />
-    <ProjectReference Include="..\Aban360.CalculationPool.GatewayAdhoc\Aban360.CalculationPool.GatewayAdhoc.csproj" />
+    <ProjectReference Include="..\Aban360.CalculationPool\Aban360.CalculationPool.csproj" />
     <ProjectReference Include="..\Aban360.LocationPool\Aban360.LocationPool.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Http.Features" Version="2.3.0" />
     <PackageReference Include="Dapper" Version="2.1.66" />

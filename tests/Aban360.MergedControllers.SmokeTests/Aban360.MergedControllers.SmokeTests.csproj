@@ -83,7 +83,7 @@
     <ReturnTransactionSource Include="../../Aban360.OldCalcPool/Application/Features/Processing/Services/BillRemovalService.cs;../../Aban360.OldCalcPool/Application/Features/Processing/Services/BillGenerationService.cs">
       <SourceNamespace>Aban360.OldCalcPool.Application.Features.Processing.Services</SourceNamespace>
     </ReturnTransactionSource>
-    <ReturnTransactionSource Include="../../Aban360.CalculationPool.Application/Features/Sale/Handlers/Commands/Implementations/TankerDeleteHandler.cs">
+    <ReturnTransactionSource Include="../../Aban360.CalculationPool/Application/Features/Sale/Handlers/Commands/Implementations/TankerDeleteHandler.cs">
       <SourceNamespace>Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Implementations</SourceNamespace>
     </ReturnTransactionSource>
     <ReturnTransactionSource Include="../../Aban360.ClaimPool.Application/Features/Request/Services/RequestRegistrationService.cs">
@@ -106,9 +106,9 @@
   <!-- Compile the current handler and calculator with the recording connection in place of SQL Server. -->
   <Target Name="GenerateTankerConfirmationFixture" BeforeTargets="CoreCompile">
     <PropertyGroup>
-      <TankerHandlerSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool.Application/Features/Sale/Handlers/Commands/Implementations/TankerInsertHandler.cs'))</TankerHandlerSource>
+      <TankerHandlerSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool/Application/Features/Sale/Handlers/Commands/Implementations/TankerInsertHandler.cs'))</TankerHandlerSource>
       <TankerHandlerFixture>$(TankerHandlerSource.Replace('namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Implementations', 'namespace TankerConfirmationFixture').Replace(': AbstractBaseConnection,', ': global::WorkflowRecordingConnectionBase,'))</TankerHandlerFixture>
-      <TankerCalculatorSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool.Application/Features/Base/TankerCalculationBaseService.cs'))</TankerCalculatorSource>
+      <TankerCalculatorSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool/Application/Features/Base/TankerCalculationBaseService.cs'))</TankerCalculatorSource>
       <TankerCalculatorFixture>$(TankerCalculatorSource.Replace('namespace Aban360.CalculationPool.Application.Features.Base', 'namespace TankerConfirmationFixture').Replace(': BaseExpressionCalculator', ': Aban360.CalculationPool.Application.Features.Base.BaseExpressionCalculator'))</TankerCalculatorFixture>
     </PropertyGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)TankerInsertHandler.fixture.cs" Lines="$([MSBuild]::Escape($(TankerHandlerFixture)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
