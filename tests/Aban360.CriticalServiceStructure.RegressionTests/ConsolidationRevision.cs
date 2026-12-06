@@ -17,9 +17,17 @@ internal static class ConsolidationRevision
         {
             string source = file.StartsWith("tests/", StringComparison.Ordinal)
                 ? File.ReadAllText(file)
-                : Git("show", Revision + ":" + file);
+                : Git("show", Revision + ":" + HistoricalPath(file));
             return CSharpSyntaxTree.ParseText(source.Replace("\r\n", "\n", StringComparison.Ordinal)).GetCompilationUnitRoot();
         });
+    }
+
+    internal static string HistoricalPath(string path)
+    {
+        const string prefix = "Modules/Aban360.ClaimPool/";
+        return path.StartsWith(prefix, StringComparison.Ordinal)
+            ? "Aban360.ClaimPool." + path[prefix.Length..]
+            : path;
     }
 
     internal static string Git(params string[] arguments)

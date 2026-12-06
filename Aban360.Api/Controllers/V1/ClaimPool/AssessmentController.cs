@@ -1,3 +1,4 @@
+using Aban360.BlobPool.Persistence.Features.DmsServices.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Features.AssessmentApk.Queries;
 using Aban360.ClaimPool.Domain.Features.Land.Dto.Commands;
 using Aban360.Common.Categories.ApiResponse;
@@ -40,7 +41,8 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         private readonly IBackgroundJobClient _backgroundJobClient;
         private readonly IReportGenerator _reportGenerator;
         private readonly IAssessmentTaskGetAllHandler _assessmentTaskHandler;
-        public AssessmentController(IAssessmentApkService assessmentApkService, IHttpContextAccessor contextAccessor, ISetAssessmentResultHandler setAssessmentResultHandler, IAssessmentResultCompletionHandler assessmentResultCompletionHandler, ISetAssessmentTimeHandler setAssessmentTimeHandler, ISetLightAssessmentResultHandler setLightAssessmentResultHandler, ISetPreAssessmentResultHandler setPreAssessmentResultHandler, IAssessmentLookupsService assessmentLookupsService, IReAssessmentRequestHandler reAssessmentRequestHandler, ISmsOldHandler smsOldHandler, IBackgroundJobClient backgroundJobClient, IReportGenerator reportGenerator, IAssessmentTaskGetAllHandler assessmentTaskHandler)
+        private readonly IOpenKmMetaDataQueryServices _openKmMetaDataQueryService;
+        public AssessmentController(IAssessmentApkService assessmentApkService, IHttpContextAccessor contextAccessor, ISetAssessmentResultHandler setAssessmentResultHandler, IAssessmentResultCompletionHandler assessmentResultCompletionHandler, ISetAssessmentTimeHandler setAssessmentTimeHandler, ISetLightAssessmentResultHandler setLightAssessmentResultHandler, ISetPreAssessmentResultHandler setPreAssessmentResultHandler, IAssessmentLookupsService assessmentLookupsService, IReAssessmentRequestHandler reAssessmentRequestHandler, ISmsOldHandler smsOldHandler, IBackgroundJobClient backgroundJobClient, IReportGenerator reportGenerator, IAssessmentTaskGetAllHandler assessmentTaskHandler, IOpenKmMetaDataQueryServices openKmMetaDataQueryService)
         {
             _assessmentApkService = assessmentApkService;
             _assessmentApkService.NotNull(nameof(assessmentApkService));
@@ -68,6 +70,8 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
             _reportGenerator.NotNull(nameof(_reportGenerator));
             _assessmentTaskHandler = assessmentTaskHandler;
             _assessmentTaskHandler.NotNull(nameof(assessmentTaskHandler));
+            _openKmMetaDataQueryService = openKmMetaDataQueryService;
+            _openKmMetaDataQueryService.NotNull(nameof(openKmMetaDataQueryService));
         }
 
         [HttpPost, HttpGet]
@@ -273,6 +277,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool
         {
             int examinerCode = UserService.GetUserCode(CurrentUser.Username);
             AssessmentTasksOutputDto result = await _assessmentTaskHandler.Handle(examinerCode, cancellationToken);
+            result.ArchiveFileTypes = await _openKmMetaDataQueryService.GetFileTitles();
             return Ok(result);
         }
 

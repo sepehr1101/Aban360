@@ -9,13 +9,11 @@
   <ItemGroup>
     <PackageDownload Include="Microsoft.EntityFrameworkCore.InMemory" Version="[8.0.0]" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <Reference Include="../../Aban360.Api/bin/$(Configuration)/net8.0/*.dll"
-               Exclude="../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.BlobPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban260.BlobPool.Infrastructure.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.CalculationPool.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.Persistence.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.InstallationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.LocationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.OldCalcPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
     <Reference Include="Aban360.CalculationPool">
       <HintPath>../../Aban360.CalculationPool/bin/$(Configuration)/net8.0/Aban360.CalculationPool.dll</HintPath>
     </Reference>
-    <Reference Include="Aban360.ClaimPool.Persistence">
-      <HintPath>../../Aban360.ClaimPool.Persistence/bin/$(Configuration)/net8.0/Aban360.ClaimPool.Persistence.dll</HintPath>
+    <Reference Include="Aban360.ClaimPool">
+      <HintPath>../../Modules/Aban360.ClaimPool/bin/$(Configuration)/net8.0/Aban360.ClaimPool.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.EntityFrameworkCore.InMemory">
       <HintPath>$(NuGetPackageRoot)/microsoft.entityframeworkcore.inmemory/8.0.0/lib/net8.0/Microsoft.EntityFrameworkCore.InMemory.dll</HintPath>
@@ -29,4 +27,10 @@
     <None Update="rows51to80.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Baseline/*.cs.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="ReferenceApiBuildOutput" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Include="../../Aban360.Api/bin/$(Configuration)/net8.0/*.dll"
+                 Exclude="@(Reference->'../../Aban360.Api/bin/$(Configuration)/net8.0/%(Filename)%(Extension)');../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.Logging*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.CodeAnalysis*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.DependencyInjection*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.BlobPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban260.BlobPool.Infrastructure.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.CalculationPool.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.InstallationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.LocationPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.OldCalcPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
+    </ItemGroup>
+  </Target>
 </Project>

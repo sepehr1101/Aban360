@@ -391,13 +391,20 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                         ContorCommandService controCommandService = new(connection, transaction);
                         OpLogWithTransactionCommandService opLogcommandService = new(_contextAccessor, connection, transaction);
                         int bedBesRecordId = await bedBedCommandService.Insert(bedBes, dbName);
-                        BillByBedBedIdInsertDto billInsertByBedBesIdDto = new(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, FreeGenerateBillGetTypeId(counterStateCode), bedBesRecordId);
-                        await billCommandService.InsertByBedBesId(billInsertByBedBesIdDto, dbName);
-                        await opLogcommandService.Insert(logText, appUser);
-                        if (abBahaCalcResult.DiscountSum > 0)
+                        bool hasDiscount = abBahaCalcResult.DiscountSum > 0;
+                        if (hasDiscount)
                         {
+                            kasrHa.IdBedbes = bedBesRecordId;
                             await kasrHasCommandService.Insert(kasrHa, dbName);
                         }
+
+                        BillByBedBedIdInsertDto billInsertByBedBesIdDto = new(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, FreeGenerateBillGetTypeId(counterStateCode), bedBesRecordId)
+                        {
+                            IsNewBillIssue = true,
+                            JavaniDiscount = hasDiscount ? (decimal)abBahaCalcResult.JavaniDiscount : 0,
+                            AvarezDiscount = hasDiscount ? (decimal)abBahaCalcResult.AvarezDiscount : 0,
+                        };
+                        await billCommandService.InsertByBedBesId(billInsertByBedBesIdDto, dbName);
 
                         if (!FreeGenerateBillIsAllowedZeroMeterNumber(counterStateCode))
                         {
@@ -580,7 +587,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 Ab10 = 0,
                 Shahrdari = (decimal)abBahaCalc.MaliatDiscount,
                 Rate = (decimal)abBahaCalc.MonthlyConsumption,
-                Baha = (decimal)abBahaCalc.SumItems,
+                Baha = (decimal)abBahaCalc.DiscountSum,
                 ShGhabs = customerInfo.BillId,
                 ShPard = bedBes.ShPard1,
                 DateBed = bedBes.DateBed,
@@ -590,7 +597,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 TedKhane = customerInfo.HouseholdNumber,
                 TedadMas = customerInfo.DomesticUnit,
                 TedadTej = customerInfo.CommercialUnit,
-                ZaribFasl = 0,
+                ZaribFasl = (decimal)abBahaCalc.HotSeasonDiscount,
                 NoeVa = abBahaCalc.Customer.BranchType,
                 Bodjeh = (decimal)abBahaCalc.BoodjeDiscount,
             };
@@ -731,7 +738,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             }
 
             BedBesCreateDto bedBes = await GenerateBillGetBedBes(customerInfo, abBahaCalcResult, inputDto, zoneIdAndCustomerNumber, inputDto.CounterStateCode);
-            KasrHaDto kasrHa = GenerateBillGerKasrHa(customerInfo, abBahaCalcResult, inputDto);
+            KasrHaDto kasrHa = GenerateBillGerKasrHa(customerInfo, abBahaCalcResult, inputDto, bedBes);
             ContorUpdateDto contorUpdate = GenerateBillGetControUpdateDto(customerInfo, bedBes, inputDto.CounterStateCode ?? 0);
             string logtext = string.Format(OpLogLiterals.GenerateBillOpLog, bedBes.ShGhabs1, bedBes.ShPard1, bedBes.Pard);
             await GenerateBillSqlCommands(zoneIdAndCustomerNumber, bedBes, kasrHa, contorUpdate, abBahaCalcResult, appUser, inputDto.CounterStateCode, logtext);
@@ -943,13 +950,20 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                         ContorCommandService controCommandService = new(connection, transaction);
                         OpLogWithTransactionCommandService opLogcommandService = new(_contextAccessor, connection, transaction);
                         int bedBesRecordId = await bedBedCommandService.Insert(bedBes, dbName);
-                        BillByBedBedIdInsertDto billInsertByBedBesIdDto = new(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, GenerateBillGetTypeId(counterStateCode), bedBesRecordId);
-                        await billCommandService.InsertByBedBesId(billInsertByBedBesIdDto, dbName);
-                        await opLogcommandService.Insert(logText, appUser);
-                        if (abBahaCalcResult.DiscountSum > 0)
+                        bool hasDiscount = abBahaCalcResult.DiscountSum > 0;
+                        if (hasDiscount)
                         {
+                            kasrHa.IdBedbes = bedBesRecordId;
                             await kasrHasCommandService.Insert(kasrHa, dbName);
                         }
+
+                        BillByBedBedIdInsertDto billInsertByBedBesIdDto = new(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, GenerateBillGetTypeId(counterStateCode), bedBesRecordId)
+                        {
+                            IsNewBillIssue = true,
+                            JavaniDiscount = hasDiscount ? (decimal)abBahaCalcResult.JavaniDiscount : 0,
+                            AvarezDiscount = hasDiscount ? (decimal)abBahaCalcResult.AvarezDiscount : 0,
+                        };
+                        await billCommandService.InsertByBedBesId(billInsertByBedBesIdDto, dbName);
 
                         if (!GenerateBillIsAllowedZeroMeterNumber(counterStateCode))
                         {
@@ -1117,17 +1131,15 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         }
 
         private decimal GenerateBillGetSewageConsumption(int usageId, double consumption) => GenerateBillIsDomestic(usageId) ? (decimal)(consumption * _GenerateBilldomesticMaltiplier) : (decimal)consumption;
-        private KasrHaDto GenerateBillGerKasrHa(CustomerLastInfoGetDto customerInfo, AbBahaCalculationDetails abBahaCalc, GenerateBillInputDto generateBillInfo)
+        private KasrHaDto GenerateBillGerKasrHa(CustomerLastInfoGetDto customerInfo, AbBahaCalculationDetails abBahaCalc, GenerateBillInputDto generateBillInfo, BedBesCreateDto bedBes)
         {
-            string currentDateJalali = DateTime.Now.ToShortPersianDateString();
-            string paymentId = string.Empty; //TransactionIdGenerator.GeneratePaymentId((long)abBahaCalc.SumItems, abBahaCalc.Customer.BillId);
             return new KasrHaDto()
             {
                 Town = customerInfo.ZoneId,
                 IdBedbes = 0,
                 Radif = customerInfo.CustomerNumber,
                 CodEnshab = customerInfo.UsageId,
-                Barge = 0,
+                Barge = bedBes.Barge,
                 PriDate = customerInfo.LastMeterDateJalali,
                 TodayDate = DateTime.Now.ToShortPersianDateString(),
                 PriNo = (decimal)customerInfo.LastMeterNumber,
@@ -1142,17 +1154,17 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 Ab10 = 0,
                 Shahrdari = (decimal)abBahaCalc.MaliatDiscount,
                 Rate = (decimal)abBahaCalc.MonthlyConsumption,
-                Baha = (decimal)abBahaCalc.SumItems,
+                Baha = (decimal)abBahaCalc.DiscountSum,
                 ShGhabs = customerInfo.BillId,
-                ShPard = paymentId,
-                DateBed = currentDateJalali,
+                ShPard = bedBes.ShPard1,
+                DateBed = bedBes.DateBed,
                 TmpDateBed = "",
                 TmpTodayDate = "",
                 TedVahd = customerInfo.OtherUnit,
                 TedKhane = customerInfo.HouseholdNumber,
                 TedadMas = customerInfo.DomesticUnit,
                 TedadTej = customerInfo.CommercialUnit,
-                ZaribFasl = 0,
+                ZaribFasl = (decimal)abBahaCalc.HotSeasonDiscount,
                 NoeVa = abBahaCalc.Customer.BranchType,
                 Bodjeh = (decimal)abBahaCalc.BoodjeDiscount,
             };

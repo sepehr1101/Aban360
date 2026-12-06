@@ -116,7 +116,25 @@ namespace Aban360.ReportPool.Persistence.Features.WaterInvoice.Implementations
 						Item15 TabsareAbonmanFazelab,
 						Item16 GhanonBoodje,
 						Item17 JavazemKahande,
-						Item18 AvarezSanati
+						Item18 AvarezSanati,
+						ISNULL(ItemOff1, 0) AbBahaDiscount,
+						ISNULL(ItemOff2, 0) FazelabBahaDiscount,
+						ISNULL(ItemOff3, 0) AbonmanAbDiscount,
+						ISNULL(ItemOff4, 0) AbonmanFazelabDiscount,
+						ISNULL(ItemOff5, 0) MaliatDiscount,
+						ISNULL(ItemOff6, 0) Tabsare2Discount,
+						ISNULL(ItemOff7, 0) Tabsare2_3Discount,
+						ISNULL(ItemOff8, 0) JarimeDiscount,
+						ISNULL(ItemOff9, 0) AbresaniDiscount,
+						ISNULL(ItemOff10, 0) JavaniJamiatDiscount,
+						ISNULL(ItemOff11, 0) FaslGarmDiscount,
+						ISNULL(ItemOff12, 0) ZaribTadilDiscount,
+						ISNULL(ItemOff13, 0) Tabsare3AbDiscount,
+						ISNULL(ItemOff14, 0) Tabsare3FazelabDiscount,
+						ISNULL(ItemOff15, 0) TabsareAbonmanFazelabDiscount,
+						ISNULL(ItemOff16, 0) GhanonBoodjeDiscount,
+						ISNULL(ItemOff17, 0) JavazemKahandeDiscount,
+						ISNULL(ItemOff18, 0) AvarezSanatiDiscount
 					From CustomerWarehouse.dbo.Bills
 					Left Join [Db70].dbo.T51 t51
 						On ZoneId=t51.C0

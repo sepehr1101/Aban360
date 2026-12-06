@@ -18,9 +18,9 @@ static class Operations19Checks
         var guards=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Fx+"Operations19ProtectedHashes.json"))!;
         // Check the files within the migration's own revision boundary. Request
         // registration was an explicit output of the same commit.
-        string registration = "Aban360.ClaimPool.Application/Features/Request/Services/RequestRegistrationService.cs";
+        string registration = "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestRegistrationService.cs";
         string[] guardDiff = ["diff", "--name-only", ConsolidationRevision.Parent, ConsolidationRevision.Revision, "--",
-            .. guards.Keys.Where(path => path != registration)];
+            .. guards.Keys.Where(path => path != registration).Select(ConsolidationRevision.HistoricalPath)];
         Check(string.IsNullOrWhiteSpace(ConsolidationRevision.Git(guardDiff)), "Protected source changed during consolidation");
         foreach(var group in ops.GroupBy(o=>o.Output))
         {
@@ -88,7 +88,7 @@ static class Operations19Checks
         var styles=JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Fx+"Operations19RouteStyles.json"))!;
         foreach(var file in JsonSerializer.Deserialize<Ops19Consumer[]>(File.ReadAllText(Fx+"Operations19Consumers.json"))!)
         {
-            var oldTree=Read(Fx+"OriginalConsumersOperations19/"+file.Source.Replace('/','_'));var newTree=Read(file.Source);
+            var oldTree=Read(Fx+"OriginalConsumersOperations19/"+ConsolidationRevision.HistoricalPath(file.Source).Replace('/','_'));var newTree=Read(file.Source);
             if(file.Source.EndsWith("/MeterReadingDetailSendSmsHandler.cs",StringComparison.Ordinal))
             {
                 var original=oldTree.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();

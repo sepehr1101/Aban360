@@ -17,6 +17,6 @@
   },
   {
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SupportOperations19/ClaimPersistenceExceptionLiterals.cs",
-    "Source": "Aban360.ClaimPool.Persistence/Constants/Literals/ExceptionLiterals.cs"
+    "Source": "Modules/Aban360.ClaimPool/Persistence/Constants/Literals/ExceptionLiterals.cs"
   }
 ]

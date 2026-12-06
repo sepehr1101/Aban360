@@ -2,6 +2,7 @@ using System.Net;
 using System.Reflection;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
+using Aban360.Common.Db.Services.Dtos;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Literals;
 using Aban360.OldCalcPool.Domain.Constants;
@@ -25,6 +26,74 @@ public sealed class BillBalanceTransactionTests
     private const int Customer = 42;
     private const string BillId = "1234567890123";
     private const int Amount = 123450;
+
+    [Theory]
+    [InlineData("issue-bill")]
+    [InlineData("issue-free")]
+    public async Task DiscountIsWrittenOnceBeforeTheWarehouseBillWithoutChangingMoneyWrites(string operation)
+    {
+        AuxiliarySqlState baseline = CreateState();
+        AuxiliarySqlState discounted = CreateState();
+        await Execute(baseline, operation);
+        await Execute(discounted, operation, discount: IssueDiscount());
+
+        AssertCommittedBalances(discounted, Amount);
+        Assert.DoesNotContain(baseline.Report.Commands, command => IsDiscountInsert(command.Sql));
+        int discountIndex = discounted.Report.Commands.FindIndex(command => IsDiscountInsert(command.Sql));
+        Assert.Equal(1, discountIndex);
+        var discountWrite = Assert.Single(discounted.Report.Commands.Where(command => IsDiscountInsert(command.Sql)));
+        Assert.Equal(17m, discountWrite.Parameters["IdBedbes"]);
+        Assert.Equal(918m, discountWrite.Parameters["Barge"]);
+        Assert.Equal("1405/02/02", discountWrite.Parameters["DateBed"]);
+        Assert.Equal(55m, discountWrite.Parameters["Baha"]);
+        Assert.Equal(1m, discountWrite.Parameters["AbBaha"]);
+        Assert.Equal(7m, discountWrite.Parameters["FasBaha"]);
+        Assert.Equal(2m, discountWrite.Parameters["ZaribFasl"]);
+
+        var warehouse = discounted.Report.Commands[discountIndex + 1];
+        Assert.Contains("k.Id_bedbes = b.Id", warehouse.Sql);
+        Assert.Equal(8m, warehouse.Parameters["JavaniDiscount"]);
+        Assert.Equal(7m, warehouse.Parameters["AvarezDiscount"]);
+        Assert.Equal(baseline.Report.Commands[0].Parameters["Baha"], discounted.Report.Commands[0].Parameters["Baha"]);
+        Assert.Equal(baseline.Report.Commands[0].Parameters["Pard"], discounted.Report.Commands[0].Parameters["Pard"]);
+        Assert.Equal(baseline.Report.Commands[0].Parameters["Jam"], discounted.Report.Commands[0].Parameters["Jam"]);
+    }
+
+    [Theory]
+    [InlineData("issue-bill", false)]
+    [InlineData("issue-free", false)]
+    [InlineData("issue-bill", true)]
+    [InlineData("issue-free", true)]
+    public async Task DiscountAndBillRollBackWhenDiscountInsertFailsOrWarehouseWouldInsertTwice(string operation, bool duplicateWarehouse)
+    {
+        AuxiliarySqlState state = CreateState();
+        if (duplicateWarehouse)
+        {
+            state.Report.AffectedRows = sql => sql.Contains("insert into [CustomerWarehouse].dbo.Bills", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+            await Assert.ThrowsAsync<InvalidBillCommandException>(() => Execute(state, operation, discount: IssueDiscount()));
+        }
+        else
+        {
+            state.Report.Mode = "failure";
+            state.Report.At = 2;
+            await Assert.ThrowsAsync<InvalidOperationException>(() => Execute(state, operation, discount: IssueDiscount()));
+        }
+
+        Assert.Single(state.Report.Commands.Where(command => IsDiscountInsert(command.Sql)));
+        Assert.DoesNotContain(state.Report.Commands, command => IsWarehouseBalance(command.Sql) || IsRegionalBalance(command.Sql));
+        Assert.Contains("Rollback", state.Report.Events);
+        Assert.False(state.Report.Committed);
+    }
+
+    private static bool IsDiscountInsert(string sql) => sql.Contains("INSERT INTO [131302].dbo.kasr_ha", StringComparison.OrdinalIgnoreCase);
+
+    private static AbBahaCalculationDetails IssueDiscount() => new()
+    {
+        Customer = new CustomerInfoOutputDto(), SumItems = Amount, DiscountSum = 55,
+        AbBahaDiscount = 1, HotSeasonDiscount = 2, HotSeasonFazelabDiscount = 3, FazelabDiscount = 4,
+        AbonmanAbDiscount = 5, AbonmanFazelabDiscount = 6, AvarezDiscount = 7, JavaniDiscount = 8,
+        BoodjeDiscount = 9, MaliatDiscount = 10,
+    };
 
     [Theory]
     [InlineData("confirm", -Amount)]
@@ -219,7 +288,8 @@ public sealed class BillBalanceTransactionTests
     internal static async Task Execute(AuxiliarySqlState state, string operation,
         AppUserManual? user = null, UserRole[]? roles = null, bool previouslyReturned = false,
         bool previouslyConfirmed = false, bool mismatch = false,
-        WaterReturnTransactionKind kind = WaterReturnTransactionKind.SystemReturn, decimal returnConsumption = 0)
+        WaterReturnTransactionKind kind = WaterReturnTransactionKind.SystemReturn, decimal returnConsumption = 0,
+        AbBahaCalculationDetails? discount = null)
     {
         RepairGetDto repair = new()
         {
@@ -301,15 +371,36 @@ public sealed class BillBalanceTransactionTests
                 case "issue-bill":
                 case "issue-free":
                     ReturnTransactionFixture.BillGenerationService service = Handler<ReturnTransactionFixture.BillGenerationService>();
-                    string methodName = operation == "issue-free" ? "FreeGenerateBillExecSql" : "GenerateBillSqlCommands";
+                    bool isFree = operation == "issue-free";
+                    string methodName = isFree ? "FreeGenerateBillExecSql" : "GenerateBillSqlCommands";
                     MethodInfo write = service.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic)!;
+                    BedBesCreateDto bedBes = new()
+                    {
+                        Town = Zone, Radif = Customer, Barge = 918, Baha = Amount, Pard = 200000, Jam = 200500,
+                        ShGhabs1 = BillId, TodayDate = repair.TodayDate, DateBed = repair.DateBed,
+                    };
+                    KasrHaDto kasrHa = new();
+                    if (discount is not null)
+                    {
+                        CustomerLastInfoGetDto customer = new()
+                        {
+                            ZoneId = Zone, CustomerNumber = Customer, BillId = BillId,
+                            LastMeterDateJalali = repair.PriDate, LastMeterNumber = 100,
+                        };
+                        object issueInput = isFree
+                            ? new FreeGenerateBillInputDto { PreviousDateJalali = repair.PriDate, CurrentDateJalali = repair.TodayDate }
+                            : new GenerateBillInputDto();
+                        MethodInfo buildDiscount = service.GetType().GetMethod(isFree ? "FreeGenerateBillGerKasrHa" : "GenerateBillGerKasrHa",
+                            BindingFlags.Instance | BindingFlags.NonPublic)!;
+                        kasrHa = (KasrHaDto)buildDiscount.Invoke(service, [customer, discount, issueInput, bedBes])!;
+                    }
                     await (Task)write.Invoke(service,
                     [
                         new ZoneIdAndCustomerNumber(Zone, Customer),
-                        new BedBesCreateDto { Town = Zone, Radif = Customer, Baha = Amount, ShGhabs1 = BillId, TodayDate = repair.TodayDate },
-                        new KasrHaDto(),
+                        bedBes,
+                        kasrHa,
                         new ContorUpdateDto { ZoneId = Zone, CustomerNumber = Customer, CurrentDateJalali = repair.TodayDate },
-                        new AbBahaCalculationDetails(),
+                        discount ?? new AbBahaCalculationDetails(),
                         user, 0, "Test bill",
                     ])!;
                     break;

@@ -1,4 +1,4 @@
-using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
+using Aban360.Common.Contracts;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Categories.UseragentLog;
 using Aban360.Common.Extensions;
@@ -24,8 +24,8 @@ internal sealed class KartableAccessService : UserBaseCreateOrUpdateService, IKa
     private readonly IUserClaimCommandService _userClaimCommandService;
     private readonly IUserClaimQueryService _userClaimQueryService;
     private readonly IUserQueryService _userQueryService;
-    private readonly IRequestStatusQueryService _requestStatusQueryService;
-    public KartableAccessService(IHttpContextAccessor contextAccessor, IUserClaimCommandService userClaimCommandService, IUserClaimQueryService userClaimQueryService, IUserQueryService userQueryService, IRequestStatusQueryService requestStatusQueryService)
+    private readonly IKartableStatusQueryService _requestStatusQueryService;
+    public KartableAccessService(IHttpContextAccessor contextAccessor, IUserClaimCommandService userClaimCommandService, IUserClaimQueryService userClaimQueryService, IUserQueryService userQueryService, IKartableStatusQueryService requestStatusQueryService)
     {
         _contextAccessor = contextAccessor;
         _contextAccessor.NotNull(nameof(contextAccessor));

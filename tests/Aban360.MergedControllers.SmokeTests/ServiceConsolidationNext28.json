@@ -114,8 +114,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Land.Services.ICustomerLookupService",
     "Method": "CustomerGetByBillIdAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Implemntations/CustomerGetByBillIdHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/CustomerLookupService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Implemntations/CustomerGetByBillIdHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/CustomerLookupService.cs",
     "Names": {
       "_commonZoneService": "_commonZoneService",
       "_subscriptionAssignmentQueryService": "_subscriptionAssignmentQueryService",
@@ -123,7 +123,7 @@
       "Handle": "CustomerGetByBillIdAsync",
       "GetLocationInfo": "CustomerGetByBillIdGetLocationInfo"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Contracts/ICustomerGetByBillIdHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Contracts/ICustomerGetByBillIdHandler.cs"
   },
   {
     "Feature": "JudicalNotice",
@@ -133,8 +133,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Land.Services.IJudicalNoticeService",
     "Method": "JudicalNoticeCommandAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Commands/Create/Implementations/JudicalNoticeCommandHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/JudicalNoticeService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Commands/Create/Implementations/JudicalNoticeCommandHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/JudicalNoticeService.cs",
     "Names": {
       "_contextAccessor": "_contextAccessor",
       "_conCompanyQueryService": "_conCompanyQueryService",
@@ -152,7 +152,7 @@
       "GetResult": "JudicalNoticeCommandGetResult",
       "GetInstedOfEmpty": "JudicalNoticeCommandGetInstedOfEmpty"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Commands/Create/Contracts/IJudicalNoticeCommandHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Commands/Create/Contracts/IJudicalNoticeCommandHandler.cs"
   },
   {
     "Feature": "VillageLookup",
@@ -162,13 +162,13 @@
     "Service": "Aban360.ClaimPool.Application.Features.Land.Services.IVillageLookupService",
     "Method": "VillageGetAllAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Implemntations/VillageGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/VillageLookupService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Implemntations/VillageGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/VillageLookupService.cs",
     "Names": {
       "_villageQueryService": "_villageQueryService",
       "Handle": "VillageGetAllAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Contracts/IVillageGetAllHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Contracts/IVillageGetAllHandler.cs"
   },
   {
     "Feature": "ModifyCauseLookup",
@@ -178,13 +178,13 @@
     "Service": "Aban360.ClaimPool.Application.Features.Land.Services.IModifyCauseLookupService",
     "Method": "ModifyCauseGetAllAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Implemntations/ModifyCauseGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/ModifyCauseLookupService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Implemntations/ModifyCauseGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/ModifyCauseLookupService.cs",
     "Names": {
       "_modifyCauseQueryService": "_modifyCauseQueryService",
       "Handle": "ModifyCauseGetAllAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Contracts/IModifyCauseGetAllHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Contracts/IModifyCauseGetAllHandler.cs"
   },
   {
     "Feature": "BillInstallments",
@@ -502,8 +502,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.ICalculationRequestWorkflowService",
     "Method": "CalculationRequestConfirmAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/CalculationRequestConfirmHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/CalculationRequestConfirmHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
     "Names": {
       "_trackingQueryService": "_trackingQueryService",
       "_moshtrakQueryService": "_moshtrakQueryService",
@@ -518,7 +518,7 @@
       "ExecuteSqlCommand": "CalculationRequestConfirmExecuteSqlCommand",
       "Validation": "CalculationRequestConfirmValidation"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/ICalculationRequestConfirmHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/ICalculationRequestConfirmHandler.cs"
   },
   {
     "Feature": "CalculationRequestWorkflow",
@@ -528,8 +528,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.ICalculationRequestWorkflowService",
     "Method": "ReCalculationRequestAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/ReCalculationRequestHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/ReCalculationRequestHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
     "Names": {
       "_trackingQueryService": "_trackingQueryService",
       "_moshtrakQueryService": "_moshtrakQueryService",
@@ -541,7 +541,7 @@
       "Validate": "ReCalculationRequestValidate",
       "GetTrackingInsertDto": "ReCalculationRequestGetTrackingInsertDto"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/IReCalculationRequestHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/IReCalculationRequestHandler.cs"
   },
   {
     "Feature": "CalculationRequestWorkflow",
@@ -551,15 +551,15 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.ICalculationRequestWorkflowService",
     "Method": "CalculationRequestDisplayAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/CalculationRequestDisplayHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/CalculationRequestDisplayHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
     "Names": {
       "_trackingQueryService": "_trackingQueryService",
       "_kartQueryService": "_kartQueryService",
       "_title": "_title",
       "Handle": "CalculationRequestDisplayAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/ICalculationRequestDisplayHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/ICalculationRequestDisplayHandler.cs"
   },
   {
     "Feature": "RequestFinalization",
@@ -569,8 +569,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestFinalizationService",
     "Method": "RequestCofirmeAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/RequestCofirmeHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestFinalizationService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/RequestCofirmeHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestFinalizationService.cs",
     "Names": {
       "_contextAccessor": "_contextAccessor",
       "_trackingQueryService": "_trackingQueryService",
@@ -594,7 +594,7 @@
       "Validate": "RequestCofirmeValidate",
       "GetMoshtrakService": "RequestCofirmeGetMoshtrakService"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/IRequestCofirmeHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/IRequestCofirmeHandler.cs"
   },
   {
     "Feature": "RequestFinalization",
@@ -604,8 +604,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestFinalizationService",
     "Method": "AmountRequestConfirmAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/AmountRequestConfirmHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestFinalizationService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/AmountRequestConfirmHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestFinalizationService.cs",
     "Names": {
       "_trackingQueryService": "_trackingQueryService",
       "_ghestQueryService": "_ghestQueryService",
@@ -616,7 +616,7 @@
       "Validate": "AmountRequestConfirmValidate",
       "ExecuteSqlCommand": "AmountRequestConfirmExecuteSqlCommand"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/IAmountRequestConfirmHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/IAmountRequestConfirmHandler.cs"
   },
   {
     "Feature": "RequestFinalization",
@@ -626,8 +626,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestFinalizationService",
     "Method": "SetBillIdAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/SetBillIdHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestFinalizationService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/SetBillIdHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestFinalizationService.cs",
     "Names": {
       "_memberQueryService": "_memberQueryService",
       "_variabService": "_variabService",
@@ -639,7 +639,7 @@
       "Handle": "SetBillIdAsync",
       "GetCustomerNumber": "SetBillIdGetCustomerNumber"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/ISetBillIdHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/ISetBillIdHandler.cs"
   },
   {
     "Feature": "RequestDictionaries",
@@ -649,13 +649,13 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestDictionariesService",
     "Method": "ServiceGroupGetAllAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/ServiceGroupGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestDictionariesService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/ServiceGroupGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestDictionariesService.cs",
     "Names": {
       "_t100QueryService": "_t100QueryService",
       "Handle": "ServiceGroupGetAllAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IServiceGroupGetAllHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IServiceGroupGetAllHandler.cs"
   },
   {
     "Feature": "RequestDictionaries",
@@ -665,13 +665,13 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestDictionariesService",
     "Method": "TrackingResultGetAllAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/TrackingResultGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestDictionariesService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/TrackingResultGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestDictionariesService.cs",
     "Names": {
       "_trackingResultQueryService": "_trackingResultQueryService",
       "Handle": "TrackingResultGetAllAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/ITrackingResultGetAllHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/ITrackingResultGetAllHandler.cs"
   },
   {
     "Feature": "RequestCartable",
@@ -681,8 +681,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestCartableService",
     "Method": "ReferredRequestGetAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/ReferredRequestGetHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestCartableService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/ReferredRequestGetHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestCartableService.cs",
     "Names": {
       "_trackingQueryService": "_trackingQueryService",
       "_commonZoneService": "_commonZoneService",
@@ -690,7 +690,7 @@
       "_referredStatusId": "_referredStatusId",
       "Handle": "ReferredRequestGetAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IReferredRequestGetHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IReferredRequestGetHandler.cs"
   },
   {
     "Feature": "RequestCartable",
@@ -700,15 +700,15 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestCartableService",
     "Method": "UnAssessmentGetAllAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/UnAssessmentGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestCartableService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/UnAssessmentGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestCartableService.cs",
     "Names": {
       "_examinationQueryService": "_examinationQueryService",
       "_commonZoneService": "_commonZoneService",
       "_title": "_UnAssessmentGetAlltitle",
       "Handle": "UnAssessmentGetAllAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IUnAssessmentGetAllHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IUnAssessmentGetAllHandler.cs"
   },
   {
     "Feature": "RequestCartable",
@@ -718,14 +718,14 @@
     "Service": "Aban360.ClaimPool.Application.Features.Request.Services.IRequestCartableService",
     "Method": "UnconfirmedRequestGetByZoneIdAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/UnconfirmedRequestGetByZoneIdHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestCartableService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/UnconfirmedRequestGetByZoneIdHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestCartableService.cs",
     "Names": {
       "_trackingQueryService": "_trackingQueryService",
       "_title": "_UnconfirmedRequestGetByZoneIdtitle",
       "Handle": "UnconfirmedRequestGetByZoneIdAsync"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IUnconfirmedRequestGetByZoneIdHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IUnconfirmedRequestGetByZoneIdHandler.cs"
   },
   {
     "Feature": "GeneralRequestInformation",
@@ -735,8 +735,8 @@
     "Service": "Aban360.ClaimPool.Application.Features.Tracking.Services.IGeneralRequestInformationService",
     "Method": "GeneralInformationAsync",
     "OldMethod": "Handle",
-    "Source": "Aban360.ClaimPool.Application/Features/Tracking/Handler/Queries/Implementations/GeneralInformationHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Tracking/Services/GeneralRequestInformationService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Tracking/Handler/Queries/Implementations/GeneralInformationHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Tracking/Services/GeneralRequestInformationService.cs",
     "Names": {
       "_trackingQueryService": "_trackingQueryService",
       "_moshtrakQueryService": "_moshtrakQueryService",
@@ -745,7 +745,7 @@
       "GetSDto": "GeneralInformationGetSDto",
       "GetOutput": "GeneralInformationGetOutput"
     },
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Tracking/Handler/Queries/Contracts/IGeneralInformationHandler.cs"
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Tracking/Handler/Queries/Contracts/IGeneralInformationHandler.cs"
   },
   {
     "Feature": "BillRemoval",

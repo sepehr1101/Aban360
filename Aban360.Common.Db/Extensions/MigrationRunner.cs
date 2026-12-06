@@ -48,7 +48,7 @@ namespace Aban360.Common.Db.Extensions
                     (name.Contains("Persistence", StringComparison.Ordinal) ||
                      name is "Aban360.LocationPool" or "Aban360.CommunicationPool" or "Aban360.InstallationPool" or
                          "Aban360.WorkflowPool" or "Aban360.SystemPool" or "Aban360.MeterPool" or "Aban360.PaymentPool" or
-                         "Aban360.TaxPool" or "Aban360.BlobPool" or "Aban360.UserPool" or "Aban360.ReportPool"))
+                         "Aban360.TaxPool" or "Aban360.BlobPool" or "Aban360.UserPool" or "Aban360.ReportPool" or "Aban360.ClaimPool"))
                 .ToArray();
         }
 

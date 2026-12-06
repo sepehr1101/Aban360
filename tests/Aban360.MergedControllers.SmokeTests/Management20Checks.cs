@@ -203,7 +203,11 @@ static class Management20Checks
         if(feature is "UserManagement" or "ConCompanyPersonnel")
             text=Regex.Replace(text,@"[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-4[a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}","generated-operation-group");
         if(feature=="UserManagement")
+        {
+            text = text.Replace("Aban360.Common.Contracts.ILegacyZoneLookup.Get(",
+                "Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts.IT51QueryService.Get(", StringComparison.Ordinal);
             text=Regex.Replace(text,@"(SerialNumber\\u0022:\\u0022)[a-fA-F0-9]{12}4[a-fA-F0-9]{3}[89abAB][a-fA-F0-9]{15}(\\u0022)","$1generated-user-serial$2");
+        }
         if(feature=="RequestSubscription")
             text=Regex.Replace(text,@"(TrackNumber\\u0022:\\u0022)(\d+)(\\u0022)",m=>
             {

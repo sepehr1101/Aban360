@@ -154,6 +154,19 @@ internal static class CompactChecks
             if (consumer.Path == "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/Queries/MeterReadingUploadedToRegisteredController.cs")
                 contractSource = contractSource.Replace("[HttpGet, HttpPost]", "[HttpPost]");
             var expected = (CompilationUnitSyntax)new ConsumerRewrite(consumer.Bindings).Visit(Parse(contractSource))!;
+            if (consumer.Path == "Aban360.Api/Controllers/V1/ClaimPool/AssessmentController.cs")
+            {
+                string revised = expected.ToFullString()
+                    .Replace("private readonly IAssessmentTaskGetAllHandler _assessmentTaskHandler;",
+                        "private readonly IAssessmentTaskGetAllHandler _assessmentTaskHandler; private readonly IOpenKmMetaDataQueryServices _openKmMetaDataQueryService;", StringComparison.Ordinal)
+                    .Replace("IAssessmentTaskGetAllHandler assessmentTaskHandler)",
+                        "IAssessmentTaskGetAllHandler assessmentTaskHandler, IOpenKmMetaDataQueryServices openKmMetaDataQueryService)", StringComparison.Ordinal)
+                    .Replace("_assessmentTaskHandler.NotNull(nameof(assessmentTaskHandler));",
+                        "_assessmentTaskHandler.NotNull(nameof(assessmentTaskHandler)); _openKmMetaDataQueryService = openKmMetaDataQueryService; _openKmMetaDataQueryService.NotNull(nameof(openKmMetaDataQueryService));", StringComparison.Ordinal)
+                    .Replace("await _assessmentTaskHandler.Handle(examinerCode, cancellationToken);",
+                        "await _assessmentTaskHandler.Handle(examinerCode, cancellationToken); result.ArchiveFileTypes = await _openKmMetaDataQueryService.GetFileTitles();", StringComparison.Ordinal);
+                expected = Parse(revised);
+            }
             var actual = Read(consumer.Path);
             foreach (var original in Parse(contractSource).DescendantNodes().OfType<ClassDeclarationSyntax>())
             {

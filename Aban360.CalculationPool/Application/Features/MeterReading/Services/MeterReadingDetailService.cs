@@ -353,7 +353,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
             //KasrHa Props
             meterDetailCreateDto.AbBahaDiscount = abBahaCalc?.AbBahaDiscount ?? 0;
             meterDetailCreateDto.HotSeasonDiscount = abBahaCalc?.HotSeasonDiscount ?? 0;
-            meterDetailCreateDto.HotSeasonFazelabDiscount = abBahaCalc?.AbonmanFazelabDiscount ?? 0;
+            meterDetailCreateDto.HotSeasonFazelabDiscount = abBahaCalc?.HotSeasonFazelabDiscount ?? 0;
             meterDetailCreateDto.FazelabDiscount = abBahaCalc?.FazelabDiscount ?? 0;
             meterDetailCreateDto.AbonmanFazelabDiscount = abBahaCalc?.AbonmanFazelabDiscount ?? 0;
             meterDetailCreateDto.AbonmanAbDiscount = abBahaCalc?.AbonmanAbDiscount ?? 0;

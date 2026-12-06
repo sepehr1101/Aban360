@@ -1,8 +1,12 @@
 using System.Reflection;
 using System.Text.Json;
 using Aban360.Api.Controllers.V1;
+using Aban360.Api.Controllers.V1.MeterPool.Reading;
 using Aban360.Api.Filters;
+using Aban360.Common.Categories.ApiResponse;
+using Aban360.UserPool.Application.Features.Auth.Services;
 using Aban360.UserPool.Domain.Constants;
+using Aban360.UserPool.Domain.Features.Auth.Dto.Queries;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
@@ -15,6 +19,40 @@ public sealed class ExistingScenariosTests
 {
     [Xunit.Fact]
     public void ExistingScenarios() => Main([]);
+
+    [Xunit.Fact]
+    public async Task MeterReadersUseTheReaderRoleAndTheRequestedZone()
+    {
+        const int zoneId = 131420;
+        using CancellationTokenSource cancellation = new();
+        UserQueryDto reader = new() { Username = "101", DisplayName = "Reader" };
+        MeterReadersController controller = new(new ReaderSearch(zoneId, cancellation.Token, reader));
+
+        IActionResult response = await controller.GetReadersByZone(zoneId, cancellation.Token);
+
+        OkObjectResult result = Xunit.Assert.IsType<OkObjectResult>(response);
+        ApiResponseEnvelope<IEnumerable<UserQueryDto>> envelope =
+            Xunit.Assert.IsType<ApiResponseEnvelope<IEnumerable<UserQueryDto>>>(result.Value);
+        Xunit.Assert.Same(reader, Xunit.Assert.Single(envelope.Data!));
+    }
+
+    private sealed class ReaderSearch(int expectedZoneId, CancellationToken expectedToken, UserQueryDto reader)
+        : IUserSearchService
+    {
+        public Task<IEnumerable<UserQueryDto>> SearchByRoleAndZoneAsync(int roleId, int zoneId, CancellationToken cancellationToken)
+        {
+            Xunit.Assert.Equal(40, roleId);
+            Xunit.Assert.Equal(expectedZoneId, zoneId);
+            Xunit.Assert.Equal(expectedToken, cancellationToken);
+            return Task.FromResult<IEnumerable<UserQueryDto>>([reader]);
+        }
+
+        public Task<IEnumerable<UserQueryDto>> SearchAsync(SearchUserDto input, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<IEnumerable<UserQueryDto>> SearchByRoleAsync(int roleId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
 
     internal static void Main(string[] args)
     {
@@ -44,6 +82,11 @@ public sealed class ExistingScenariosTests
         Xunit.Assert.Equal("UploadAndroidBackup", androidBackup.ActionName);
         Xunit.Assert.Equal("multipart/form-data", Xunit.Assert.Single(androidBackup.MethodInfo.GetCustomAttribute<ConsumesAttribute>()!.ContentTypes));
         Xunit.Assert.Single(all, action => action.AttributeRouteInfo?.Template == "v1/meter-reading/android-backup");
+        ControllerActionDescriptor meterReaders = Xunit.Assert.Single(all,
+            action => action.AttributeRouteInfo?.Template == "v1/meter-reading/readers/{zoneId:int:min(1)}");
+        Xunit.Assert.Equal(nameof(MeterReadersController.GetReadersByZone), meterReaders.ActionName);
+        Xunit.Assert.Equal(new[] { "GET" }, Verbs(meterReaders));
+        Xunit.Assert.Equal(new[] { "zoneId", "cancellationToken" }, meterReaders.Parameters.Select(parameter => parameter.Name));
         now = now.Where(action => action != reconcile && action != androidBackup).ToArray();
         Check(old.Length == now.Length,
             $"Action count changed from {old.Length} to {now.Length}. " +

@@ -4,9 +4,13 @@
   <ItemGroup>
     <!-- Build the API first; use its exact dependency set for the isolated net10 Roslyn runner. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <Reference Include="../../Aban360.Api/bin/$(Configuration)/net8.0/*.dll"
-               Exclude="../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
     <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll</HintPath></Reference>
     <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
   </ItemGroup>
+  <Target Name="ReferenceApiBuildOutput" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Include="../../Aban360.Api/bin/$(Configuration)/net8.0/*.dll"
+                 Exclude="@(Reference->'../../Aban360.Api/bin/$(Configuration)/net8.0/%(Filename)%(Extension)');../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.Logging*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.CodeAnalysis*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.DependencyInjection*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
+    </ItemGroup>
+  </Target>
 </Project>

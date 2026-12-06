@@ -23,5 +23,23 @@
         public int Consumption { get; set; }
         public float ConsumptionAverage { get; set; }
 
+        public long AbBahaDiscount { get; set; }
+        public long FazelabBahaDiscount { get; set; }
+        public long AbonmanAbDiscount { get; set; }
+        public long AbonmanFazelabDiscount { get; set; }
+        public long MaliatDiscount { get; set; }
+        public long Tabsare2Discount { get; set; }
+        public long Tabsare2_3Discount { get; set; }
+        public long JarimeDiscount { get; set; }
+        public long AbresaniDiscount { get; set; }
+        public long JavaniJamiatDiscount { get; set; }
+        public long FaslGarmDiscount { get; set; }
+        public long ZaribTadilDiscount { get; set; }
+        public long Tabsare3AbDiscount { get; set; }
+        public long Tabsare3FazelabDiscount { get; set; }
+        public long TabsareAbonmanFazelabDiscount { get; set; }
+        public long GhanonBoodjeDiscount { get; set; }
+        public long JavazemKahandeDiscount { get; set; }
+        public long AvarezSanatiDiscount { get; set; }
     }
 }

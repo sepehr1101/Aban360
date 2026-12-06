@@ -56,7 +56,7 @@ namespace Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Imp
         }
         public async Task Update(IEnumerable<MeterReadingWithAbBahaResultUpdateDto> items)
         {
-            var dt = ToDataTable(items);
+            DataTable dt = ToDataTable(items);
 
             string createTemp = @"
                     CREATE TABLE #TempMeterReadingDetail
@@ -66,14 +66,28 @@ namespace Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Imp
                         SumItemsBeforeDiscount FLOAT(53) NULL,
                         DiscountSum FLOAT(53) NULL,
                         Consumption FLOAT(53) NULL,
-                        MonthlyConsumption FLOAT(53) NULL
+                        MonthlyConsumption FLOAT(53) NULL,
+                        AbBahaDiscount DECIMAL(38, 9) NOT NULL,
+                        HotSeasonDiscount DECIMAL(38, 9) NOT NULL,
+                        HotSeasonFazelabDiscount DECIMAL(38, 9) NOT NULL,
+                        FazelabDiscount DECIMAL(38, 9) NOT NULL,
+                        AbonmanAbDiscount DECIMAL(38, 9) NOT NULL,
+                        AbonmanFazelabDiscount DECIMAL(38, 9) NOT NULL,
+                        AvarezDiscount DECIMAL(38, 9) NOT NULL,
+                        JavaniDiscount DECIMAL(38, 9) NOT NULL,
+                        BoodjeDiscount DECIMAL(38, 9) NOT NULL,
+                        MaliatDiscount DECIMAL(38, 9) NOT NULL
                     );";
 
             await new SqlCommand(createTemp, (SqlConnection)_connection, (SqlTransaction)_transaction).ExecuteNonQueryAsync();
 
-            using (var bulk = new SqlBulkCopy((SqlConnection)_connection, SqlBulkCopyOptions.Default, (SqlTransaction)_transaction))
+            using (SqlBulkCopy bulk = new SqlBulkCopy((SqlConnection)_connection, SqlBulkCopyOptions.Default, (SqlTransaction)_transaction))
             {
                 bulk.DestinationTableName = "#TempMeterReadingDetail";
+                foreach (DataColumn column in dt.Columns)
+                {
+                    bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+                }
                 await bulk.WriteToServerAsync(dt);
             }
 
@@ -87,7 +101,17 @@ namespace Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Imp
                             target.SumItemsBeforeDiscount = source.SumItemsBeforeDiscount,
                             target.DiscountSum = source.DiscountSum,
                             target.Consumption = source.Consumption,
-                            target.MonthlyConsumption = source.MonthlyConsumption;";
+                            target.MonthlyConsumption = source.MonthlyConsumption,
+                            target.AbBahaDiscount = source.AbBahaDiscount,
+                            target.HotSeasonDiscount = source.HotSeasonDiscount,
+                            target.HotSeasonFazelabDiscount = source.HotSeasonFazelabDiscount,
+                            target.FazelabDiscount = source.FazelabDiscount,
+                            target.AbonmanAbDiscount = source.AbonmanAbDiscount,
+                            target.AbonmanFazelabDiscount = source.AbonmanFazelabDiscount,
+                            target.AvarezDiscount = source.AvarezDiscount,
+                            target.JavaniDiscount = source.JavaniDiscount,
+                            target.BoodjeDiscount = source.BoodjeDiscount,
+                            target.MaliatDiscount = source.MaliatDiscount;";
 
             await new SqlCommand(mergeSql, (SqlConnection)_connection, (SqlTransaction)_transaction).ExecuteNonQueryAsync();
         }
@@ -476,15 +500,25 @@ namespace Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Imp
         }
         public DataTable ToDataTable(IEnumerable<MeterReadingWithAbBahaResultUpdateDto> items)
         {
-            var dt = new DataTable();
+            DataTable dt = new();
             dt.Columns.Add("Id", typeof(int));
             dt.Columns.Add("SumItems", typeof(double));
             dt.Columns.Add("SumItemsBeforeDiscount", typeof(double));
             dt.Columns.Add("DiscountSum", typeof(double));
             dt.Columns.Add("Consumption", typeof(double));
             dt.Columns.Add("MonthlyConsumption", typeof(double));
+            dt.Columns.Add("AbBahaDiscount", typeof(decimal));
+            dt.Columns.Add("HotSeasonDiscount", typeof(decimal));
+            dt.Columns.Add("HotSeasonFazelabDiscount", typeof(decimal));
+            dt.Columns.Add("FazelabDiscount", typeof(decimal));
+            dt.Columns.Add("AbonmanAbDiscount", typeof(decimal));
+            dt.Columns.Add("AbonmanFazelabDiscount", typeof(decimal));
+            dt.Columns.Add("AvarezDiscount", typeof(decimal));
+            dt.Columns.Add("JavaniDiscount", typeof(decimal));
+            dt.Columns.Add("BoodjeDiscount", typeof(decimal));
+            dt.Columns.Add("MaliatDiscount", typeof(decimal));
 
-            foreach (var item in items)
+            foreach (MeterReadingWithAbBahaResultUpdateDto item in items)
             {
                 dt.Rows.Add(
                     item.Id,
@@ -492,7 +526,17 @@ namespace Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Imp
                     item.SumItemsBeforeDiscount,
                     item.DiscountSum,
                     item.Consumption,
-                    item.MonthlyConsumption
+                    item.MonthlyConsumption,
+                    item.AbBahaDiscount,
+                    item.HotSeasonDiscount,
+                    item.HotSeasonFazelabDiscount,
+                    item.FazelabDiscount,
+                    item.AbonmanAbDiscount,
+                    item.AbonmanFazelabDiscount,
+                    item.AvarezDiscount,
+                    item.JavaniDiscount,
+                    item.BoodjeDiscount,
+                    item.MaliatDiscount
                 );
             }
 

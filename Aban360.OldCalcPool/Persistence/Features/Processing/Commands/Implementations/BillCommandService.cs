@@ -31,7 +31,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
         {
             string command = GetInsertByBedBesCommand(dbName);
             int recordCount = await _connection.ExecuteAsync(command, input, _transaction);
-            if (recordCount <= 0)
+            if (recordCount <= 0 || (input.IsNewBillIssue && recordCount != 1))
             {
                 throw new InvalidBillCommandException(Exceptionliterals.InvalidBillInsert);
             }
@@ -364,7 +364,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                          0 ItemOff7, 
                          0, 
                          0 ItemOff9,
-                         0,
+                         @JavaniDiscount ItemOff10,
                          IIF(k.ZARIBFASL IS NULL,0, k.ZARIBFASL ) ItemOff11, 
                          0,
                          IIF(k.TAB_ABN_A IS NULL,0, k.TAB_ABN_A) ItemOff13, 
@@ -372,7 +372,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                          0 ItemOff15,
                          ISNULL(k.bodjeh,0),
                          0 ItemOff17,
-                         0 ItemOff18,
+                         @AvarezDiscount ItemOff18,
                          IIF(ABS(b.kasr_ha-b.baha)<1000 AND b.rate<5 AND b.rate>0,1,0) IsFree,
                          IIF(m.VillageId IS NOT NULL,m.VillageId,'' ) VillageId,
                          IIF(m.VillageName IS NOT NULL,m.VillageName,'') VillageName,
@@ -394,7 +394,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     JOIN Db70.dbo.T51 z
                     	ON b.town=z.C0
                     LEFT OUTER JOIN [{dbName}].dbo.kasr_ha k
-                    	ON b.radif=k.radif AND b.town=k.TOWN AND b.date_bed=k.date_bed AND b.barge=k.barge and k.del=0
+                        ON b.radif=k.radif AND b.town=k.TOWN AND b.date_bed=k.date_bed AND b.barge=k.barge AND k.del=0
+                        AND (@IsNewBillIssue = 0 OR k.Id_bedbes = b.Id)
                     JOIN [Db70].dbo.T7 va
                     	ON b.noe_va=va.C0
                     LEFT JOIN Db70.dbo.CounterVaziat c

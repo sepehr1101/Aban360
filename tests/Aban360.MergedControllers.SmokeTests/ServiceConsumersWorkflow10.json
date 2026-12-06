@@ -117,6 +117,6 @@
     "Assembly": "Aban360.ClaimPool.Application",
     "Original": "BeforeConsumersWorkflow10.Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Implementations.ToCalulationConfirmHandler",
     "Current": "Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Implementations.ToCalulationConfirmHandler",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/ToCalulationConfirmHandler.cs"
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/ToCalulationConfirmHandler.cs"
   }
 ]

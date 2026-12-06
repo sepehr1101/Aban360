@@ -35,6 +35,8 @@
         public decimal ZaribFasl { get; set; }
         public decimal NoeVa { get; set; }
         public decimal Bodjeh { get; set; }
+        public decimal JavaniDiscount { get; init; }
+        public decimal AvarezDiscount { get; init; }
        // public long TrackNumber { get; set; }
     }
 

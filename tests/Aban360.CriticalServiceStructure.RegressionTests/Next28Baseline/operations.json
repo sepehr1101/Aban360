@@ -103,11 +103,11 @@
   {
     "Number": 77,
     "Feature": "CustomerLookup",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Implemntations/CustomerGetByBillIdHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Implemntations/CustomerGetByBillIdHandler.cs",
     "Name": "CustomerGetByBillIdHandler",
     "Contract": "ICustomerGetByBillIdHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Contracts/ICustomerGetByBillIdHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/CustomerLookupService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Contracts/ICustomerGetByBillIdHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/CustomerLookupService.cs",
     "Service": "CustomerLookupService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Land.Services",
     "Names": {
@@ -121,11 +121,11 @@
   {
     "Number": 78,
     "Feature": "JudicalNotice",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Commands/Create/Implementations/JudicalNoticeCommandHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Commands/Create/Implementations/JudicalNoticeCommandHandler.cs",
     "Name": "JudicalNoticeCommandHandler",
     "Contract": "IJudicalNoticeCommandHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Commands/Create/Contracts/IJudicalNoticeCommandHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/JudicalNoticeService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Commands/Create/Contracts/IJudicalNoticeCommandHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/JudicalNoticeService.cs",
     "Service": "JudicalNoticeService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Land.Services",
     "Names": {
@@ -149,11 +149,11 @@
   {
     "Number": 79,
     "Feature": "VillageLookup",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Implemntations/VillageGetAllHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Implemntations/VillageGetAllHandler.cs",
     "Name": "VillageGetAllHandler",
     "Contract": "IVillageGetAllHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Contracts/IVillageGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/VillageLookupService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Contracts/IVillageGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/VillageLookupService.cs",
     "Service": "VillageLookupService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Land.Services",
     "Names": {
@@ -164,11 +164,11 @@
   {
     "Number": 80,
     "Feature": "ModifyCauseLookup",
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Implemntations/ModifyCauseGetAllHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Implemntations/ModifyCauseGetAllHandler.cs",
     "Name": "ModifyCauseGetAllHandler",
     "Contract": "IModifyCauseGetAllHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Land/Handlers/Queries/Contracts/IModifyCauseGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Land/Services/ModifyCauseLookupService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Land/Handlers/Queries/Contracts/IModifyCauseGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/ModifyCauseLookupService.cs",
     "Service": "ModifyCauseLookupService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Land.Services",
     "Names": {
@@ -472,11 +472,11 @@
   {
     "Number": 93,
     "Feature": "CalculationRequestWorkflow",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/CalculationRequestConfirmHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/CalculationRequestConfirmHandler.cs",
     "Name": "CalculationRequestConfirmHandler",
     "Contract": "ICalculationRequestConfirmHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/ICalculationRequestConfirmHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/ICalculationRequestConfirmHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
     "Service": "CalculationRequestWorkflowService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -497,11 +497,11 @@
   {
     "Number": 93,
     "Feature": "CalculationRequestWorkflow",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/ReCalculationRequestHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/ReCalculationRequestHandler.cs",
     "Name": "ReCalculationRequestHandler",
     "Contract": "IReCalculationRequestHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/IReCalculationRequestHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/IReCalculationRequestHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
     "Service": "CalculationRequestWorkflowService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -519,11 +519,11 @@
   {
     "Number": 93,
     "Feature": "CalculationRequestWorkflow",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/CalculationRequestDisplayHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/CalculationRequestDisplayHandler.cs",
     "Name": "CalculationRequestDisplayHandler",
     "Contract": "ICalculationRequestDisplayHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/ICalculationRequestDisplayHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/ICalculationRequestDisplayHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/CalculationRequestWorkflowService.cs",
     "Service": "CalculationRequestWorkflowService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -536,11 +536,11 @@
   {
     "Number": 94,
     "Feature": "RequestFinalization",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/RequestCofirmeHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/RequestCofirmeHandler.cs",
     "Name": "RequestCofirmeHandler",
     "Contract": "IRequestCofirmeHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/IRequestCofirmeHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestFinalizationService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/IRequestCofirmeHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestFinalizationService.cs",
     "Service": "RequestFinalizationService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -570,11 +570,11 @@
   {
     "Number": 94,
     "Feature": "RequestFinalization",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/AmountRequestConfirmHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/AmountRequestConfirmHandler.cs",
     "Name": "AmountRequestConfirmHandler",
     "Contract": "IAmountRequestConfirmHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/IAmountRequestConfirmHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestFinalizationService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/IAmountRequestConfirmHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestFinalizationService.cs",
     "Service": "RequestFinalizationService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -591,11 +591,11 @@
   {
     "Number": 94,
     "Feature": "RequestFinalization",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/SetBillIdHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/SetBillIdHandler.cs",
     "Name": "SetBillIdHandler",
     "Contract": "ISetBillIdHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Contracts/ISetBillIdHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestFinalizationService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Contracts/ISetBillIdHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestFinalizationService.cs",
     "Service": "RequestFinalizationService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -613,11 +613,11 @@
   {
     "Number": 95,
     "Feature": "RequestDictionaries",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/ServiceGroupGetAllHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/ServiceGroupGetAllHandler.cs",
     "Name": "ServiceGroupGetAllHandler",
     "Contract": "IServiceGroupGetAllHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IServiceGroupGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestDictionariesService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IServiceGroupGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestDictionariesService.cs",
     "Service": "RequestDictionariesService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -628,11 +628,11 @@
   {
     "Number": 95,
     "Feature": "RequestDictionaries",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/TrackingResultGetAllHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/TrackingResultGetAllHandler.cs",
     "Name": "TrackingResultGetAllHandler",
     "Contract": "ITrackingResultGetAllHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/ITrackingResultGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestDictionariesService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/ITrackingResultGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestDictionariesService.cs",
     "Service": "RequestDictionariesService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -643,11 +643,11 @@
   {
     "Number": 96,
     "Feature": "RequestCartable",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/ReferredRequestGetHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/ReferredRequestGetHandler.cs",
     "Name": "ReferredRequestGetHandler",
     "Contract": "IReferredRequestGetHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IReferredRequestGetHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestCartableService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IReferredRequestGetHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestCartableService.cs",
     "Service": "RequestCartableService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -661,11 +661,11 @@
   {
     "Number": 96,
     "Feature": "RequestCartable",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/UnAssessmentGetAllHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/UnAssessmentGetAllHandler.cs",
     "Name": "UnAssessmentGetAllHandler",
     "Contract": "IUnAssessmentGetAllHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IUnAssessmentGetAllHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestCartableService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IUnAssessmentGetAllHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestCartableService.cs",
     "Service": "RequestCartableService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -678,11 +678,11 @@
   {
     "Number": 96,
     "Feature": "RequestCartable",
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Implementations/UnconfirmedRequestGetByZoneIdHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Implementations/UnconfirmedRequestGetByZoneIdHandler.cs",
     "Name": "UnconfirmedRequestGetByZoneIdHandler",
     "Contract": "IUnconfirmedRequestGetByZoneIdHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Request/Handler/Queries/Contracts/IUnconfirmedRequestGetByZoneIdHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Request/Services/RequestCartableService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Queries/Contracts/IUnconfirmedRequestGetByZoneIdHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestCartableService.cs",
     "Service": "RequestCartableService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Request.Services",
     "Names": {
@@ -694,11 +694,11 @@
   {
     "Number": 98,
     "Feature": "GeneralRequestInformation",
-    "Source": "Aban360.ClaimPool.Application/Features/Tracking/Handler/Queries/Implementations/GeneralInformationHandler.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Tracking/Handler/Queries/Implementations/GeneralInformationHandler.cs",
     "Name": "GeneralInformationHandler",
     "Contract": "IGeneralInformationHandler",
-    "ContractSource": "./Aban360.ClaimPool.Application/Features/Tracking/Handler/Queries/Contracts/IGeneralInformationHandler.cs",
-    "Output": "Aban360.ClaimPool.Application/Features/Tracking/Services/GeneralRequestInformationService.cs",
+    "ContractSource": "./Modules/Aban360.ClaimPool/Application/Features/Tracking/Handler/Queries/Contracts/IGeneralInformationHandler.cs",
+    "Output": "Modules/Aban360.ClaimPool/Application/Features/Tracking/Services/GeneralRequestInformationService.cs",
     "Service": "GeneralRequestInformationService",
     "Namespace": "Aban360.ClaimPool.Application.Features.Tracking.Services",
     "Names": {

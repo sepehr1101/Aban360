@@ -45,7 +45,7 @@ internal static class Next28Checks
         string ReadBaselineRevision(string path)
         {
             var start = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, StandardOutputEncoding = System.Text.Encoding.UTF8 };
-            start.ArgumentList.Add("show"); start.ArgumentList.Add("ab1d78d3395ba69e174b18f98b0f59d07dd64cdf:" + path);
+            start.ArgumentList.Add("show"); start.ArgumentList.Add("ab1d78d3395ba69e174b18f98b0f59d07dd64cdf:" + ConsolidationRevision.HistoricalPath(path));
             using var process = Process.Start(start)!;
             string result = process.StandardOutput.ReadToEnd(); process.WaitForExit();
             Check(process.ExitCode == 0, "Cannot read baseline: " + path); return result;

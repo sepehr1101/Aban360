@@ -86,7 +86,7 @@
     <ReturnTransactionSource Include="../../Aban360.CalculationPool/Application/Features/Sale/Handlers/Commands/Implementations/TankerDeleteHandler.cs">
       <SourceNamespace>Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Implementations</SourceNamespace>
     </ReturnTransactionSource>
-    <ReturnTransactionSource Include="../../Aban360.ClaimPool.Application/Features/Request/Services/RequestRegistrationService.cs">
+    <ReturnTransactionSource Include="../../Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestRegistrationService.cs">
       <SourceNamespace>Aban360.ClaimPool.Application.Features.Request.Services</SourceNamespace>
       <FixtureNamespace>ClaimRegistrationFixture</FixtureNamespace>
     </ReturnTransactionSource>

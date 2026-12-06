@@ -296,7 +296,7 @@ public sealed class ExistingScenariosTests
                     "Reviewed reading fixture changed: " + path);
                 return;
             }
-            string committed = ConsolidationRevision.Git("show", ConsolidationRevision.Revision + ":" + path);
+            string committed = ConsolidationRevision.Git("show", ConsolidationRevision.Revision + ":" + ConsolidationRevision.HistoricalPath(path));
             if (Path.GetFileName(path) is "RequestNewBranchHandler.cs" or "RequestAfterSaleHandler.cs")
             {
                 // 0c7bd829b corrected the assessment-time status in both workflows.

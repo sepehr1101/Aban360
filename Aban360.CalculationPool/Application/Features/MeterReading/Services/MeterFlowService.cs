@@ -485,9 +485,11 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
                 TedKhane = meterReading?.HouseholdNumber ?? 0,
                 TedadMas = meterReading?.DomesticUnit ?? 0,
                 TedadTej = meterReading?.CommercialUnit ?? 0,
-                ZaribFasl = 0,
+                ZaribFasl = (decimal)meterReading.HotSeasonDiscount,
                 NoeVa = meterReading?.BranchTypeId ?? 0,
                 Bodjeh = (decimal)(meterReading?.BoodjeDiscount ?? 0),
+                JavaniDiscount = (decimal)meterReading.JavaniDiscount,
+                AvarezDiscount = (decimal)meterReading.AvarezDiscount,
             };
         }
 
@@ -500,10 +502,12 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
             IEnumerable<NumericDictionary> usageIds = await _t41QueryService.Get();
             IEnumerable<CounterStateCodeDto> counterStateCodes = await _counterStateQueryService.Get(); //todo: change Dto -> NumericDictionary
             ICollection<BillInsertDto> bills = new List<BillInsertDto>();
-            foreach (var b in bedBes)
+            Dictionary<(decimal Town, decimal Radif, decimal Barge), KasrHaDto> discountsByBill =
+                kasrHa.ToDictionary(k => (k.Town, k.Radif, k.Barge));
+            foreach (BedBesCreateDto b in bedBes)
             {
                 MemberInfoGetDto memberInfo = await _commonMemberQueryService.Get(new ZoneIdAndCustomerNumber((int)b.Town, (int)b.Radif));
-                KasrHaDto? discountInfo = kasrHa.Where(k => k.Radif == b.Radif && k.Town == b.Town).FirstOrDefault();
+                discountsByBill.TryGetValue((b.Town, b.Radif, b.Barge), out KasrHaDto? discountInfo);
                 bool isVillageId = (int)b.Town > 140000;
                 BillInsertDto newBill = new()
                 {
@@ -574,7 +578,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
                     ItemOff7 = 0,
                     ItemOff8 = 0,
                     ItemOff9 = 0,
-                    ItemOff10 = 0,
+                    ItemOff10 = (long)(discountInfo?.JavaniDiscount ?? 0),
                     ItemOff11 = (long)(discountInfo?.ZaribFasl ?? 0),
                     ItemOff12 = 0,
                     ItemOff13 = 0,
@@ -582,7 +586,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
                     ItemOff15 = 0,
                     ItemOff16 = (long)(discountInfo?.Bodjeh ?? 0),
                     ItemOff17 = 0,
-                    ItemOff18 = 0,
+                    ItemOff18 = (long)(discountInfo?.AvarezDiscount ?? 0),
                     IsFree = false,
                     VillageId = isVillageId ? b.Town.ToString() : string.Empty,
                     VillageName = isVillageId ? zoneInfo.Title : string.Empty,
@@ -839,7 +843,19 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
 
         private MeterReadingWithAbBahaResultUpdateDto InitialCalculationGetMeterReadingDetail(MeterReadingDetailDataOutputDto readingDetail, AbBahaCalculationDetails abBahaCalc)
         {
-            return new MeterReadingWithAbBahaResultUpdateDto(readingDetail.Id, abBahaCalc.SumItems, abBahaCalc.SumItemsBeforeDiscount, abBahaCalc.DiscountSum, abBahaCalc.Consumption, abBahaCalc.MonthlyConsumption);
+            return new MeterReadingWithAbBahaResultUpdateDto(readingDetail.Id, abBahaCalc.SumItems, abBahaCalc.SumItemsBeforeDiscount, abBahaCalc.DiscountSum, abBahaCalc.Consumption, abBahaCalc.MonthlyConsumption)
+            {
+                AbBahaDiscount = (decimal)abBahaCalc.AbBahaDiscount,
+                HotSeasonDiscount = (decimal)abBahaCalc.HotSeasonDiscount,
+                HotSeasonFazelabDiscount = (decimal)abBahaCalc.HotSeasonFazelabDiscount,
+                FazelabDiscount = (decimal)abBahaCalc.FazelabDiscount,
+                AbonmanAbDiscount = (decimal)abBahaCalc.AbonmanAbDiscount,
+                AbonmanFazelabDiscount = (decimal)abBahaCalc.AbonmanFazelabDiscount,
+                AvarezDiscount = (decimal)abBahaCalc.AvarezDiscount,
+                JavaniDiscount = (decimal)abBahaCalc.JavaniDiscount,
+                BoodjeDiscount = (decimal)abBahaCalc.BoodjeDiscount,
+                MaliatDiscount = (decimal)abBahaCalc.MaliatDiscount,
+            };
         }
 
         private bool InitialCalculationCounterStateValidation(int counterStateCode, int currentNumber, int previousNumber)

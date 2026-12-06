@@ -89,8 +89,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsPartial
                     From [Db70].dbo.BillReturnCause
                     Where 
-                        RemoveDateTime IS NULL /*AND
-                        IsInList=1*/";
+                        RemoveDateTime IS NULL AND
+                        IsInList=1";
         }
         private string GetLastMeterValidQuery()
         {

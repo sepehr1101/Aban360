@@ -14,7 +14,7 @@
     <ProjectReference Include="..\Aban360.Common\Aban360.Common.csproj" />
     <PackageReference Include="FluentValidation" Version="11.10.0" />
     <PackageReference Include="System.Drawing.Common" Version="8.0.5" />
-    <ProjectReference Include="..\Aban360.ClaimPool.Persistence\Aban360.ClaimPool.Persistence.csproj" />
+    <ProjectReference Include="..\Modules\Aban360.ClaimPool\Aban360.ClaimPool.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Http.Features" Version="2.3.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
     <PackageReference Include="FluentMigrator" Version="6.2.0" />

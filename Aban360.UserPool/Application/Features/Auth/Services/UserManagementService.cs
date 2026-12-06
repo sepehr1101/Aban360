@@ -1,5 +1,5 @@
 using Endpoint = Aban360.UserPool.Domain.Features.AceessTree.Entites.Endpoint;
-using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
+using Aban360.Common.Contracts;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Categories.UseragentLog;
@@ -54,9 +54,9 @@ internal sealed class UserManagementService : UserBaseCreateOrUpdateService, IUs
     private readonly IUserClaimQueryService _userClaimsQueryService;
     private readonly IUserRoleQueryService _userRoleQueryService;
     private readonly IValidator<UserUpdateDto> _updateValidator;
-    private readonly IT51QueryService _t51QueryService;
+    private readonly ILegacyZoneLookup _t51QueryService;
     private readonly ILocationTreeAdHoc _locationTreeAdHoc;
-    public UserManagementService(IUserCommandService userCommandService, IUserClaimCommandService userClaimCommandService, IUserRoleCommandService userRoleCommandService, IMapper mapper, IHttpContextAccessor contextAccessor, IZoneCountQueryAddhoc zoneCountQueryAddhoc, IEndpointQueryService endpointQueryService, IRoleQueryService roleQueryService, IValidator<UserCreateDto> userValidator, IUserQueryService userQueryService, IUnitOfWork uow, IUserClaimQueryService userClaimsQueryService, IUserRoleQueryService userRoleQueryService, IValidator<UserUpdateDto> updateAsyncUserValidator, IT51QueryService t51QueryService, ILocationTreeAdHoc locationTreeAdHoc)
+    public UserManagementService(IUserCommandService userCommandService, IUserClaimCommandService userClaimCommandService, IUserRoleCommandService userRoleCommandService, IMapper mapper, IHttpContextAccessor contextAccessor, IZoneCountQueryAddhoc zoneCountQueryAddhoc, IEndpointQueryService endpointQueryService, IRoleQueryService roleQueryService, IValidator<UserCreateDto> userValidator, IUserQueryService userQueryService, IUnitOfWork uow, IUserClaimQueryService userClaimsQueryService, IUserRoleQueryService userRoleQueryService, IValidator<UserUpdateDto> updateAsyncUserValidator, ILegacyZoneLookup t51QueryService, ILocationTreeAdHoc locationTreeAdHoc)
     {
         _userCommandService = userCommandService;
         _userCommandService.NotNull(nameof(userCommandService));

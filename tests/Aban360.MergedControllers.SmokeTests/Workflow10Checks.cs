@@ -183,6 +183,8 @@ static class Workflow10Checks
         var ids=new Dictionary<string,string>();
         text=Regex.Replace(text,@"[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-4[a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}",m=>{if(!ids.ContainsKey(m.Value))ids[m.Value]="generated-id-"+ids.Count;return ids[m.Value];});
         text=Regex.Replace(text,@"(TwoStepCode\\u0022:\\u0022|TempCode\\u0022:\\u0022)(\d{4})(\\u0022)","$1generated-code$3");
+        text = text.Replace("Aban360.Common.Contracts.IKartableStatusQueryService.GetIsKartable(",
+            "Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts.IRequestStatusQueryService.GetIsKartable(", StringComparison.Ordinal);
         // The real T0 service appends one random digit to the isolated provider's seed 17.
         // The range and consistency across response and commands are asserted separately.
         if(feature=="RequestRegistration")

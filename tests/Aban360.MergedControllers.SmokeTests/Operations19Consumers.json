@@ -123,6 +123,6 @@
     "Source": "Aban360.CalculationPool.Application/Features/MeterReading/Handlers/Commands/Creata/Implementations/MeterReadingDetailSendSmsHandler.cs"
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Handler/Commands/Create/Implementations/SetAssessmentResultHandler.cs"
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Handler/Commands/Create/Implementations/SetAssessmentResultHandler.cs"
   }
 ]
