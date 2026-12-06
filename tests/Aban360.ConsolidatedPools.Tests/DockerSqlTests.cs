@@ -147,6 +147,7 @@ internal static class DockerSqlTests
         await VariabOperationDockerSqlTests.RunAsync(database);
         await PreviousReadingDockerSqlTests.RunAsync(database);
         await ClaimPoolDockerSqlTests.RunAsync(database);
+        await MeterReadingDiscountDockerSqlTests.RunAsync(database);
     }
 
     private static async Task RunSqlScriptAsync(string connectionString, string path)

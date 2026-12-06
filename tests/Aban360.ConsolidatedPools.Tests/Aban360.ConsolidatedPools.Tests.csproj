@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Aban360.CalculationPool/Aban360.CalculationPool.csproj" />
     <ProjectReference Include="../../Aban360.CommunicationPool/Aban360.CommunicationPool.csproj" />
     <ProjectReference Include="../../Aban360.InstallationPool/Aban360.InstallationPool.csproj" />
     <ProjectReference Include="../../Aban360.WorkflowPool/Aban360.WorkflowPool.csproj" />

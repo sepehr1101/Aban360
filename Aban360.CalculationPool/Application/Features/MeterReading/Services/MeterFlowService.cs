@@ -454,7 +454,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
 
         private KasrHaDto CalculationConfirmationGerKasrHa(MeterReadingDetailDataOutputDto meterReading, BedBesCreateDto bedBes)
         {
-            return new KasrHaDto()
+            KasrHaDto discount = new()
             {
                 Town = meterReading.ZoneId,
                 IdBedbes = 0,
@@ -490,6 +490,27 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
                 Bodjeh = (decimal)(meterReading?.BoodjeDiscount ?? 0),
                 JavaniDiscount = (decimal)meterReading.JavaniDiscount,
                 AvarezDiscount = (decimal)meterReading.AvarezDiscount,
+            };
+
+            decimal itemizedTotal = discount.AbBaha + discount.FasBaha + discount.AbonAb + discount.AbonFas
+                + discount.Shahrdari + discount.ZaribFasl + discount.Bodjeh + discount.JavaniDiscount + discount.AvarezDiscount;
+            if (itemizedTotal == discount.Baha)
+            {
+                return discount;
+            }
+
+            // قرائت‌های قدیمی ممکن است فقط جمع تخفیف معتبر داشته باشند.
+            return discount with
+            {
+                AbBaha = 0,
+                FasBaha = 0,
+                AbonAb = 0,
+                AbonFas = 0,
+                Shahrdari = 0,
+                ZaribFasl = 0,
+                Bodjeh = 0,
+                JavaniDiscount = 0,
+                AvarezDiscount = 0,
             };
         }
 

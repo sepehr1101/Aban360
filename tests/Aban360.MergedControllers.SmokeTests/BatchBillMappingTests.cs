@@ -63,27 +63,38 @@ public sealed class BatchBillMappingTests
             BoodjeDiscount = 9, MaliatDiscount = 10,
         };
         KasrHaDto firstDiscount = Invoke<KasrHaDto>(service, "CalculationConfirmationGerKasrHa", reading, original);
-        KasrHaDto secondDiscount = firstDiscount with { Barge = second.Barge, AbBaha = 101 };
+        KasrHaDto secondDiscount = firstDiscount with { Barge = second.Barge, AbBaha = 101, Baha = 155 };
         Assert.Equal(55m, firstDiscount.Baha);
         Assert.Equal(7m, firstDiscount.FasBaha);
         Assert.Equal(2m, firstDiscount.ZaribFasl);
 
-        BedBesCreateDto[] regional = [original, second, third];
+        BedBesCreateDto fourth = original with { Barge = 921 };
+        reading.HotSeasonFazelabDiscount = reading.AbonmanFazelabDiscount;
+        KasrHaDto legacyDiscount = Invoke<KasrHaDto>(service, "CalculationConfirmationGerKasrHa", reading, fourth);
+        Assert.Equal(55m, legacyDiscount.Baha);
+        Assert.Equal(0m, legacyDiscount.FasBaha);
+        Assert.Equal(0m, legacyDiscount.AbonFas);
+
+        BedBesCreateDto[] regional = [original, second, third, fourth];
         ICollection<BillInsertDto> baseline = await Invoke<Task<ICollection<BillInsertDto>>>(service,
             "CalculationConfirmationGetBillsInsertDto", regional, Array.Empty<KasrHaDto>());
         ICollection<BillInsertDto> discounted = await Invoke<Task<ICollection<BillInsertDto>>>(service,
-            "CalculationConfirmationGetBillsInsertDto", regional, new[] { secondDiscount, firstDiscount });
+            "CalculationConfirmationGetBillsInsertDto", regional, new[] { secondDiscount, legacyDiscount, firstDiscount });
 
         using RecordingConnection connection = new(new SqlRecording());
         using IDbTransaction transaction = connection.BeginTransaction();
         BillCommandService command = new(connection, transaction);
         using DataTable before = command.ToDataTable(baseline);
         using DataTable after = command.ToDataTable(discounted);
-        Assert.Equal(3, after.Rows.Count);
+        Assert.Equal(4, after.Rows.Count);
         Assert.Equal(new long[] { 1, 7, 5, 6, 10, 0, 0, 0, 0, 8, 2, 0, 0, 0, 0, 9, 0, 7 },
             Enumerable.Range(1, 18).Select(item => (long)after.Rows[0][$"ItemOff{item}"]));
         Assert.Equal(101L, after.Rows[1]["ItemOff1"]);
-        Assert.All(Enumerable.Range(1, 18), item => Assert.Equal(0L, after.Rows[2][$"ItemOff{item}"]));
+        Assert.All(Enumerable.Range(1, 18), item =>
+        {
+            Assert.Equal(0L, after.Rows[2][$"ItemOff{item}"]);
+            Assert.Equal(0L, after.Rows[3][$"ItemOff{item}"]);
+        });
         foreach (string column in Enumerable.Range(1, 18).Select(item => $"Item{item}").Concat(["SumItems", "Payable", "PreDebt"]))
             Assert.Equal(before.Rows.Cast<DataRow>().Select(row => row[column]), after.Rows.Cast<DataRow>().Select(row => row[column]));
 

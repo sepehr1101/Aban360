@@ -41,19 +41,20 @@ public sealed class BillBalanceTransactionTests
         Assert.DoesNotContain(baseline.Report.Commands, command => IsDiscountInsert(command.Sql));
         int discountIndex = discounted.Report.Commands.FindIndex(command => IsDiscountInsert(command.Sql));
         Assert.Equal(1, discountIndex);
-        var discountWrite = Assert.Single(discounted.Report.Commands.Where(command => IsDiscountInsert(command.Sql)));
-        Assert.Equal(17m, discountWrite.Parameters["IdBedbes"]);
-        Assert.Equal(918m, discountWrite.Parameters["Barge"]);
-        Assert.Equal("1405/02/02", discountWrite.Parameters["DateBed"]);
-        Assert.Equal(55m, discountWrite.Parameters["Baha"]);
-        Assert.Equal(1m, discountWrite.Parameters["AbBaha"]);
-        Assert.Equal(7m, discountWrite.Parameters["FasBaha"]);
-        Assert.Equal(2m, discountWrite.Parameters["ZaribFasl"]);
+        Dictionary<string, object> discountParameters =
+            Assert.Single(discounted.Report.Commands, command => IsDiscountInsert(command.Sql)).Parameters;
+        Assert.Equal(17m, discountParameters["IdBedbes"]);
+        Assert.Equal(918m, discountParameters["Barge"]);
+        Assert.Equal("1405/02/02", discountParameters["DateBed"]);
+        Assert.Equal(55m, discountParameters["Baha"]);
+        Assert.Equal(1m, discountParameters["AbBaha"]);
+        Assert.Equal(7m, discountParameters["FasBaha"]);
+        Assert.Equal(2m, discountParameters["ZaribFasl"]);
 
-        var warehouse = discounted.Report.Commands[discountIndex + 1];
-        Assert.Contains("k.Id_bedbes = b.Id", warehouse.Sql);
-        Assert.Equal(8m, warehouse.Parameters["JavaniDiscount"]);
-        Assert.Equal(7m, warehouse.Parameters["AvarezDiscount"]);
+        (string warehouseSql, Dictionary<string, object> warehouseParameters, _) = discounted.Report.Commands[discountIndex + 1];
+        Assert.Contains("k.Id_bedbes = b.Id", warehouseSql);
+        Assert.Equal(8m, warehouseParameters["JavaniDiscount"]);
+        Assert.Equal(7m, warehouseParameters["AvarezDiscount"]);
         Assert.Equal(baseline.Report.Commands[0].Parameters["Baha"], discounted.Report.Commands[0].Parameters["Baha"]);
         Assert.Equal(baseline.Report.Commands[0].Parameters["Pard"], discounted.Report.Commands[0].Parameters["Pard"]);
         Assert.Equal(baseline.Report.Commands[0].Parameters["Jam"], discounted.Report.Commands[0].Parameters["Jam"]);
@@ -79,7 +80,7 @@ public sealed class BillBalanceTransactionTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => Execute(state, operation, discount: IssueDiscount()));
         }
 
-        Assert.Single(state.Report.Commands.Where(command => IsDiscountInsert(command.Sql)));
+        Assert.Single(state.Report.Commands, command => IsDiscountInsert(command.Sql));
         Assert.DoesNotContain(state.Report.Commands, command => IsWarehouseBalance(command.Sql) || IsRegionalBalance(command.Sql));
         Assert.Contains("Rollback", state.Report.Events);
         Assert.False(state.Report.Committed);

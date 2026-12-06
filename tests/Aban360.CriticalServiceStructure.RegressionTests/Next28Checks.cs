@@ -182,6 +182,16 @@ internal static class Next28Checks
                         .Single(assignment => Tokens(assignment.Left) == Tokens(SyntaxFactory.ParseExpression("s.ZaribFasl")));
                     expected = expected.ReplaceNode(season, season.WithRight(SyntaxFactory.ParseExpression(
                         "meterReading.CurrentCounterStateCode is (int)CounterStateCodeEnum.Close or (int)CounterStateCodeEnum.Block ? 0 : (decimal)meterReading.ZaribFasl")));
+                    ClassDeclarationSyntax meterFlow = (ClassDeclarationSyntax)expected;
+                    // Billing discount storage is a reviewed change after the consolidation.
+                    // Keep the historical comparison for signatures and every other method body.
+                    MethodDeclarationSyntax[] reviewedBodies = Read(Folder + "MeterFlowService.DiscountStorage.cs.txt")
+                        .DescendantNodes().OfType<MethodDeclarationSyntax>().ToArray();
+                    expected = meterFlow.ReplaceNodes(
+                        reviewedBodies.Select(reviewed => meterFlow.Members.OfType<MethodDeclarationSyntax>()
+                            .Single(method => method.Identifier.ValueText == reviewed.Identifier.ValueText)),
+                        (method, _) => method.WithBody(reviewedBodies.Single(reviewed =>
+                            reviewed.Identifier.ValueText == method.Identifier.ValueText).Body));
                 }
                 expected = ApplyReviewedPostOnlyActions((ClassDeclarationSyntax)expected);
                 var current = actual.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == cls.Identifier.ValueText);
