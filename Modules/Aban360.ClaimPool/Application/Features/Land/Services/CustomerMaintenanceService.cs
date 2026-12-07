@@ -215,7 +215,7 @@ internal sealed class CustomerMaintenanceService : AbstractBaseConnection, ICust
     {
         await UpdateInputValidate(inputDto, cancellationToken);
         MemberInfoGetDto memberInfo = await UpdateValidateAndGetMemberInfo(appUser, inputDto.BillId, inputDto.Id);
-        MeterInstallationUpdateDto updateDto = new(inputDto.Id, inputDto.ZoneId, inputDto.CustomerNumber, inputDto.BillId, inputDto.MeterInstallationDateJalali, inputDto.SiphonInstallationDateJalali);
+        MeterInstallationUpdateDto updateDto = new(memberInfo.Id, memberInfo.ZoneId, memberInfo.CustomerNumber, memberInfo.BillId, inputDto.MeterInstallationDateJalali, inputDto.SiphonInstallationDateJalali);
         string opLogText = string.Format(OpLogLiterals.MeterInstallationUpdateOpLog, inputDto.BillId);
         await UpdateExecSql(updateDto, appUser, opLogText);
     }
@@ -262,9 +262,8 @@ internal sealed class CustomerMaintenanceService : AbstractBaseConnection, ICust
                 ClientsCommandService clientCommandService = new(connection, transaction);
                 OpLogWithTransactionCommandService opLogCommandService = new(_contextAccessor, connection, transaction);
                 string dbName = GetDbName(updateDto.ZoneId);
-                //string insertToDbName = "Atlas";
-                int rowId = await archMemCommandService.Insert(updateDto, dbName, dbName);
-                await membersCommandService.Update(updateDto, dbName);
+                await membersCommandService.Update(updateDto, dbName, preserveInstallationDates: true);
+                int rowId = await archMemCommandService.Insert(updateDto, dbName, dbName, preserveInstallationDates: true);
                 await clientCommandService.UpdateToDayJalali(zoneIdAndCustomer, updateDto.ToDayDateJalali);
                 await clientCommandService.InsertByArchMemId(rowId, dbName);
                 await opLogCommandService.Insert(opLogText, appUser);
@@ -484,7 +483,7 @@ internal sealed class CustomerMaintenanceService : AbstractBaseConnection, ICust
                 await clientsCommandService.UpdateToDayJalali(zoneIdAndCustomer, updateDto.ToDayDateJalali);
                 await clientsCommandService.InsertByArchMemId(archMemId, dbName);
                 await opLogCommandService.Insert(opLogText, appUser);
-                //transaction.Commit();
+                transaction.Commit();
             }
         }
     }
@@ -553,9 +552,7 @@ internal sealed class CustomerMaintenanceService : AbstractBaseConnection, ICust
             ImprovementOverall = inputDto.ImprovementOverall,
             Premises = inputDto.Premises,
             Operator = ReportLiterals.RayabOperator,
-            SewageInstallationDateJalali = previousSubscription.SiphonInstallationDateJalali, // DateValidation(inputDto.SewageInstallationDateJalali, false),
             SewageRequestDateJalali = previousSubscription.SiphonRequestDateJalali, // DateValidation(inputDto.SewageRequestDateJalali, false),
-            MeterInstallationDateJalali = previousSubscription.MeterInstallationDateJalali, //DateValidation(inputDto.MeterInstallationDateJalali, false),
             MeterRequestDateJalali = previousSubscription.MeterRequestDateJalali, //DateValidation(inputDto.MeterRequestDateJalali, false),
             Siphon100 = inputDto.Siphon100,
             Siphon125 = inputDto.Siphon125,
@@ -569,8 +566,6 @@ internal sealed class CustomerMaintenanceService : AbstractBaseConnection, ICust
             DeletionStateId = inputDto.DeletionStateId,
             BodySerial = inputDto.BodySerial ?? string.Empty,
             CommonSiphon = inputDto.CommonSiphon,
-            MeterRegisterDateJalali = previousSubscription.MeterInstalltionRegisterDateJalali, //DateValidation(inputDto.MeterRegisterDateJalali, false),
-            SewageRegisterDateJalali = previousSubscription.SiphonInstalltionRegisterDateJalali, //DateValidation(inputDto.SewageRegisterDateJalali, false),
             GuildId = inputDto.GuildId
         };
     }

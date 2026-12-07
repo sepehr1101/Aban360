@@ -20,9 +20,9 @@
         public int CommercialImprovement { get; set; }
         public int DomesticImprovement { get; set; }
         public string MeterRequestDateJalali { get; set; }
-        public string MeterInstallationDateJalali { get; set; }
+        public string? MeterInstallationDateJalali { get; set; }
         public string SiphonRequestDateJalali { get; set; }
-        public string SiphonInstallationDateJalali { get; set; }
+        public string? SiphonInstallationDateJalali { get; set; }
         public string Address { get; set; }
         public string HousePlate { get; set; }
         public bool IsSpecial { get; set; }
@@ -36,8 +36,8 @@
         public int CommonSiphon1 { get; set; }
         public int ContractualCapacity { get; set; }
         public string BodySerial { get; set; }
-        public string WaterInstalltionRegistareDate { get; set; }
-        public string SewageInstalltionRegistareDate { get; set; }
+        public string? WaterInstalltionRegistareDate { get; set; }
+        public string? SewageInstalltionRegistareDate { get; set; }
         public string PostalCode { get; set; }
         public string PhoneNumber { get; set; }
         public string MobileNumber { get; set; }

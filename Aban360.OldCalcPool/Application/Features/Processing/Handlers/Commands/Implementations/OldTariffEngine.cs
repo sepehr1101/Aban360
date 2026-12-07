@@ -132,10 +132,20 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.
         }
         public async Task<AbBahaCalculationDetails> Handle(MeterImaginaryInputDto input, CancellationToken cancellationToken)
         {
+            return await CalculateImaginary(input, null, null);
+        }
+
+        internal Task<AbBahaCalculationDetails> ReplayDiscount(MeterImaginaryInputDto input, DateOnly calculationDate, IReadOnlyCollection<int> tagIds)
+        {
+            return CalculateImaginary(input, calculationDate, tagIds);
+        }
+
+        private async Task<AbBahaCalculationDetails> CalculateImaginary(MeterImaginaryInputDto input, DateOnly? calculationDate, IReadOnlyCollection<int>? tagIds)
+        {
             ValidateCounterStateCode(input.CustomerInfo.CounterStateCode, input.MeterPreviousData.CurrentMeterNumber, input.MeterPreviousData.PreviousNumber);
 
             //TODO: direct create object from MeterComparisonBatchWithAggregatedNerkhGetHandler.cs
-            CustomerInfoOutputDto customerInfo = new(input);
+            CustomerInfoOutputDto customerInfo = new(input, calculationDate);
             try
             {
                 MeterInfoOutputDto meterInfo = new()
@@ -146,7 +156,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.
                     CurrentNumber = input.MeterPreviousData.CurrentMeterNumber,
                     CounterStateCode = input.CustomerInfo.CounterStateCode
                 };
-                AbBahaCalculationDetails calculationDetails = await GetCalculationDetails(meterInfo, customerInfo);
+                AbBahaCalculationDetails calculationDetails = await GetCalculationDetails(meterInfo, customerInfo, tagIds);
                 return calculationDetails;
             }
             catch (TariffCalcException e)
@@ -168,14 +178,16 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.
             AbBahaCalculationDetails calculationDetails = await GetCalculationDetailsWithConsumption(meterInfoWithConsumption, customerInfo);
             return calculationDetails;
         }
-        private async Task<AbBahaCalculationDetails> GetCalculationDetails(MeterInfoOutputDto meterInfo, CustomerInfoOutputDto customerInfo)
+        private async Task<AbBahaCalculationDetails> GetCalculationDetails(MeterInfoOutputDto meterInfo, CustomerInfoOutputDto customerInfo, IReadOnlyCollection<int>? tagIds = null)
         {
             ConsumptionInfo consumptionInfo = _consumptionCalculator.GetConsumptionInfo(meterInfo, customerInfo);
             NerkhByConsumptionInputDto nerkhInput = CreateNerkhInput(meterInfo, customerInfo, consumptionInfo);
             ValidatePreviousDate(meterInfo.PreviousDateJalali);
             (IEnumerable<NerkhGetDto>, IEnumerable<AbAzadFormulaDto>, IEnumerable<ZaribGetDto>, int, IEnumerable<NerkhGetDto>) allNerkhAbAbAzad
                 = await _nerkhGetByConsumptionService.GetWithAggregatedNerkh(nerkhInput);
-            AbBahaCalculationDetails result = await GetAbBahaCalculationDetails(allNerkhAbAbAzad.Item1, allNerkhAbAbAzad.Item2, allNerkhAbAbAzad.Item3, meterInfo.CurrentDateJalali, customerInfo, meterInfo, consumptionInfo, allNerkhAbAbAzad.Item5);
+            // محاسبه مقدار CalcVaj را روی نرخ می‌نویسد. بازسازی قبض از نسخهٔ جداگانه استفاده می‌کند.
+            IEnumerable<NerkhGetDto> rates = tagIds is null ? allNerkhAbAbAzad.Item1 : allNerkhAbAbAzad.Item1.Select(rate => rate with { }).ToArray();
+            AbBahaCalculationDetails result = await GetAbBahaCalculationDetails(rates, allNerkhAbAbAzad.Item2, allNerkhAbAbAzad.Item3, meterInfo.CurrentDateJalali, customerInfo, meterInfo, consumptionInfo, allNerkhAbAbAzad.Item5, tagIds);
             return result;
         }
 
@@ -200,7 +212,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.
                 _currentDate: meterInfo.CurrentDateJalali,
                 _average: consumptionInfo.MonthlyAverageConsumption);
         }
-        private async Task<AbBahaCalculationDetails> GetAbBahaCalculationDetails(IEnumerable<NerkhGetDto> allNerkh, IEnumerable<AbAzadFormulaDto> abAzad, IEnumerable<ZaribGetDto> zarib, string currentDateJalali, CustomerInfoOutputDto customerInfo, MeterInfoOutputDto meterInfo, ConsumptionInfo consumptionInfo, IEnumerable<NerkhGetDto> nerkh1403)
+        private async Task<AbBahaCalculationDetails> GetAbBahaCalculationDetails(IEnumerable<NerkhGetDto> allNerkh, IEnumerable<AbAzadFormulaDto> abAzad, IEnumerable<ZaribGetDto> zarib, string currentDateJalali, CustomerInfoOutputDto customerInfo, MeterInfoOutputDto meterInfo, ConsumptionInfo consumptionInfo, IEnumerable<NerkhGetDto> nerkh1403, IReadOnlyCollection<int>? historicalTagIds = null)
         {
             Stopwatch stopWatch = new Stopwatch();
             stopWatch.Start();
@@ -211,7 +223,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.
             double sumAbBahaDiscount = 0, sumFazelabDiscount = 0, sumHotSeasonAbDiscount = 0, sumHotSeasonFazelabDiscount = 0,
                    sumAvarezDiscount = 0, sumJavaniDiscount = 0, sumBoodjeDiscount = 0;
             double sumJavaniAmount = 0; double multiplier = 0;
-            IEnumerable<int> tags = await _tagService.GetIdsByBillId(customerInfo.BillId.Trim());
+            IEnumerable<int> tags = historicalTagIds ?? await _tagService.GetIdsByBillId(customerInfo.BillId.Trim());
             Table1GetDto table1 = await _table1QueryService.GetByTown(customerInfo.ZoneId);
             foreach (var nerkhItem in allNerkh)
             {

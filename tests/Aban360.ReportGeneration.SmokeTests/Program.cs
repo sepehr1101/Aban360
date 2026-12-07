@@ -144,7 +144,11 @@ public sealed class ExistingScenariosTests
                 DomesticCount = 2,
                 CommercialCount = 0,
                 OtherCount = 4,
-                ContractualCapacity = 125
+                ContractualCapacity = 125,
+                Address = "خیابان بهار",
+                ReadingNumber = "000123",
+                MobileNumber = "09121234567",
+                PhoneNumber = "02112345678"
             };
             using System.Text.Json.JsonDocument meterLifeJson = System.Text.Json.JsonDocument.Parse(
                 System.Text.Json.JsonSerializer.Serialize(meterLifeRow, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
@@ -163,6 +167,11 @@ public sealed class ExistingScenariosTests
                 && Convert.ToInt32(meterLifeExcel["تعداد سایر واحدها"]) == 4
                 && Convert.ToInt32(meterLifeExcel["ظرفیت قراردادی"]) == 125,
                 "Meter life Excel includes numeric values under the four Persian headers");
+            Check(Equals(meterLifeExcel["آدرس"], meterLifeRow.Address)
+                && Equals(meterLifeExcel["شماره اشتراک"], meterLifeRow.ReadingNumber)
+                && Equals(meterLifeExcel["شماره موبایل"], meterLifeRow.MobileNumber)
+                && Equals(meterLifeExcel["شماره تلفن"], meterLifeRow.PhoneNumber),
+                "Meter life Excel preserves contact values and leading zeros under Persian headers");
 
             var downloadHandler = Proxy.For<IServerReportsService>((_, _) => Task.FromResult(
                 new ServerReportsGetFilePathDto { Id = report.Id, ReportPath = report.ReportPath! }));

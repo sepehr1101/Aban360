@@ -11,9 +11,7 @@ namespace Aban360.Api.Extensions
         const int _collectBillsHour = 17;
         internal static void AddCronjobs(this IConfiguration configuration)
         {
-            /*RemoveOldReports(configuration);
             FillMeterLife();
-            CollectBills();*/
         }
         private static void RemoveOldReports(IConfiguration configuration)
         {

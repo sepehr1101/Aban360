@@ -35,9 +35,9 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                 throw new InvalidCustomerCommandException(ClaimLiteral.ExceptionLiterals.InvalidUpdateMoshtrakin);
             }
         }
-        public async Task Update(CustomerUpdateDto updateDto, string dbName)
+        public async Task Update(CustomerUpdateDto updateDto, string dbName, bool preserveInstallationDates = false)
         {
-            string command = GetUpdateCommand(dbName);
+            string command = GetUpdateCommand(dbName, preserveInstallationDates);
             int recordCount = await _sqlConnection.ExecuteAsync(command, updateDto, _dbTransaction);
             if (recordCount <= 0)
             {
@@ -110,7 +110,15 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
         public async Task Update(MeterInstallationUpdateDto updateDto, string dbName)
         {
             string command = GetUpdateMeterInstallationDateCommand(dbName);
-            int recordCount = await _sqlConnection.ExecuteAsync(command, updateDto, _dbTransaction);
+            int recordCount;
+            try
+            {
+                recordCount = await _sqlConnection.ExecuteScalarAsync<int>(command, updateDto, _dbTransaction);
+            }
+            catch (SqlException exception) when (exception.Number == 51031)
+            {
+                throw new InvalidCustomerCommandException("پس از صدور قبض، تغییر یا حذف تاریخ نصب آب مجاز نیست.");
+            }
             if (recordCount <= 0)
             {
                 throw new InvalidCustomerCommandException(ClaimLiteral.ExceptionLiterals.InvalidUpdateMoshtrakin);
@@ -240,8 +248,11 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                             @SewageRegisterDateJalali, @GuildId
                         );";
         }
-        private string GetUpdateCommand(string dbName)
+        private string GetUpdateCommand(string dbName, bool preserveInstallationDates)
         {
+            string installationDates = preserveInstallationDates ? string.Empty :
+                "inst_ab=@MeterInstallationDateJalali, inst_fas=@SewageInstallationDateJalali, " +
+                "G_inst_ab=@MeterRegisterDateJalali, G_inst_fas=@SewageRegisterDateJalali,";
             return @$"UPDATE [{dbName}].dbo.members
                      SET 
                         eshtrak=@ReadingNumber,
@@ -259,9 +270,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
 	                    aian_mas=@ImprovementDomestic,
 	                    aian_tej=@ImprovementCommertial,
 	                    ask_ab=@MeterRequestDateJalali,
-	                    inst_ab=@MeterInstallationDateJalali,
 	                    ask_fas=@SewageRequestDateJalali,
-	                    inst_fas=@SewageInstallationDateJalali,
 	                    address=@Address,
 	                    pelak=@Plaque,
 	                    edareh_k=@IsSpecial,
@@ -290,8 +299,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
 						hasf=@DeletionStateId,
 						serial_co=@BodySerial,
 						sif_mosh_1=@CommonSiphon,
-						G_inst_ab=@MeterRegisterDateJalali,
-						G_inst_fas=@SewageRegisterDateJalali,
+						{installationDates}
 						Senf=@GuildId
                      WHERE 
                         id=@id AND
@@ -417,17 +425,43 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
         }
         private string GetUpdateMeterInstallationDateCommand(string dbName)
         {
-            return @$"UPDATE [{dbName}].dbo.members
+            return @$"DECLARE @changeWater bit = 0;
+                     IF @MeterInstallationDateJalali IS NOT NULL
+                     BEGIN
+                         DECLARE @waterPhysical varchar(10), @waterRegistration varchar(10);
+                         SELECT @waterPhysical = inst_ab, @waterRegistration = G_inst_ab
+                         FROM [{dbName}].dbo.members WITH (UPDLOCK, HOLDLOCK)
+                         WHERE id=@id AND TRIM(bill_id)=@billId AND town=@zoneId AND radif=@customerNumber;
+
+                         IF EXISTS (SELECT 1 FROM [{dbName}].dbo.bed_bes WITH (HOLDLOCK)
+                                    WHERE town=@zoneId AND radif=@customerNumber AND ghabs IN ('1', '2'))
+                            OR EXISTS (SELECT 1 FROM [{dbName}].dbo.Hbedbes WITH (HOLDLOCK)
+                                       WHERE town=@zoneId AND radif=@customerNumber AND ghabs IN ('1', '2'))
+                         BEGIN
+                             IF ISNULL(@waterPhysical, '') <> @MeterInstallationDateJalali
+                                OR (@MeterInstallationDateJalali = '' AND ISNULL(@waterRegistration, '') <> '')
+                                 THROW 51031, 'Water installation date is locked after billing.', 1;
+                         END
+                         ELSE
+                             SET @changeWater = 1;
+                     END;
+
+                     UPDATE [{dbName}].dbo.members
                      SET 
-                        G_inst_ab=@MeterInstallationDateJalali,
-                        G_inst_fas =@SiphonInstallationDateJalali,
+                        inst_ab=CASE WHEN @changeWater=1 THEN @MeterInstallationDateJalali ELSE inst_ab END,
+                        G_inst_ab=CASE WHEN @changeWater=0 THEN G_inst_ab
+                                       WHEN @MeterInstallationDateJalali='' THEN '' ELSE @ToDayDateJalali END,
+                        inst_fas=COALESCE(@SiphonInstallationDateJalali, inst_fas),
+                        G_inst_fas=CASE WHEN @SiphonInstallationDateJalali IS NULL THEN G_inst_fas
+                                        WHEN @SiphonInstallationDateJalali='' THEN '' ELSE @ToDayDateJalali END,
 	                    date_sabt=@ToDayDateJalali,	
 	                    operator={ReportLiterals.RayabOperator}
                      WHERE 
                         id=@id AND
 						TRIM(bill_id)=@billId AND
 						town=@zoneId AND
-						radif=@customerNumber ";
+						radif=@customerNumber;
+                     SELECT @@ROWCOUNT;";
         }
         private string GetUpdateBedBesCommand(string dbName)
         {

@@ -23,6 +23,7 @@
     <ProjectReference Include="..\Aban360.UserPool\Aban360.UserPool.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Aban360.ConsolidatedPools.Tests" />
     <None Update="Persistence\DbSeeder\DataScript\BillReturnCause.sql;Persistence\DbSeeder\DataScript\VirtualCategory.sql"
           Link="DbSeeder\DataScript\%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
     <None Update="Persistence\Scripts\S.sql;Persistence\Scripts\Zarib_1404_09_09.sql"

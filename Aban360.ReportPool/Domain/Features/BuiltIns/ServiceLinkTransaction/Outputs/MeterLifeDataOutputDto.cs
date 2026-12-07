@@ -17,5 +17,9 @@
         public int? CommercialCount { get; set; }
         public int? OtherCount { get; set; }
         public int? ContractualCapacity { get; set; }
+        public string? Address { get; set; }
+        public string? ReadingNumber { get; set; }
+        public string? MobileNumber { get; set; }
+        public string? PhoneNumber { get; set; }
     }
 }

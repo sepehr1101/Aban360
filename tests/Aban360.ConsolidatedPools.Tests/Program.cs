@@ -133,6 +133,7 @@ internal static class Program
             "Installation seed SQL was not copied to its runtime path.");
         Console.WriteLine("PASS: six assemblies, migration identities, host DI boundaries, scoped services, validation, EF models and seed assets.");
         await TaxPoolChecks.RunAsync();
+        DiscountRepairTests.Run();
 
         if (args is ["--docker-sql"])
             await DockerSqlTests.RunAsync();

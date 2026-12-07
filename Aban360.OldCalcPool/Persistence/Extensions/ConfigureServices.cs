@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Scrutor;
+using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementations;
 using System.Reflection;
 
 namespace Aban360.OldCalcPool.Persistence.Extensions
@@ -16,6 +17,7 @@ namespace Aban360.OldCalcPool.Persistence.Extensions
                     .UsingRegistrationStrategy(RegistrationStrategy.Append)
                     .AsImplementedInterfaces()
                     .WithScopedLifetime());
+            services.AddScoped<DiscountRepairStore>();
         }
     }
 }

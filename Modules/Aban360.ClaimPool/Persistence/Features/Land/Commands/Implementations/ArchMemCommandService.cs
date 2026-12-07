@@ -33,9 +33,9 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
 
             return insertResultId.Value;
         }
-        public async Task<int> Insert(CustomerUpdateDto updateDto, string fromDbName, string insertToDbName)
+        public async Task<int> Insert(CustomerUpdateDto updateDto, string fromDbName, string insertToDbName, bool preserveInstallationDates = false)
         {
-            string command = GetInsertByPreviousRecordQuery(fromDbName, insertToDbName);
+            string command = GetInsertByPreviousRecordQuery(fromDbName, insertToDbName, preserveInstallationDates);
             int? insertResultId = await _sqlConnection.QueryFirstOrDefaultAsync<int>(command, updateDto, _dbTransaction);
             if (insertResultId is null || insertResultId <= 0)
             {
@@ -194,8 +194,13 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
 
                     SELECT CAST(SCOPE_IDENTITY() AS INT)";
         }
-        private string GetInsertByPreviousRecordQuery(string fromDbName, string insertToDbName)
+        private string GetInsertByPreviousRecordQuery(string fromDbName, string insertToDbName, bool preserveInstallationDates)
         {
+            string waterPhysical = preserveInstallationDates ? "installation.WaterPhysical" : "@MeterInstallationDateJalali";
+            string sewagePhysical = preserveInstallationDates ? "installation.SewagePhysical" : "@SewageInstallationDateJalali";
+            string waterRegistration = preserveInstallationDates ? "installation.WaterRegistration" : "@MeterRegisterDateJalali";
+            string sewageRegistration = preserveInstallationDates ? "installation.SewageRegistration" : "@SewageRegisterDateJalali";
+            string installationSource = preserveInstallationDates ? GetCurrentInstallationDatesSource(fromDbName) : string.Empty;
             return @$";With cte as
                     (
                     	Select Top 1 *
@@ -218,13 +223,14 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     SELECT 
                          town, radif, ' ' AS par_no, @ReadingNumber, @FirstName, @SurName, @FatherName, @MeterDiameterId, @UsageSellId,
                         @OtherUnit, @DomesticUnit, @HouseholdNumber, @CommertialUnit, @ToDayDateJalali, @Premises, @ImprovementOverall, @ImprovementDomestic,
-                        @ImprovementCommertial, @MeterRequestDateJalali, @MeterInstallationDateJalali, @SewageRequestDateJalali, @SewageInstallationDateJalali, @Address, @Plaque, bed_bes, @IsSpecial,
+                        @ImprovementCommertial, @MeterRequestDateJalali, {waterPhysical}, @SewageRequestDateJalali, {sewagePhysical}, @Address, @Plaque, bed_bes, @IsSpecial,
                         @DeletionStateId, n_ab, n_faz, @BranchTypeId, @MainSiphon, @Siphon100, @Siphon125, @Siphon150, @Siphon200, @CommonSiphon,
-                        @ContractualCapacity, @UsageConsumptionId, @BodySerial, @MeterRegisterDateJalali, @SewageRegisterDateJalali,  @operator, @ToDayDateJalali AS date_roz, @PostalCode,
+                        @ContractualCapacity, @UsageConsumptionId, @BodySerial, {waterRegistration}, {sewageRegistration},  @operator, @ToDayDateJalali AS date_roz, @PostalCode,
                         @PhoneNumber, @MobileNumber, @NationalCode, oRadif, @Siphon5, @Siphon6, @Siphon7, @Siphon8, bill_id, MOJAVZ,
                          c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                         tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_sabt, @EmptyUnit, @GuildId, @HouseholdDateJalali--,@x,@y,@ToDayDateJalaliWithFragmentYear
                     FROM cte m
+                    {installationSource}
                     WHERE 
                         m.town=@zoneId AND
                     	m.radif=@customerNumber 
@@ -551,18 +557,29 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                         SELECT 
                             town, radif, par_no, eshtrak, name, family, father_nam, enshab, cod_enshab,
                     	    tedad_vahd, tedad_mas, ted_khane, tedad_tej, date_sabt, arse, aian, aian_mas,
-                    	    aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
+                            aian_tej, ask_ab, installation.WaterPhysical, ask_fas, installation.SewagePhysical, address, pelak, bed_bes, edareh_k,
                     	    hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
-                    	    fix_mas, group1, serial_co, @MeterInstallationDateJalali, @SiphonInstallationDateJalali, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
+                            fix_mas, group1, serial_co, installation.WaterRegistration, installation.SewageRegistration, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
                     	    PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
                     	    c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	    tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS,
                         FROM cte m
+                        {GetCurrentInstallationDatesSource(dbName)}
                         WHERE 
                             m.town=@zoneId AND
                     	    m.radif=@customerNumber 
 
                         SELECT CAST(SCOPE_IDENTITY() AS INT)";
+        }
+        private static string GetCurrentInstallationDatesSource(string dbName)
+        {
+            return @$"CROSS APPLY (
+                        SELECT currentMember.inst_ab AS WaterPhysical, currentMember.inst_fas AS SewagePhysical,
+                               currentMember.G_inst_ab AS WaterRegistration, currentMember.G_inst_fas AS SewageRegistration
+                        FROM [{dbName}].dbo.members currentMember
+                        WHERE currentMember.id=@id AND TRIM(currentMember.bill_id)=@billId
+                          AND currentMember.town=m.town AND currentMember.radif=m.radif
+                    ) installation";
         }
         private string GetInsertEmptyUnitQuery(string dbName)
         {

@@ -109,6 +109,10 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
             table.Columns.Add(nameof(MeterLifeCalculationOutputDto.CommercialCount), typeof(int));
             table.Columns.Add(nameof(MeterLifeCalculationOutputDto.OtherCount), typeof(int));
             table.Columns.Add(nameof(MeterLifeCalculationOutputDto.ContractualCapacity), typeof(int));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.Address), typeof(string));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.ReadingNumber), typeof(string));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.MobileNumber), typeof(string));
+            table.Columns.Add(nameof(MeterLifeCalculationOutputDto.PhoneNumber), typeof(string));
 
             foreach (MeterLifeCalculationOutputDto x in input)
             {
@@ -118,7 +122,8 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                     x.BranchTypeId, x.UsageId, x.UsageTitle,
                     x.LifeInDay, x.LifeText,
                     x.WaterDiameterId, x.WaterDiameterTitle,
-                    x.DomesticCount, x.CommercialCount, x.OtherCount, x.ContractualCapacity
+                    x.DomesticCount, x.CommercialCount, x.OtherCount, x.ContractualCapacity,
+                    x.Address, x.ReadingNumber, x.MobileNumber, x.PhoneNumber
                 );
             }
 
@@ -142,7 +147,11 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                         c.DomesticCount,
                         c.CommercialCount,
                         c.OtherCount,
-                        c.ContractCapacity AS ContractualCapacity
+                        c.ContractCapacity AS ContractualCapacity,
+                        TRIM(c.Address) AS Address,
+                        TRIM(c.ReadingNumber) AS ReadingNumber,
+                        TRIM(c.MobileNo) AS MobileNumber,
+                        TRIM(c.PhoneNo) AS PhoneNumber
                     FROM CustomerWarehouse.dbo.Clients c
                     OUTER APPLY
                     (
@@ -159,7 +168,10 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
         }
         private string GetFromMeterLifeQuery()
         {
-            return @"Select m.*
+            return @"Select m.ZoneId, m.ZoneTitle, m.CustomerNumber, m.BillId, m.BranchTypeId,
+                           m.UsageId, m.UsageTitle, m.LifeInDay, m.LifeText, m.WaterDiameterId, m.WaterDiameterTitle,
+                           m.DomesticCount, m.CommercialCount, m.OtherCount, m.ContractualCapacity,
+                           m.Address, m.ReadingNumber, m.MobileNumber, m.PhoneNumber
                     From CustomerWarehouse.dbo.MeterLife m
                     Where 
                     	m.ZoneId IN @zoneIds AND

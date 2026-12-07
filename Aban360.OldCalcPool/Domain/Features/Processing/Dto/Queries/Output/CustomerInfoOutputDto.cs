@@ -46,7 +46,7 @@ namespace Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output
                 {
                     return 0;
                 }
-                if (householdDateTmp.Value.AddYears(1) < DateOnly.FromDateTime(DateAndTime.Now))
+                if (householdDateTmp.Value.AddYears(1) < (HouseholdReferenceDate ?? DateOnly.FromDateTime(DateAndTime.Now)))
                 {
                     return 0;
                 }
@@ -63,6 +63,7 @@ namespace Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output
         public int ContractualCapacity { get; set; }
         public int HouseholdNumber { get; set; }
         public string? HouseholdDate { get; set; }
+        internal DateOnly? HouseholdReferenceDate { get; }
         public string ReadingNumber { get; set; }=default!;
         public string? VillageId { get; set; }
         public bool IsSpecial { get; set; }
@@ -73,8 +74,13 @@ namespace Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output
         {
             
         }
-        public CustomerInfoOutputDto(MeterImaginaryInputDto input)
+        public CustomerInfoOutputDto(MeterImaginaryInputDto input) : this(input, null)
         {
+        }
+
+        internal CustomerInfoOutputDto(MeterImaginaryInputDto input, DateOnly? householdReferenceDate)
+        {
+            HouseholdReferenceDate = householdReferenceDate;
             int tmpHouseholdNumber = input.CustomerInfo.HouseholdNumber ?? 0;
             DateOnly? householdDateTmp = input.CustomerInfo.HouseholdDate.ToGregorianDateOnly();
             bool isHouseholdDateCorrect = householdDateTmp.HasValue;
@@ -95,7 +101,7 @@ namespace Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output
             HouseholdDate = input.CustomerInfo.HouseholdDate;
             if (tmpHouseholdNumber > 0 &&
                isHouseholdDateCorrect &&
-               householdDateTmp.Value.AddYears(1) >= DateOnly.FromDateTime(DateAndTime.Now))
+               householdDateTmp.Value.AddYears(1) >= (householdReferenceDate ?? DateOnly.FromDateTime(DateAndTime.Now)))
             {
                 HouseholdNumber = tmpHouseholdNumber;
             }

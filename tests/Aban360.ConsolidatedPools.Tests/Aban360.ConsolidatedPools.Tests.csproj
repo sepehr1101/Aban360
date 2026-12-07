@@ -20,5 +20,7 @@
           Link="Atlas/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Aban360.CommunicationPool/Persistence/Migrations/Manual/001_HubEventPresence_Aban360.sql"
           Link="HubEventPresence.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Atlas/003_DiscountRepair.sql"
+          Link="Atlas/003_DiscountRepair.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
