@@ -10,14 +10,14 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
 {
     public class RealmController : BaseController
     {
-        private readonly IEstateSummeryQueryService _c0_estateSummeryQueryService;
-        private readonly IFlatSummeryQueryService _c1_flatSummeryQueryService;
-        public RealmController(IEstateSummeryQueryService c0_estateSummeryQueryService, IFlatSummeryQueryService c1_flatSummeryQueryService)
+        private readonly IEstateSummeryQueryService _estateSummeryQueryService;
+        private readonly IFlatSummeryQueryService _flatSummeryQueryService;
+        public RealmController(IEstateSummeryQueryService estateSummeryQueryService, IFlatSummeryQueryService flatSummeryQueryService)
         {
-            _c0_estateSummeryQueryService = c0_estateSummeryQueryService;
-            _c0_estateSummeryQueryService.NotNull(nameof(c0_estateSummeryQueryService));
-            _c1_flatSummeryQueryService = c1_flatSummeryQueryService;
-            _c1_flatSummeryQueryService.NotNull(nameof(c1_flatSummeryQueryService));
+            _estateSummeryQueryService = estateSummeryQueryService;
+            _estateSummeryQueryService.NotNull(nameof(estateSummeryQueryService));
+            _flatSummeryQueryService = flatSummeryQueryService;
+            _flatSummeryQueryService.NotNull(nameof(flatSummeryQueryService));
         }
 
         [HttpPost]
@@ -26,7 +26,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
         [ActionName("Get")]
         public async Task<IActionResult> GetFromRealmEstateSummeryInfo([FromBody] SearchInput searchInput)
         {
-            IEnumerable<ResultEstateDto> summary = await _c0_estateSummeryQueryService.GetSummery(searchInput.Input);
+            IEnumerable<ResultEstateDto> summary = await _estateSummeryQueryService.GetSummery(searchInput.Input);
             return Ok(summary);
         }
 
@@ -36,7 +36,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
         [ActionName("Get")]
         public async Task<IActionResult> GetFromRealmFlatSummeryInfo([FromBody] SearchInput searchInput)
         {
-            IEnumerable<ResultFlatDto> summary = await _c1_flatSummeryQueryService.GetInfo(searchInput.Input);
+            IEnumerable<ResultFlatDto> summary = await _flatSummeryQueryService.GetInfo(searchInput.Input);
             return Ok(summary);
         }
     }

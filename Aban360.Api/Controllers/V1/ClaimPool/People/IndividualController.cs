@@ -18,18 +18,18 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.People
     {
         private readonly IUnitOfWork _uow;
         private readonly IIndividualService _service;
-        private readonly IIndividualsInfoGetHandler _c1_individualsSummaryInfoGetHandler;
-        private readonly IIndividualSummeryQueryService _c2_individualSummeryQueryService;
-        public IndividualController(IUnitOfWork uow, IIndividualService service, IIndividualsInfoGetHandler c1_individualsSummaryInfoGetHandler, IIndividualSummeryQueryService c2_individualSummeryQueryService)
+        private readonly IIndividualsInfoGetHandler _individualsSummaryInfoGetHandler;
+        private readonly IIndividualSummeryQueryService _individualSummeryQueryService;
+        public IndividualController(IUnitOfWork uow, IIndividualService service, IIndividualsInfoGetHandler individualsSummaryInfoGetHandler, IIndividualSummeryQueryService individualSummeryQueryService)
         {
             uow.NotNull(nameof(uow));
             _uow = uow;
             service.NotNull(nameof(service));
             _service = service;
-            c1_individualsSummaryInfoGetHandler.NotNull(nameof(c1_individualsSummaryInfoGetHandler));
-            _c1_individualsSummaryInfoGetHandler = c1_individualsSummaryInfoGetHandler;
-            c2_individualSummeryQueryService.NotNull(nameof(c2_individualSummeryQueryService));
-            _c2_individualSummeryQueryService = c2_individualSummeryQueryService;
+            individualsSummaryInfoGetHandler.NotNull(nameof(individualsSummaryInfoGetHandler));
+            _individualsSummaryInfoGetHandler = individualsSummaryInfoGetHandler;
+            individualSummeryQueryService.NotNull(nameof(individualSummeryQueryService));
+            _individualSummeryQueryService = individualSummeryQueryService;
         }
 
         [HttpPost]
@@ -87,7 +87,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.People
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<IndividualsInfoDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Info([FromBody] SearchInput searchInput, CancellationToken cancellationToken)
         {
-            IEnumerable<IndividualsInfoDto> summary = await _c1_individualsSummaryInfoGetHandler.Handle(searchInput.Input, cancellationToken);
+            IEnumerable<IndividualsInfoDto> summary = await _individualsSummaryInfoGetHandler.Handle(searchInput.Input, cancellationToken);
             return Ok(summary);
         }
 
@@ -96,7 +96,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.People
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<IndividualSummaryDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> OwnerShipSummary([FromBody] SearchInput searchInput)
         {
-            IEnumerable<IndividualSummaryDto> summary = await _c2_individualSummeryQueryService.GetOwnerShipSummery(searchInput.Input, (short)IndividualEstateRelationTypeEnum.OwnerShip);
+            IEnumerable<IndividualSummaryDto> summary = await _individualSummeryQueryService.GetOwnerShipSummery(searchInput.Input, (short)IndividualEstateRelationTypeEnum.OwnerShip);
             return Ok(summary);
         }
 
@@ -105,7 +105,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.People
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<IndividualSummaryDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> StakeHolderSummary([FromBody] SearchInput searchInput)
         {
-            IEnumerable<IndividualSummaryDto> summary = await _c2_individualSummeryQueryService.GetStakeHolderSummery(searchInput.Input, (short)IndividualEstateRelationTypeEnum.OwnerShip);
+            IEnumerable<IndividualSummaryDto> summary = await _individualSummeryQueryService.GetStakeHolderSummery(searchInput.Input, (short)IndividualEstateRelationTypeEnum.OwnerShip);
             return Ok(summary);
         }
     }

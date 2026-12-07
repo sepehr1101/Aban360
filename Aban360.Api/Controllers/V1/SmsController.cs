@@ -13,14 +13,14 @@ namespace Aban360.Api.Controllers.V1
 {
     public class SmsController : BaseController
     {
-        private readonly ISmsOldHandler _c0_sendSms;
-        private readonly IReceivedSmdByPaigingHandler _c1_receivedSmdByPaigingHandler;
-        public SmsController(ISmsOldHandler c0_sendSms, IReceivedSmdByPaigingHandler c1_receivedSmdByPaigingHandler)
+        private readonly ISmsOldHandler _sendSms;
+        private readonly IReceivedSmdByPaigingHandler _receivedSmdByPaigingHandler;
+        public SmsController(ISmsOldHandler sendSms, IReceivedSmdByPaigingHandler receivedSmdByPaigingHandler)
         {
-            _c0_sendSms = c0_sendSms;
-            _c0_sendSms.NotNull(nameof(c0_sendSms));
-            _c1_receivedSmdByPaigingHandler = c1_receivedSmdByPaigingHandler;
-            _c1_receivedSmdByPaigingHandler.NotNull(nameof(c1_receivedSmdByPaigingHandler));
+            _sendSms = sendSms;
+            _sendSms.NotNull(nameof(sendSms));
+            _receivedSmdByPaigingHandler = receivedSmdByPaigingHandler;
+            _receivedSmdByPaigingHandler.NotNull(nameof(receivedSmdByPaigingHandler));
         }
 
         [HttpPost]
@@ -34,7 +34,7 @@ namespace Aban360.Api.Controllers.V1
                 new SendSmsDataDto(":) پیام تست ابفا", "09135742556", "10018315", "4050600", Guid.Empty),
                 new SendSmsDataDto("^_^ پیام تست ابفا", "09391294911", "1100200010", "7080900", Guid.Empty),
             };
-            await _c0_sendSms.Send(data);
+            await _sendSms.Send(data);
             return Ok(data);
         }
 
@@ -43,7 +43,7 @@ namespace Aban360.Api.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<ReceivedSmsHeaderOutputDto, ReceivedSmsDataOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetReceivedSmsByPaiginationRaw([FromBody] ReceivedSmsInputDto inputDto, CancellationToken cancellationToken)
         {
-            ReportOutput<ReceivedSmsHeaderOutputDto, ReceivedSmsDataOutputDto> result = await _c1_receivedSmdByPaigingHandler.Handle(inputDto, cancellationToken);
+            ReportOutput<ReceivedSmsHeaderOutputDto, ReceivedSmsDataOutputDto> result = await _receivedSmdByPaigingHandler.Handle(inputDto, cancellationToken);
             return Ok(result);
         }
 
@@ -53,7 +53,7 @@ namespace Aban360.Api.Controllers.V1
         public async Task<IActionResult> GetReceivedSmsByPaiginationSti([FromBody] ReceivedSmsInputDto inputDto, CancellationToken cancellationToken)
         {
             int reportCode = 2060;
-            ReportOutput<ReceivedSmsHeaderOutputDto, ReceivedSmsDataOutputDto> result = await _c1_receivedSmdByPaigingHandler.Handle(inputDto, cancellationToken);
+            ReportOutput<ReceivedSmsHeaderOutputDto, ReceivedSmsDataOutputDto> result = await _receivedSmdByPaigingHandler.Handle(inputDto, cancellationToken);
             JsonReportId reportId = await JsonOperation.ExportToJson(result, cancellationToken, reportCode);
             return Ok(reportId);
         }

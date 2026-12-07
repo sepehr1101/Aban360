@@ -15,20 +15,20 @@ namespace Aban360.Api.Controllers.V1.TaxPool.MaaherTSP
 {
     public class TaxController : BaseController
     {
-        private readonly INewListCreateHandler _c0_sentInvoiceHandler;
-        private readonly ISentInvoiceHandler _c1_sentInvoiceHandler;
+        private readonly INewListCreateHandler _newListCreateHandler;
+        private readonly ISentInvoiceHandler _sentInvoiceHandler;
         private readonly IMaaherInvoiceQueriesService _maaherInvoiceQueriesService;
-        private readonly IReportGenerator _c2_reportGenerator;
-        public TaxController(INewListCreateHandler c0_sentInvoiceHandler, ISentInvoiceHandler c1_sentInvoiceHandler, IMaaherInvoiceQueriesService maaherInvoiceQueriesService, IReportGenerator c2_reportGenerator)
+        private readonly IReportGenerator _reportGenerator;
+        public TaxController(INewListCreateHandler newListCreateHandler, ISentInvoiceHandler sentInvoiceHandler, IMaaherInvoiceQueriesService maaherInvoiceQueriesService, IReportGenerator reportGenerator)
         {
-            _c0_sentInvoiceHandler = c0_sentInvoiceHandler;
-            _c0_sentInvoiceHandler.NotNull(nameof(c0_sentInvoiceHandler));
-            _c1_sentInvoiceHandler = c1_sentInvoiceHandler;
-            _c1_sentInvoiceHandler.NotNull(nameof(c1_sentInvoiceHandler));
+            _newListCreateHandler = newListCreateHandler;
+            _newListCreateHandler.NotNull(nameof(newListCreateHandler));
+            _sentInvoiceHandler = sentInvoiceHandler;
+            _sentInvoiceHandler.NotNull(nameof(sentInvoiceHandler));
             _maaherInvoiceQueriesService = maaherInvoiceQueriesService;
             _maaherInvoiceQueriesService.NotNull(nameof(maaherInvoiceQueriesService));
-            _c2_reportGenerator = c2_reportGenerator;
-            _c2_reportGenerator.NotNull(nameof(c2_reportGenerator));
+            _reportGenerator = reportGenerator;
+            _reportGenerator.NotNull(nameof(reportGenerator));
         }
 
         [HttpPost]
@@ -36,7 +36,7 @@ namespace Aban360.Api.Controllers.V1.TaxPool.MaaherTSP
         [ProducesResponseType(typeof(ApiResponseEnvelope<int>), StatusCodes.Status200OK)]
         public async Task<IActionResult> CreateList(NewListCreateDto inputDto, CancellationToken cancellationToken)
         {
-            int newWrapperId = await _c0_sentInvoiceHandler.Handle(inputDto, CurrentUser, cancellationToken);
+            int newWrapperId = await _newListCreateHandler.Handle(inputDto, CurrentUser, cancellationToken);
             return Ok(newWrapperId);
         }
 
@@ -45,7 +45,7 @@ namespace Aban360.Api.Controllers.V1.TaxPool.MaaherTSP
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<MaaherResponseNew>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> SendManual(ICollection<MaaherRequestWrapper_New> inputDto, CancellationToken cancellationToken)
         {
-            IEnumerable<MaaherResponseNew> sentInvoiceRecieve = await _c1_sentInvoiceHandler.Handle(inputDto, cancellationToken);
+            IEnumerable<MaaherResponseNew> sentInvoiceRecieve = await _sentInvoiceHandler.Handle(inputDto, cancellationToken);
             return Ok(sentInvoiceRecieve);
         }
 
@@ -54,7 +54,7 @@ namespace Aban360.Api.Controllers.V1.TaxPool.MaaherTSP
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<MaaherResponseNew>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Confirm(int id, CancellationToken cancellationToken)
         {
-            IEnumerable<MaaherResponseNew> sentInvoiceRecieve = await _c1_sentInvoiceHandler.Handle(id, CurrentUser, cancellationToken);
+            IEnumerable<MaaherResponseNew> sentInvoiceRecieve = await _sentInvoiceHandler.Handle(id, CurrentUser, cancellationToken);
             return Ok(sentInvoiceRecieve);
         }
 
@@ -62,7 +62,7 @@ namespace Aban360.Api.Controllers.V1.TaxPool.MaaherTSP
         [Route("~/v1/tax/excel/{connectionId}")]
         public async Task<IActionResult> GetExcel(string connectionId, SearchByIdInput inputDto, CancellationToken cancellationToken)
         {
-            await _c2_reportGenerator.FireAndInform(inputDto, cancellationToken, _maaherInvoiceQueriesService.MaliatMaaherDetailGetByWrapperIdAsync, CurrentUser, ReportLiterals.ClientValidation, connectionId);
+            await _reportGenerator.FireAndInform(inputDto, cancellationToken, _maaherInvoiceQueriesService.MaliatMaaherDetailGetByWrapperIdAsync, CurrentUser, ReportLiterals.ClientValidation, connectionId);
             return Ok(inputDto);
         }
 

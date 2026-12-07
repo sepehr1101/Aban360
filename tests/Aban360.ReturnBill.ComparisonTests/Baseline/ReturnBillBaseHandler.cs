@@ -526,7 +526,7 @@ namespace Aban360.ReturnBill.ComparisonTests.Baseline
                 Description = description
             };
         }
-        public async Task<IEnumerable<BedBesCreateDto>> GetBedBesList(CustomerInfoOutputDto customerInfo, string fromDateJalali, string toDateJalali)
+        public async Task<IEnumerable<BedBesCreateDto>> GetBedBesList(CustomerInfoOutputDto customerInfo, string fromDateJalali, string toDateJalali, bool allowRepeatedReturn = false)
         {
             ZoneCustomerFromToDateDto bedBesGetDto = new(customerInfo.ZoneId, customerInfo.Radif, fromDateJalali, toDateJalali);
             IEnumerable<BedBesCreateDto> bedBesInfo = await _bedBesQueryService.Get(bedBesGetDto);
@@ -725,7 +725,7 @@ namespace Aban360.ReturnBill.ComparisonTests.Baseline
         {
             _ = repairSumItems > previousSumItems ? throw new ReturnedBillException(ExceptionLiterals.RepairAmountMoreThanBedBesAmount) : 0;
         }
-        public async Task<CustomerInfoOutputDto> RealDateValidate(IAppUser appUser, string billId, string fromDateJalali, string toDateJalali)
+        public async Task<CustomerInfoOutputDto> RealDateValidate(IAppUser appUser, string billId, string fromDateJalali, string toDateJalali, bool allowRepeatedReturn = false)
         {
             if (fromDateJalali.CompareTo(_invalidReturnLesstThan1401) < 0)
             {

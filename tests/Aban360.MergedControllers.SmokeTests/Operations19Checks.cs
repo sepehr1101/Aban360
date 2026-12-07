@@ -37,7 +37,7 @@ static class Operations19Checks
         var test=typeof(Operations19Checks).Assembly;var originals=operations.ToDictionary(o=>o.OldContract,o=>test.GetType(o.Original.Replace("BeforeServiceOperations19.","SqlBeforeOperations19."))??test.GetType(o.Original,true)!);
         var current=operations.GroupBy(o=>o.Service).ToDictionary(g=>g.Key,g=>
         {
-            var contract=Assembly.Load(g.First().Assembly).GetType(g.Key,true)!;var production=contract.Assembly.GetTypes().Single(t=>t.IsClass&&!t.IsAbstract&&contract.IsAssignableFrom(t));
+            var contract=ProductionAssembly.Load(g.First().Assembly).GetType(g.Key,true)!;var production=contract.Assembly.GetTypes().Single(t=>t.IsClass&&!t.IsAbstract&&contract.IsAssignableFrom(t));
             return test.GetType("SqlAfterOperations19."+production.FullName)??production;
         });
         int checks=0,signatures=0,scenarios=0,successful=0,sqlCases=0;var coverage=new List<string>();
@@ -72,7 +72,7 @@ static class Operations19Checks
         }
         foreach(var group in operations.GroupBy(o=>o.Service))
         {
-            var contract=Assembly.Load(group.First().Assembly).GetType(group.Key,true)!;
+            var contract=ProductionAssembly.Load(group.First().Assembly).GetType(group.Key,true)!;
             VisitDependencies(services.Single(d=>d.ServiceType==contract).ImplementationType!);
             Check(resolving.Count==0,"Incomplete constructor dependency traversal");
         }
@@ -97,7 +97,7 @@ static class Operations19Checks
         }
         foreach(var group in operations.GroupBy(o=>o.Service))
         {
-            var contract=Assembly.Load(group.First().Assembly).GetType(group.Key,true)!;var registration=services.Where(d=>d.ServiceType==contract).ToArray();
+            var contract=ProductionAssembly.Load(group.First().Assembly).GetType(group.Key,true)!;var registration=services.Where(d=>d.ServiceType==contract).ToArray();
             Check(registration.Length==1&&registration[0].Lifetime==ServiceLifetime.Scoped,"Service registration mismatch: "+group.Key);
             var production=registration[0].ImplementationType!;Check(production.Name==contract.Name[1..],"Service implementation mismatch");
             var probe=Probe(mapper,CancellationToken.None,group.First(),"",false,"");IServiceCollection local=new ServiceCollection();local.Add(registration[0]);

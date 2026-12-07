@@ -22,7 +22,7 @@ static class Management20Checks
         Check(operations.Length==75&&operations.Select(o=>o.Service).Distinct().Count()==20,"Incomplete management selection");
         foreach(var group in operations.GroupBy(o=>o.Service))
         {
-            var assembly=Assembly.Load(group.First().Assembly);var contract=assembly.GetType(group.Key,true)!;
+            var assembly=ProductionAssembly.Load(group.First().Assembly);var contract=assembly.GetType(group.Key,true)!;
             var current=assembly.GetTypes().Single(t=>t.IsClass&&!t.IsAbstract&&contract.IsAssignableFrom(t));
             var registration=registrations.Where(d=>d.ServiceType==contract).ToArray();
             Check(registration.Length==1&&registration[0].ImplementationType==current&&registration[0].Lifetime==ServiceLifetime.Scoped,"Management DI mismatch: "+group.Key);
@@ -38,6 +38,28 @@ static class Management20Checks
                 foreach(var before in old.GetMethods(BindingFlags.Instance|BindingFlags.Public|BindingFlags.DeclaredOnly).Where(m=>m.Name==op.OldMethod||m.Name=="HandleByDictionary"))
                 {
                     string methodName=before.Name=="HandleByDictionary"?"GetAllDictionaryAsync":op.Method;
+                    if (op.Feature == "SubscriptionAssignment" && methodName == "UpdateAsync")
+                    {
+                        Type[] inputs = [before.GetParameters()[0].ParameterType,
+                            typeof(Aban360.Common.ApplicationUser.IAppUser), typeof(CancellationToken)];
+                        Type maintenanceContract = typeof(Aban360.ClaimPool.Application.Features.Land.Services.ICustomerMaintenanceService);
+                        Type maintenanceService = maintenanceContract.Assembly.GetTypes().Single(type =>
+                            type.IsClass && !type.IsAbstract && maintenanceContract.IsAssignableFrom(type));
+                        MethodInfo? update = maintenanceService.GetMethod(methodName, inputs);
+                        Check(update is not null && update.ReturnType == typeof(Task), "Subscription update must accept an authenticated actor");
+                        signatures++;
+
+                        // The current update adds actor validation and auditing. The historical
+                        // SQL comparison is still exercised by Management20TransactionChecks.
+                        var rejected = Probe(mapper, CancellationToken.None, op.Feature, op.Method);
+                        rejected.Mode = "invalid-validation";
+                        ServiceConsolidationChecks.Outcome result = await ServiceConsolidationChecks.Execute(maintenanceService, update!, rejected);
+                        Check(result.Error == "Aban360.Common.Exceptions.BaseException:first-validation-error,second-validation-error" &&
+                              result.Calls.Length == 1 && result.Calls[0].Contains("ValidateAsync", StringComparison.Ordinal),
+                            "Invalid subscription input must be rejected before lookup or persistence: " + result.Error);
+                        scenarios++;
+                        continue;
+                    }
                     var after=current.GetMethod(methodName,before.GetParameters().Select(p=>p.ParameterType).ToArray())!;
                     Check(after is not null&&before.ReturnType==after.ReturnType,"Management signature changed: "+op.Feature+"."+op.Method);signatures++;
                     bool sql=old.BaseType?.Name=="AbstractBaseConnection";
@@ -181,7 +203,11 @@ static class Management20Checks
         if(feature is "UserManagement" or "ConCompanyPersonnel")
             text=Regex.Replace(text,@"[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-4[a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}","generated-operation-group");
         if(feature=="UserManagement")
+        {
+            text = text.Replace("Aban360.Common.Contracts.ILegacyZoneLookup.Get(",
+                "Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts.IT51QueryService.Get(", StringComparison.Ordinal);
             text=Regex.Replace(text,@"(SerialNumber\\u0022:\\u0022)[a-fA-F0-9]{12}4[a-fA-F0-9]{3}[89abAB][a-fA-F0-9]{15}(\\u0022)","$1generated-user-serial$2");
+        }
         if(feature=="RequestSubscription")
             text=Regex.Replace(text,@"(TrackNumber\\u0022:\\u0022)(\d+)(\\u0022)",m=>
             {

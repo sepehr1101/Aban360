@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -14,13 +14,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Aban360.ClaimPool.Application\Aban360.ClaimPool.Application.csproj" />
-    <ProjectReference Include="..\Aban360.LocationPool.GatewayAdhoc\Aban360.LocationPool.GatewayAdhoc.csproj" />
+    <ProjectReference Include="..\Modules\Aban360.ClaimPool\Aban360.ClaimPool.csproj" />
+    <ProjectReference Include="..\Aban360.OldCalcPool\Aban360.OldCalcPool.csproj" />
+    <ProjectReference Include="..\Aban360.LocationPool\Aban360.LocationPool.csproj" />
     <ProjectReference Include="..\Aban360.MeterPool.Domain\Aban360.MeterPool.Domain.csproj" />
     <ProjectReference Include="..\Aban360.MeterPool.Persistence\Aban360.MeterPool.Persistence.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Application\Aban360.ReportPool.Application.csproj" />
-    <ProjectReference Include="..\Aban360.ReportPool.Domain\Aban360.ReportPool.Domain.csproj" />
-    <ProjectReference Include="..\Aban360.UserPool.Application\Aban360.UserPool.Application.csproj" />
+    <ProjectReference Include="..\Aban360.ReportPool\Aban360.ReportPool.csproj" />
+    <ProjectReference Include="..\Aban360.UserPool\Aban360.UserPool.csproj" />
   </ItemGroup>
 
 </Project>

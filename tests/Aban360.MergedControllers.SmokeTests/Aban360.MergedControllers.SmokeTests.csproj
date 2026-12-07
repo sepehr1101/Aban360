@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Xunit.props" />
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
     <Using Include="Microsoft.AspNetCore.Http" />
@@ -8,6 +9,8 @@
     <ProjectReference Include="../../Aban360.Api/Aban360.Api.csproj" />
     <ProjectReference Include="../../Aban360.BrdigeApi/Aban360.BrdigeApi.csproj" />
     <None Update="Contracts.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Db70/001_ReturnCause_IsPositiveConsumption.sql"
+          Link="001_ReturnCause_IsPositiveConsumption.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/ServiceConsolidation15/Contracts/**/*.cs" Link="LegacyContracts15/%(Filename)%(Extension)" />
@@ -68,8 +71,51 @@
   <None Update="CompactInputs.json" CopyToOutputDirectory="PreserveNewest" /><None Update="CompactConsumers.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><Compile Include="../Aban360.CollectBillsConsolidation.RegressionTests/CollectBillsRuntimeChecks.cs" Link="CollectBillsRuntimeChecks.cs" /></ItemGroup>
   <ItemGroup>
+    <Compile Remove="OriginalSalesReports/TankerWaterDetailByCustomerNumberGetHandler.cs" />
     <None Update="SalesReportsInputs.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="SalesReportsConsumers.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="ServiceConsolidationSalesReports.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <ReturnTransactionSource Include="../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnBillSetConfirmHandler.cs;../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnedBillRemoveHandler.cs;../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/RepeatReturnPermission.cs">
+      <SourceNamespace>Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Implementations</SourceNamespace>
+    </ReturnTransactionSource>
+    <ReturnTransactionSource Include="../../Aban360.OldCalcPool/Application/Features/Processing/Services/BillRemovalService.cs;../../Aban360.OldCalcPool/Application/Features/Processing/Services/BillGenerationService.cs">
+      <SourceNamespace>Aban360.OldCalcPool.Application.Features.Processing.Services</SourceNamespace>
+    </ReturnTransactionSource>
+    <ReturnTransactionSource Include="../../Aban360.CalculationPool/Application/Features/Sale/Handlers/Commands/Implementations/TankerDeleteHandler.cs">
+      <SourceNamespace>Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Implementations</SourceNamespace>
+    </ReturnTransactionSource>
+    <ReturnTransactionSource Include="../../Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestRegistrationService.cs">
+      <SourceNamespace>Aban360.ClaimPool.Application.Features.Request.Services</SourceNamespace>
+      <FixtureNamespace>ClaimRegistrationFixture</FixtureNamespace>
+    </ReturnTransactionSource>
+  </ItemGroup>
+  <Target Name="GenerateReturnTransactionFixtures" BeforeTargets="CoreCompile" Outputs="$(IntermediateOutputPath)%(ReturnTransactionSource.Filename).fixture.cs">
+    <PropertyGroup>
+      <RecordingNamespace Condition="'%(ReturnTransactionSource.FixtureNamespace)' == ''">ReturnTransactionFixture</RecordingNamespace>
+      <RecordingNamespace Condition="'%(ReturnTransactionSource.FixtureNamespace)' != ''">%(ReturnTransactionSource.FixtureNamespace)</RecordingNamespace>
+      <ReturnTransactionBody>$([System.IO.File]::ReadAllText('%(ReturnTransactionSource.FullPath)'))</ReturnTransactionBody>
+      <ReturnTransactionBody>$(ReturnTransactionBody.Replace('namespace %(ReturnTransactionSource.SourceNamespace)', 'namespace $(RecordingNamespace)').Replace(': AbstractBaseConnection,', ': global::WorkflowRecordingConnectionBase,'))</ReturnTransactionBody>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)%(ReturnTransactionSource.Filename).fixture.cs" Lines="$([MSBuild]::Escape($(ReturnTransactionBody)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)%(ReturnTransactionSource.Filename).fixture.cs" />
+    </ItemGroup>
+  </Target>
+  <!-- Compile the current handler and calculator with the recording connection in place of SQL Server. -->
+  <Target Name="GenerateTankerConfirmationFixture" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <TankerHandlerSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool/Application/Features/Sale/Handlers/Commands/Implementations/TankerInsertHandler.cs'))</TankerHandlerSource>
+      <TankerHandlerFixture>$(TankerHandlerSource.Replace('namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Commands.Implementations', 'namespace TankerConfirmationFixture').Replace(': AbstractBaseConnection,', ': global::WorkflowRecordingConnectionBase,'))</TankerHandlerFixture>
+      <TankerCalculatorSource>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../../Aban360.CalculationPool/Application/Features/Base/TankerCalculationBaseService.cs'))</TankerCalculatorSource>
+      <TankerCalculatorFixture>$(TankerCalculatorSource.Replace('namespace Aban360.CalculationPool.Application.Features.Base', 'namespace TankerConfirmationFixture').Replace(': BaseExpressionCalculator', ': Aban360.CalculationPool.Application.Features.Base.BaseExpressionCalculator'))</TankerCalculatorFixture>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)TankerInsertHandler.fixture.cs" Lines="$([MSBuild]::Escape($(TankerHandlerFixture)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <WriteLinesToFile File="$(IntermediateOutputPath)TankerCalculationBaseService.fixture.cs" Lines="$([MSBuild]::Escape($(TankerCalculatorFixture)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)TankerInsertHandler.fixture.cs" />
+      <Compile Include="$(IntermediateOutputPath)TankerCalculationBaseService.fixture.cs" />
+    </ItemGroup>
+  </Target>
 </Project>

@@ -17,26 +17,26 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
 {
     public class CustomerController : BaseController
     {
-        private readonly ICustomerInfoHandler _c0_customerInfoByBillIdHandler;
-        private readonly ICustomerInfoWithSameMobileNumberHandler _c1_customerInfoWithSameMobileNumber;
-        private readonly IConsumerSummaryGetHandler _c2_consumerSummeryQueryService;
-        private readonly ILatestDebtService _c2_latestDebtService;
-        private readonly ICustomerValidateByBillIdHandler _c3_customerInfoByBillIdHandler;
-        private readonly ICustomerOldInfoHandler _c4_customerOldInfoHandler;
-        public CustomerController(ICustomerInfoHandler c0_customerInfoByBillIdHandler, ICustomerInfoWithSameMobileNumberHandler c1_customerInfoWithSameMobileNumber, IConsumerSummaryGetHandler c2_summaryQueryService, ILatestDebtService c2_latestDebtService, ICustomerValidateByBillIdHandler c3_customerInfoByBillIdHandler, ICustomerOldInfoHandler c4_customerOldInfoHandler)
+        private readonly ICustomerInfoHandler _customerInfoByBillIdHandler;
+        private readonly ICustomerInfoWithSameMobileNumberHandler _customerInfoWithSameMobileNumber;
+        private readonly IConsumerSummaryGetHandler _consumerSummaryGetHandler;
+        private readonly ILatestDebtService _latestDebtService;
+        private readonly ICustomerValidateByBillIdHandler _customerValidateByBillIdHandler;
+        private readonly ICustomerOldInfoHandler _customerOldInfoHandler;
+        public CustomerController(ICustomerInfoHandler customerInfoByBillIdHandler, ICustomerInfoWithSameMobileNumberHandler customerInfoWithSameMobileNumber, IConsumerSummaryGetHandler consumerSummaryGetHandler, ILatestDebtService latestDebtService, ICustomerValidateByBillIdHandler customerValidateByBillIdHandler, ICustomerOldInfoHandler customerOldInfoHandler)
         {
-            _c0_customerInfoByBillIdHandler = c0_customerInfoByBillIdHandler;
-            _c0_customerInfoByBillIdHandler.NotNull(nameof(c0_customerInfoByBillIdHandler));
-            _c1_customerInfoWithSameMobileNumber = c1_customerInfoWithSameMobileNumber;
-            _c1_customerInfoWithSameMobileNumber.NotNull(nameof(_c1_customerInfoWithSameMobileNumber));
-            _c2_consumerSummeryQueryService = c2_summaryQueryService;
-            _c2_consumerSummeryQueryService.NotNull(nameof(_c2_consumerSummeryQueryService));
-            _c2_latestDebtService = c2_latestDebtService;
-            _c2_latestDebtService.NotNull(nameof(_c2_latestDebtService));
-            _c3_customerInfoByBillIdHandler = c3_customerInfoByBillIdHandler;
-            _c3_customerInfoByBillIdHandler.NotNull(nameof(c3_customerInfoByBillIdHandler));
-            _c4_customerOldInfoHandler = c4_customerOldInfoHandler;
-            _c4_customerOldInfoHandler.NotNull(nameof(c4_customerOldInfoHandler));
+            _customerInfoByBillIdHandler = customerInfoByBillIdHandler;
+            _customerInfoByBillIdHandler.NotNull(nameof(customerInfoByBillIdHandler));
+            _customerInfoWithSameMobileNumber = customerInfoWithSameMobileNumber;
+            _customerInfoWithSameMobileNumber.NotNull(nameof(_customerInfoWithSameMobileNumber));
+            _consumerSummaryGetHandler = consumerSummaryGetHandler;
+            _consumerSummaryGetHandler.NotNull(nameof(_consumerSummaryGetHandler));
+            _latestDebtService = latestDebtService;
+            _latestDebtService.NotNull(nameof(_latestDebtService));
+            _customerValidateByBillIdHandler = customerValidateByBillIdHandler;
+            _customerValidateByBillIdHandler.NotNull(nameof(customerValidateByBillIdHandler));
+            _customerOldInfoHandler = customerOldInfoHandler;
+            _customerOldInfoHandler.NotNull(nameof(customerOldInfoHandler));
         }
 
         [HttpPost]
@@ -45,7 +45,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ActionName("GetByBillId")]
         public async Task<IActionResult> GetByBillIdFromCustomerInfoByBillId0(SearchInput input, CancellationToken cancellationToken)
         {
-            CustomerInfoByBillIdOutputDto customerInfo = await _c0_customerInfoByBillIdHandler.Handle(input, cancellationToken);
+            CustomerInfoByBillIdOutputDto customerInfo = await _customerInfoByBillIdHandler.Handle(input, cancellationToken);
             return Ok(customerInfo);
         }
 
@@ -54,7 +54,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<CustomerInfoWithSameMobileNumberHeaderOutputDto, CustomerInfoWithSameMobileNumberDataOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRaw([FromBody] SearchInput input, CancellationToken cancellationToken)
         {
-            ReportOutput<CustomerInfoWithSameMobileNumberHeaderOutputDto, CustomerInfoWithSameMobileNumberDataOutputDto> customerInfo = await _c1_customerInfoWithSameMobileNumber.Handle(input.Input, cancellationToken);
+            ReportOutput<CustomerInfoWithSameMobileNumberHeaderOutputDto, CustomerInfoWithSameMobileNumberDataOutputDto> customerInfo = await _customerInfoWithSameMobileNumber.Handle(input.Input, cancellationToken);
             return Ok(customerInfo);
         }
 
@@ -63,7 +63,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ProducesResponseType(typeof(ApiResponseEnvelope<ConsumerSummaryDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetSummaryInfo([FromBody] SearchInput searchInput, CancellationToken cancellationToken)
         {
-            ConsumerSummaryDto summary = await _c2_consumerSummeryQueryService.Handle(searchInput.Input, cancellationToken);
+            ConsumerSummaryDto summary = await _consumerSummaryGetHandler.Handle(searchInput.Input, cancellationToken);
             return Ok(summary);
         }
 
@@ -73,7 +73,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ProducesResponseType(typeof(ApiResponseEnvelope<LatestDebtDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetLatestDebt([FromBody] SearchInput searchInput)
         {
-            LatestDebtDto latestDebtDto = await _c2_latestDebtService.GetLatestDebt(searchInput.Input);
+            LatestDebtDto latestDebtDto = await _latestDebtService.GetLatestDebt(searchInput.Input);
             return Ok(latestDebtDto);
         }
 
@@ -82,7 +82,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ProducesResponseType(typeof(ApiResponseEnvelope<CustomerBillIdValidateDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Validate(SearchInput input, CancellationToken cancellationToken)
         {
-            CustomerBillIdValidateDto customerInfo = await _c3_customerInfoByBillIdHandler.Handle(input, CurrentUser, cancellationToken);
+            CustomerBillIdValidateDto customerInfo = await _customerValidateByBillIdHandler.Handle(input, CurrentUser, cancellationToken);
             return Ok(customerInfo);
         }
 
@@ -92,7 +92,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ActionName("GetByBillId")]
         public async Task<IActionResult> GetByBillIdFromGetCustomerOldInfo4(CustomerOldInfoInputDto input, CancellationToken cancellationToken)
         {
-            CustomerOldInfoOutputDto customerInfo = await _c4_customerOldInfoHandler.Handle(input, cancellationToken);
+            CustomerOldInfoOutputDto customerInfo = await _customerOldInfoHandler.Handle(input, cancellationToken);
             return Ok(customerInfo);
         }
     }

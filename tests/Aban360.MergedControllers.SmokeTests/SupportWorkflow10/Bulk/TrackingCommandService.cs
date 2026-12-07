@@ -18,6 +18,7 @@ namespace SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.C
         {
             _connection = connection;
             _connection.NotNull(nameof(connection));
+
             _transaction = transaction;
             _transaction.NotNull(nameof(transaction));
         }
@@ -27,27 +28,37 @@ namespace SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.C
             var dataTable = ToDataTable(input);
             if (dataTable.Rows.Count == 0)
                 return;
+
             using var bulkCopy = new global::WorkflowRecordingBulkCopy((IDbConnection)_connection, SqlBulkCopyOptions.Default, (IDbTransaction)_transaction)
             {
                 DestinationTableName = DestinationTableName,
                 BatchSize = 10000,
                 BulkCopyTimeout = 0
             };
+
             foreach (DataColumn column in dataTable.Columns)
                 bulkCopy.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+
             await bulkCopy.WriteToServerAsync(dataTable);
         }
-
-        public async Task UpdateSeen(TrackingSeenUpdateDto input)
+        public async Task UpdateSeen(TrackingListSeenUpdateDto input)
         {
-            string command = GetUpdateSeenCommand();
+            string command = GetUpdateByBlockIdsSeenCommand();
             int recordEffected = await _connection.ExecuteAsync(command, input, _transaction);
             if (recordEffected != (input.BlockIds?.Count() ?? 0))
             {
                 throw new ReadingException(ExceptionLiterals.InvalidTrackingUpdateRecord);
             }
         }
-
+        public async Task UpdateSeen(TrackingSeenUpdateDto input)
+        {
+            string command = GetUpdateSeenCommand();
+            int recordEffected = await _connection.ExecuteAsync(command, input, _transaction);
+            if (recordEffected != 1)
+            {
+                throw new ReadingException(ExceptionLiterals.InvalidTrackingUpdateRecord);
+            }
+        }
         public async Task InsertDuplicate(TrackingDuplicateInsertDto input)
         {
             string command = GetInsertDuplicateCommand();
@@ -99,9 +110,11 @@ namespace SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.C
             table.Columns.Add("HasImage", typeof(bool));
             table.Columns.Add("DisplayDebt", typeof(bool));
             table.Columns.Add("DisplayIcons", typeof(bool));
+
             foreach (var item in input)
             {
                 var row = table.NewRow();
+
                 row["Id"] = item.Id;
                 row["FirstId"] = item.FirstId;
                 row["BlockId"] = item.BlockId;
@@ -112,7 +125,7 @@ namespace SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.C
                 row["FlowStepId"] = item.FlowStepId;
                 row["FromReadingNumber"] = item.FromReadingNumber;
                 row["ToReadingNumber"] = item.ToReadingNumber;
-                row["ListNumber"] = (object? )item.ListNumber ?? DBNull.Value;
+                row["ListNumber"] = (object?)item.ListNumber ?? DBNull.Value;
                 row["InsertBy"] = item.InsertBy;
                 row["InsertDateJalali"] = item.InsertDateJalali;
                 row["InsertDateTime"] = item.InsertDateTime;
@@ -122,9 +135,9 @@ namespace SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.C
                 row["CounterReaderName"] = item.CounterReaderName;
                 row["CounterReaderMobile"] = item.CounterReaderMobile;
                 row["IsBazdid"] = item.IsBazdid;
-                row["IsRoosta"] = (object? )item.IsRoosta ?? DBNull.Value;
-                row["FromDate"] = (object? )item.FromDate ?? DBNull.Value;
-                row["ToDate"] = (object? )item.ToDate ?? DBNull.Value;
+                row["IsRoosta"] = (object?)item.IsRoosta ?? DBNull.Value;
+                row["FromDate"] = (object?)item.FromDate ?? DBNull.Value;
+                row["ToDate"] = (object?)item.ToDate ?? DBNull.Value;
                 row["OverallCustomerCount"] = item.OverallCustomerCount;
                 row["ItemCustomerCount"] = item.ItemCustomerCount;
                 row["ProvisionallyPercent"] = item.ProvisionallyPercent;
@@ -132,20 +145,19 @@ namespace SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.C
                 row["HasPreNumber"] = item.HasPreNumber;
                 row["DisplayBillId"] = item.DisplayBillId;
                 row["DisplayCustomerNumber"] = item.DisplayCustomerNumber;
-                row["Description"] = (object? )item.Description ?? DBNull.Value;
-                row["X"] = (object? )item.X ?? DBNull.Value;
-                row["Y"] = (object? )item.Y ?? DBNull.Value;
-                row["DisplayPreDate"] = (object? )item.DisplayPreDate ?? DBNull.Value;
-                row["DisplayMobile"] = (object? )item.DisplayMobile ?? DBNull.Value;
-                row["HasImage"] = (object? )item.HasImage ?? DBNull.Value;
-                row["DisplayDebt"] = (object? )item.DisplayDebt ?? DBNull.Value;
-                row["DisplayIcons"] = (object? )item.DisplayIcons ?? DBNull.Value;
+                row["Description"] = (object?)item.Description ?? DBNull.Value;
+                row["X"] = (object?)item.X ?? DBNull.Value;
+                row["Y"] = (object?)item.Y ?? DBNull.Value;
+                row["DisplayPreDate"] = (object?)item.DisplayPreDate ?? DBNull.Value;
+                row["DisplayMobile"] = (object?)item.DisplayMobile ?? DBNull.Value;
+                row["HasImage"] = (object?)item.HasImage ?? DBNull.Value;
+                row["DisplayDebt"] = (object?)item.DisplayDebt ?? DBNull.Value;
+                row["DisplayIcons"] = (object?)item.DisplayIcons ?? DBNull.Value;
+
                 table.Rows.Add(row);
             }
-
             return table;
         }
-
         private string GetInsertDuplicateCommand()
         {
             return $@"Insert Into [Atlas].reading.Tracking
@@ -193,12 +205,17 @@ namespace SqlCommandsWorkflow10.Aban360.MeterPool.Persistence.Features.Reading.C
                         Id IN @TrackingIds --AND
                         --FlowStepId = {(int)ReadingFlowStepEnum.CreatePath}";
         }
-
-        private string GetUpdateSeenCommand()
+        private string GetUpdateByBlockIdsSeenCommand()
         {
             return $@"Update [Atlas].reading.Tracking
                     Set Seen = @Seen
                     Where BlockId IN @BlockIds AND Seen = 0";
+        }
+        private string GetUpdateSeenCommand()
+        {
+            return $@"Update [Atlas].reading.Tracking
+                    Set Seen = @Seen
+                    Where Id=@TrackingId AND Seen = 0";
         }
     }
 }

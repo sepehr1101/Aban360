@@ -13,6 +13,7 @@ using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
+using Aban360.Common.Enums;
 using Aban360.Common.Literals;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;

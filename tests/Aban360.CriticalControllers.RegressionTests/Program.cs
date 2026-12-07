@@ -444,3 +444,9 @@ public static class Samples
         else if (node is JsonArray array) foreach (var child in array) Clean(child);
     }
 }
+
+public sealed class ExistingScenariosTests
+{
+    [Xunit.Fact]
+    public Task ExistingScenarios() => Regression.Main();
+}

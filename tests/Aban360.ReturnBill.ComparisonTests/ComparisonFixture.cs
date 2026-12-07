@@ -9,6 +9,8 @@ using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output;
 using Aban360.OldCalcPool.Domain.Features.Rules.Dto.Queries;
 using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries;
+using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Queries;
+using Aban360.UserPool.Domain.Features.Auth.Entities;
 using FluentValidation.Results;
 using Microsoft.Extensions.Configuration;
 
@@ -19,6 +21,11 @@ internal sealed class ComparisonFixture
     public readonly List<BedBesCreateDto> Bills;
     public readonly AbBahaCalculationDetails Tariff;
     public float? PreviousAverage = 12.75f;
+    public UserRole[] Roles = [];
+    public bool HasBurstPipeRepair;
+    public bool HasPendingReturn;
+    public bool? IsPositiveConsumptionOverride;
+    public Action? OnReserveBarge;
     private readonly bool baseline;
     private IReturnBillBaseHandler? baseHandler;
 
@@ -77,6 +84,12 @@ internal sealed class ComparisonFixture
 
     private object? Resolve(Type dependency, MethodInfo method, object?[] values)
     {
+        // The baseline predates the role lookup. Compare the remaining calls as before.
+        if (dependency.Name == "IUserRoleQueryService" && method.Name == "GetIncludeRoles")
+            return Task.FromResult<ICollection<UserRole>>(Roles);
+        if (dependency.Name == "IBillReturnCauseQueryService" && method.Name == "IsPositiveConsumption")
+            return Task.FromResult(IsPositiveConsumptionOverride ?? (int)values[0]! is not (3 or 5 or 6));
+
         Calls.Add(JsonSerializer.Serialize(new
         {
             Dependency = dependency.Name,
@@ -94,6 +107,10 @@ internal sealed class ComparisonFixture
         if (name == "ICommonMemberQueryService" && method.Name == "Get")
             return Task.FromResult<MemberInfoGetDto?>(new MemberInfoGetDto { DebtAmount = 43210 });
         if (name == "IHBedBesQueryService" && method.Name == "Get") return Task.FromResult(false);
+        if (name == "IAutoBackQueryService" && method.Name == "GetCountByDateInterval")
+            return Task.FromResult(HasPendingReturn ? 1 : 0);
+        if (method.Name == "GetAndRenew" && OnReserveBarge is not null)
+            OnReserveBarge();
         if (name == "IBillReturnCauseQueryService" && method.Name == "Get")
             return values[0] is bool
                 ? Task.FromResult<IEnumerable<NumericDictionary>>(Enumerable.Range(1, 18).Select(id => new NumericDictionary(id, "Test")))
@@ -101,7 +118,14 @@ internal sealed class ComparisonFixture
         if (name == "IBedBesQueryService")
         {
             if (method.Name == "Get") return Task.FromResult<IEnumerable<BedBesCreateDto>>(Bills);
-            if (method.Name == "GetCountInDateBed") return Task.FromResult(1);
+            if (method.Name == "GetCountInDateBed")
+            {
+                string date = (string)values[2]!;
+                bool previousDate = (bool)values[3]!;
+                bool includeReturned = (bool)values[4]!;
+                return Task.FromResult(Bills.Count(bill =>
+                    (previousDate ? bill.PriDate : bill.TodayDate) == date && (includeReturned || !bill.Del)));
+            }
             if (method.Name == "GetAverage") return Task.FromResult(PreviousAverage);
         }
         if (name == "IOldTariffEngine" && method.Name == "Handle") return Task.FromResult(Tariff);
@@ -110,7 +134,7 @@ internal sealed class ComparisonFixture
         if (name == "IZaribCQueryService" && method.Name == "GetLatest")
             return Task.FromResult(new ZaribCQueryDto { C = 2000 });
         if (name == "IRepairQueryService" && method.Name == "GetRepairDateValidate")
-            return Task.FromResult<Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Queries.RepairedOutputDto?>(null);
+            return Task.FromResult<RepairedOutputDto?>(HasBurstPipeRepair ? Sample<RepairedOutputDto>(2) : null);
         throw new InvalidOperationException("Unexpected dependency or write during comparison: " + name + "." + method.Name);
     }
 

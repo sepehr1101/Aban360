@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
+using Aban360.UserPool.Application.Features.Ticketing.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 // Old contracts exist only in tests. Run the same workflow assertions against the
@@ -16,7 +17,7 @@ internal static class ConsolidationBaseline
         foreach (var group in Operations.GroupBy(o => o.OldContract))
         {
             var contract = assembly.GetType(group.Key, true)!;
-            var serviceType = assembly.GetType(group.First().Service, true)!;
+            Type serviceType = typeof(ITicketService).Assembly.GetType(group.First().Service, true)!;
             var methods = group.ToDictionary(o => o.OldMethod, o => o.Method);
             services.AddScoped(contract, sp =>
             {
@@ -26,6 +27,13 @@ internal static class ConsolidationBaseline
                 return proxy;
             });
         }
+    }
+
+    public static void UseOriginalHandlers(IServiceCollection services)
+    {
+        Assembly assembly = typeof(ConsolidationBaseline).Assembly;
+        foreach (Operation operation in Operations.DistinctBy(operation => operation.OldContract))
+            services.AddScoped(assembly.GetType(operation.OldContract, true)!, assembly.GetType(operation.Original, true)!);
     }
 
     public record Operation(string Feature, string Original, string OldContract, string Service, string Method, string OldMethod);

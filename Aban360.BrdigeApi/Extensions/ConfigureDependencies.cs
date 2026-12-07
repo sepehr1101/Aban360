@@ -12,10 +12,7 @@ using Aban360.LocationPool.GatewayAdhoc.Extentions;
 using Aban360.LocationPool.Persistence.Extensions;
 using Aban360.OldCalcPool.Application.Extentions;
 using Aban360.OldCalcPool.Persistence.Extensions;
-using Aban360.ReportPool.Application.Extensions;
-using Aban360.ReportPool.GatewayAdhoc.Extensions;
-using Aban360.ReportPool.Infrastructure.Extensions;
-using Aban360.ReportPool.Persistence.Extentions;
+using Aban360.ReportPool.Extensions;
 using Aban360.UserPool.Application.Extensions;
 using Aban360.UserPool.Persistence.Extensions;
 using Aban360.NotificationPool.Application.Extensions;
@@ -47,10 +44,7 @@ namespace Aban360.BrdigeApi.Extensions
         }
         private static void AddReportPoolDI(this IServiceCollection services)
         {
-            services.AddReportPoolApplicationInjections();
-            services.AddReportPoolPersistenceInjections();
-            services.AddReportPoolGatewayInjections();
-            services.AddReportPoolInfrastructureInjections();
+            services.AddReportPoolInjections();
         }
         private static void AddLocationPoolDI(this IServiceCollection services)
         {

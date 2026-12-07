@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Xunit.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -6,6 +7,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Aban360.OldCalcPool.Application/Aban360.OldCalcPool.Application.csproj" />
+    <ProjectReference Include="../../Aban360.OldCalcPool/Aban360.OldCalcPool.csproj" />
+    <None Include="../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnBillSetConfirmHandler.cs" Link="ReturnBillSetConfirmHandler.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.OldCalcPool/Application/Features/WaterReturn/Handlers/Commands/Implementations/ReturnedBillRemoveHandler.cs" Link="ReturnedBillRemoveHandler.cs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

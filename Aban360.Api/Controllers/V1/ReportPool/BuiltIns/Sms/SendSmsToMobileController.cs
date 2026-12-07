@@ -6,7 +6,6 @@ using Aban360.ReportPool.Application.Features.BuiltsIns.Sms.Handlers.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using Aban360.ReportPool.Domain.Features.BuiltIns.Sms.Inputs;
 using Aban360.ReportPool.Domain.Features.BuiltIns.Sms.Outputs;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Aban360.Api.Controllers.V1.ReportPool.BuiltIns.Sms
@@ -46,7 +45,6 @@ namespace Aban360.Api.Controllers.V1.ReportPool.BuiltIns.Sms
         [HttpPost]
         [Route("sti")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<JsonReportId>), StatusCodes.Status200OK)]
-        [AllowAnonymous]
         public async Task<IActionResult> GetStiReport(SendSmsToMobileInputDto inputDto, CancellationToken cancellationToken)
         {
             int reportCode = 290;

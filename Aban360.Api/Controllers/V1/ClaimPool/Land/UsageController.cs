@@ -21,20 +21,20 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Land
 {
     public class UsageController : BaseController
     {
-        private readonly IUnitOfWork _c0_uow;
+        private readonly IUnitOfWork _uow;
         private readonly IRequestUsageService _requestUsageService;
-        private readonly IUsageHandler _c1_usage;
-        private readonly IReportGenerator _c1_reportGenerator;
-        public UsageController(IUnitOfWork c0_uow, IRequestUsageService requestUsageService, IUsageHandler c1_usage, IReportGenerator c1_reportGenerator)
+        private readonly IUsageHandler _usageHandler;
+        private readonly IReportGenerator _reportGenerator;
+        public UsageController(IUnitOfWork uow, IRequestUsageService requestUsageService, IUsageHandler usageHandler, IReportGenerator reportGenerator)
         {
-            _c0_uow = c0_uow;
-            _c0_uow.NotNull(nameof(_c0_uow));
+            _uow = uow;
+            _uow.NotNull(nameof(_uow));
             _requestUsageService = requestUsageService;
             _requestUsageService.NotNull(nameof(_requestUsageService));
-            _c1_usage = c1_usage;
-            _c1_usage.NotNull(nameof(_c1_usage));
-            _c1_reportGenerator = c1_reportGenerator;
-            _c1_reportGenerator.NotNull(nameof(_c1_reportGenerator));
+            _usageHandler = usageHandler;
+            _usageHandler.NotNull(nameof(_usageHandler));
+            _reportGenerator = reportGenerator;
+            _reportGenerator.NotNull(nameof(_reportGenerator));
         }
 
         [HttpPost]
@@ -44,7 +44,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Land
         public async Task<IActionResult> CreateFromUsage0([FromBody] UsageCreateDto createDto, CancellationToken cancellationToken)
         {
             await _requestUsageService.UsageCreateAsync(createDto, cancellationToken);
-            await _c0_uow.SaveChangesAsync(cancellationToken);
+            await _uow.SaveChangesAsync(cancellationToken);
             return Ok(createDto);
         }
 
@@ -54,7 +54,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Land
         public async Task<IActionResult> Update([FromBody] UsageUpdateDto updateDto, CancellationToken cancellationToken)
         {
             await _requestUsageService.UsageUpdateAsync(updateDto, cancellationToken);
-            await _c0_uow.SaveChangesAsync(cancellationToken);
+            await _uow.SaveChangesAsync(cancellationToken);
             return Ok(updateDto);
         }
 
@@ -64,7 +64,7 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Land
         public async Task<IActionResult> Delete([FromBody] UsageDeleteDto deleteDto, CancellationToken cancellationToken)
         {
             await _requestUsageService.UsageDeleteAsync(deleteDto, cancellationToken);
-            await _c0_uow.SaveChangesAsync(cancellationToken);
+            await _uow.SaveChangesAsync(cancellationToken);
             return Ok(deleteDto);
         }
 
@@ -92,15 +92,15 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Land
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<UsageHeaderOutputDto, UsageDataOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRaw(UsageInputDto inputDto, CancellationToken cancellationToken)
         {
-            ReportOutput<UsageHeaderOutputDto, UsageDataOutputDto> c1_usage = await _c1_usage.Handle(inputDto, cancellationToken);
-            return Ok(c1_usage);
+            ReportOutput<UsageHeaderOutputDto, UsageDataOutputDto> usageHandler = await _usageHandler.Handle(inputDto, cancellationToken);
+            return Ok(usageHandler);
         }
 
         [HttpPost]
         [Route("~/v1/usage/excel/{connectionId}")]
         public async Task<IActionResult> GetExcel(string connectionId, UsageInputDto inputDto, CancellationToken cancellationToken)
         {
-            await _c1_reportGenerator.FireAndInform(inputDto, cancellationToken, _c1_usage.Handle, CurrentUser, ReportLiterals.Usage, connectionId);
+            await _reportGenerator.FireAndInform(inputDto, cancellationToken, _usageHandler.Handle, CurrentUser, ReportLiterals.Usage, connectionId);
             return Ok(inputDto);
         }
     }

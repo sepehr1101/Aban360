@@ -11,13 +11,13 @@ namespace Aban360.Api.Controllers.V1.ReportPool.FlatReports
     public class ServerReportsController : BaseController
     {
         private readonly IServerReportsService _service;
-        private readonly IConfiguration _c1_configuration;
-        public ServerReportsController(IServerReportsService service, IConfiguration c1_configuration)
+        private readonly IConfiguration _configuration;
+        public ServerReportsController(IServerReportsService service, IConfiguration configuration)
         {
             service.NotNull(nameof(service));
             _service = service;
-            c1_configuration.NotNull(nameof(c1_configuration));
-            _c1_configuration = c1_configuration;
+            configuration.NotNull(nameof(configuration));
+            _configuration = configuration;
         }
 
         [HttpGet]
@@ -44,7 +44,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.FlatReports
         [ActionName("GetRaw")]
         public async Task<IActionResult> GetRawFromServerReportsGetAllByThreshold1(CancellationToken cancellationToken)
         {
-            int tresholdDay = int.Parse(_c1_configuration["FileManagement:ExcelExpireDay"]);
+            int tresholdDay = int.Parse(_configuration["FileManagement:ExcelExpireDay"]);
             IEnumerable<ServerReportsGetAllDto> result = await _service.GetAllByThresholdAsync(CurrentUser.UserId, tresholdDay + 1, cancellationToken);
             return Ok(result);
         }

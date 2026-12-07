@@ -1,12 +1,9 @@
-using Aban360.Api.Filters;
-using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Update.Contracts;
 using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
 using Aban360.Common.Categories.ApiResponse;
 using Aban360.Common.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
 using Aban360.CalculationPool.Application.Features.MeterReading.Services;
-using Aban360.Api.Controllers.V1.CalculationPool.MeterReading;
 
 namespace Aban360.Api.Controllers.V1.CalculationPool.MeterReading
 {

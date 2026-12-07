@@ -96,22 +96,27 @@ sealed class SqlRecording
     public IsolationLevel Isolation;
     public readonly List<string> Events = [];
     public Action<string>? Observer;
+    public Func<string, int>? AffectedRows;
+    public Func<string, Dictionary<string, object>, bool, Task<int?>>? ExecuteSql;
     public void Record(string value) { Events.Add(value); Observer?.Invoke(value); }
     public readonly List<(string Sql, Dictionary<string, object> Parameters, bool SameTransaction)> Commands = [];
     public readonly TaskCompletionSource Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public RecordingConnection Connection;
     public RecordingTransaction? Transaction;
     public SqlRecording() { Connection = new RecordingConnection(this); }
-    public async Task<int> Execute(RecordingCommand command)
+    public async Task<int> Execute(RecordingCommand command, bool scalar = false)
     {
-        Commands.Add((command.CommandText, command.Parameters.Cast<DbParameter>().ToDictionary(p => p.ParameterName.TrimStart('@'), p => p.Value!), ReferenceEquals(command.Transaction, Transaction)));
+        Dictionary<string, object> parameters = command.Parameters.Cast<DbParameter>().ToDictionary(p => p.ParameterName.TrimStart('@'), p => p.Value!);
+        Commands.Add((command.CommandText, parameters, ReferenceEquals(command.Transaction, Transaction)));
         if(RequireSameConnection&&command.Transaction is not null&&!ReferenceEquals(command.Connection,command.Transaction.Connection))
             throw new InvalidOperationException("recording-transaction-connection-mismatch");
         int step = Commands.Count; Record("Execute" + step);
         if (step == At && Mode == "gate") await Gate.Task;
         if (step == At && Mode == "failure") throw new InvalidOperationException("sql-step-failed");
         if (step == At && Mode == "cancel") throw new OperationCanceledException();
-        return step == At && Mode == "negative" ? -1 : 1;
+        if (ExecuteSql is not null && await ExecuteSql(command.CommandText, parameters, scalar) is int result)
+            return result;
+        return step == At && Mode == "negative" ? -1 : AffectedRows?.Invoke(command.CommandText) ?? 1;
     }
 }
 
@@ -160,7 +165,7 @@ sealed class RecordingCommand(SqlRecording state, DbConnection connection) : DbC
     public override int ExecuteNonQuery() => throw new Exception("Dapper must execute asynchronously");
     public override Task<int> ExecuteNonQueryAsync(CancellationToken cancellationToken) => state.Execute(this);
     public override object? ExecuteScalar() => throw new NotSupportedException();
-    public override async Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken) => await state.Execute(this);
+    public override async Task<object?> ExecuteScalarAsync(CancellationToken cancellationToken) => await state.Execute(this, scalar: true);
     protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior) => throw new NotSupportedException();
     protected override async Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
     {

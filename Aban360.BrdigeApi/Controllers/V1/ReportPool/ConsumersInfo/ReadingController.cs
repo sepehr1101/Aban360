@@ -12,14 +12,14 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
 {
     public class ReadingController : BaseController
     {
-        private readonly ILatestReadingBillHandler _c0_latestReadingBillHandler;
-        private readonly IReadingInBetweenHandler _c1_handler;
-        public ReadingController(ILatestReadingBillHandler c0_latestReadingBillHandler, IReadingInBetweenHandler c1_handler)
+        private readonly ILatestReadingBillHandler _latestReadingBillHandler;
+        private readonly IReadingInBetweenHandler _readingInBetweenHandler;
+        public ReadingController(ILatestReadingBillHandler latestReadingBillHandler, IReadingInBetweenHandler readingInBetweenHandler)
         {
-            _c0_latestReadingBillHandler = c0_latestReadingBillHandler;
-            _c0_latestReadingBillHandler.NotNull(nameof(c0_latestReadingBillHandler));
-            _c1_handler = c1_handler;
-            _c1_handler.NotNull(nameof(_c1_handler));
+            _latestReadingBillHandler = latestReadingBillHandler;
+            _latestReadingBillHandler.NotNull(nameof(latestReadingBillHandler));
+            _readingInBetweenHandler = readingInBetweenHandler;
+            _readingInBetweenHandler.NotNull(nameof(_readingInBetweenHandler));
         }
 
         [HttpPost]
@@ -28,7 +28,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ActionName("GetRaw")]
         public async Task<IActionResult> GetRawFromLatestReadingBill0([FromBody] SearchInput input, CancellationToken cancellationToken)
         {
-            LatestReadingBillDataOutputDto result = await _c0_latestReadingBillHandler.Handle_WithPreviousDb(input.Input, cancellationToken);
+            LatestReadingBillDataOutputDto result = await _latestReadingBillHandler.Handle_WithPreviousDb(input.Input, cancellationToken);
             return Ok(result);
         }
 
@@ -38,7 +38,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.ReportPool.ConsumersInfo
         [ActionName("GetRaw")]
         public async Task<IActionResult> GetRawFromReadingHelper1([FromBody] ReadingInBetweenInput input, CancellationToken cancellationToken)
         {
-            IEnumerable<ReadingInBetweenOutput> result = await _c1_handler.Handle(input, cancellationToken);
+            IEnumerable<ReadingInBetweenOutput> result = await _readingInBetweenHandler.Handle(input, cancellationToken);
             return Ok(result);
         }
     }

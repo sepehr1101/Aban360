@@ -70,12 +70,12 @@
     "Before": true
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Services/MotherChildRequestService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/MotherChildRequestService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesWorkflow10/After/MotherChildRequestService.cs",
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Services/ManualCalculationRequestService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/ManualCalculationRequestService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesWorkflow10/After/ManualCalculationRequestService.cs",
     "Before": false
   },
@@ -85,12 +85,12 @@
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Services/CustomerMaintenanceService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/CustomerMaintenanceService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesWorkflow10/After/CustomerMaintenanceService.cs",
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Services/RequestRegistrationService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestRegistrationService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesWorkflow10/After/RequestRegistrationService.cs",
     "Before": false
   }
