@@ -36,6 +36,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
             return Ok(eventsBranchsDtos);
         }
 
+        [AllowAnonymous]
         [HttpPost]
         [Route("summary")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<BranchEventSummaryHeaderOutputDto, BranchEventSummaryDataOutputDto>>), StatusCodes.Status200OK)]

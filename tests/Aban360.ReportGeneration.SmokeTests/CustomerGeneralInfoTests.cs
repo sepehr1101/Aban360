@@ -38,6 +38,30 @@ public sealed class CustomerGeneralInfoTests
     }
 
     [Fact]
+    public void PersonalQueryReadsCurrentWarehouseClientsAndPreservesReportAliases()
+    {
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddReportPoolPersistenceInjections();
+        using ServiceProvider provider = services.BuildServiceProvider();
+        using IServiceScope scope = provider.CreateScope();
+        ICustomerGeneralInfoQueryService service = scope.ServiceProvider.GetRequiredService<ICustomerGeneralInfoQueryService>();
+        MethodInfo getPersonalQuery = service.GetType().GetMethod("GetPersonalQuery", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        string sql = Assert.IsType<string>(getPersonalQuery.Invoke(service, null));
+
+        Assert.Contains("FROM [CustomerWarehouse].dbo.Clients c", sql);
+        Assert.Contains("c.ZoneId = @zoneId", sql);
+        Assert.Contains("c.CustomerNumber = @customerNumber", sql);
+        Assert.Contains("c.ToDayJalali IS NULL", sql);
+        Assert.Contains("TRIM(c.SureName) AS Surname", sql);
+        Assert.Contains("c.DomesticCount AS DomesticUnit", sql);
+        Assert.Contains("t46.C2 AS RegionTitle", sql);
+        Assert.Contains("LEFT JOIN [Db70].dbo.T51 t51 ON c.ZoneId = t51.C0", sql);
+        Assert.Contains("LEFT JOIN [Db70].dbo.t46 t46 ON t51.C1 = t46.C0", sql);
+        Assert.Contains("CAST(0 AS bigint) AS WaterDebtAmount", sql);
+    }
+
+    [Fact]
     public void QueryServiceMapsCustomerDetailsIntoTheExistingHeaderAndDataDtos()
     {
         ServiceCollection services = new();
