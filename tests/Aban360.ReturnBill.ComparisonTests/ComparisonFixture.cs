@@ -24,7 +24,7 @@ internal sealed class ComparisonFixture
     public UserRole[] Roles = [];
     public bool HasBurstPipeRepair;
     public bool HasPendingReturn;
-    public bool? IsPositiveConsumptionOverride;
+    public bool? HasConsumptionOverride;
     public Action? OnReserveBarge;
     private readonly bool baseline;
     private IReturnBillBaseHandler? baseHandler;
@@ -87,8 +87,8 @@ internal sealed class ComparisonFixture
         // The baseline predates the role lookup. Compare the remaining calls as before.
         if (dependency.Name == "IUserRoleQueryService" && method.Name == "GetIncludeRoles")
             return Task.FromResult<ICollection<UserRole>>(Roles);
-        if (dependency.Name == "IBillReturnCauseQueryService" && method.Name == "IsPositiveConsumption")
-            return Task.FromResult(IsPositiveConsumptionOverride ?? (int)values[0]! is not (3 or 5 or 6));
+        if (dependency.Name == "IBillReturnCauseQueryService" && method.Name == "HasConsumption")
+            return Task.FromResult(HasConsumptionOverride ?? (int)values[0]! is (3 or 5 or 6));
 
         Calls.Add(JsonSerializer.Serialize(new
         {

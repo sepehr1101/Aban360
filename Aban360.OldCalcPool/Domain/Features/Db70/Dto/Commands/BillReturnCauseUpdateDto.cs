@@ -1,4 +1,4 @@
-﻿namespace Aban360.OldCalcPool.Domain.Features.Db70.Dto.Commands
+namespace Aban360.OldCalcPool.Domain.Features.Db70.Dto.Commands
 {
     public record BillReturnCauseUpdateDto
     {
@@ -8,6 +8,6 @@
         public bool IsInList { get; set; }
         public bool IsLastMeterValid { get; set; }
         public bool IsPartial { get; set; }
-        public bool HasConsumption { get; set; }
+        public bool? HasConsumption { get; set; }
     }
 }
