@@ -74,11 +74,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
-<<<<<<< HEAD
                         HasConsumption
-=======
-                        HasConsumption AS IsPositiveConsumption
->>>>>>> c068fc72926bedd2fa0a14e31a812819b6bcac4b
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND    
@@ -93,11 +89,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
-<<<<<<< HEAD
                         HasConsumption
-=======
-                        HasConsumption AS IsPositiveConsumption
->>>>>>> c068fc72926bedd2fa0a14e31a812819b6bcac4b
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND
@@ -112,11 +104,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
-<<<<<<< HEAD
                         HasConsumption
-=======
-                        HasConsumption AS IsPositiveConsumption
->>>>>>> c068fc72926bedd2fa0a14e31a812819b6bcac4b
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND

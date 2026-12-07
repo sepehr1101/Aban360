@@ -186,14 +186,10 @@ internal sealed class BillReturnCauseService : AbstractBaseConnection, IBillRetu
     public async Task<IEnumerable<BillReturnCauseGetDto>> GetAllAsync(CancellationToken cancellationToken)
     {
         IEnumerable<BillReturnCauseGetDto> data = await _billReturnCauseQueryService.Get();
-<<<<<<< HEAD
-        IEnumerable<BillReturnCauseGetDto> completeResult = data.Select(d => new BillReturnCauseGetDto() { Id = d.Id, Code = d.Code, Title = $"{d.Title} ({GetAllGetTitleCombineReturnType(d.Title, d.IsLastMeterValid)})", IsInList = d.IsInList, IsLastMeterValid = d.IsLastMeterValid, IsPartial = d.IsPartial, HasConsumption = d.HasConsumption }).ToList();
-=======
         IEnumerable<BillReturnCauseGetDto> completeResult = data.Select(d => d with
         {
             Title = $"{d.Title} ({GetAllGetTitleCombineReturnType(d.Title, d.IsLastMeterValid)})"
         }).ToList();
->>>>>>> c068fc72926bedd2fa0a14e31a812819b6bcac4b
         return completeResult;
     }
 
