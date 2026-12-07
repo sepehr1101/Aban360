@@ -436,7 +436,8 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                          IF EXISTS (SELECT 1 FROM [{dbName}].dbo.bed_bes WITH (HOLDLOCK)
                                     WHERE town=@zoneId AND radif=@customerNumber AND ghabs IN ('1', '2'))
                             OR EXISTS (SELECT 1 FROM [{dbName}].dbo.Hbedbes WITH (HOLDLOCK)
-                                       WHERE town=@zoneId AND radif=@customerNumber AND ghabs IN ('1', '2'))
+                                       WHERE town=@zoneId AND radif=@customerNumber
+                                         AND NULLIF(TRIM(sh_ghabs1), '') IS NOT NULL)
                          BEGIN
                              IF ISNULL(@waterPhysical, '') <> @MeterInstallationDateJalali
                                 OR (@MeterInstallationDateJalali = '' AND ISNULL(@waterRegistration, '') <> '')
