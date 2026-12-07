@@ -87,7 +87,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Queries.Implementations
         {
             return @"Select SewageState
                     From [Db70].dbo.T51
-                    Where C0=@id";
+                    Where C0=@ZoneId";
         }
     }
 }

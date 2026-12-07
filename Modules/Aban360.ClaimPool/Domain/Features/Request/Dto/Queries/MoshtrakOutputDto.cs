@@ -39,6 +39,10 @@
         public int DomesticUnit { get; set; }
         public int CommercialUnit { get; set; }
         public int ContractualCapacity { get; set; }
+        public int SewageOtherUnit { get; set; }
+        public int SewageDomesticUnit { get; set; }
+        public int SewageCommercialUnit { get; set; }
+        public int SewageContractualCapacity { get; set; }
         public int Siphon100 { get; set; }
         public int Siphon125 { get; set; }
         public int Siphon150 { get; set; }

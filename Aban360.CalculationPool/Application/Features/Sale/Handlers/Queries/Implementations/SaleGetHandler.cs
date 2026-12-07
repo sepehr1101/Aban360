@@ -165,7 +165,8 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
             }
 
             bool isDomestic = SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId);
-            int usageMultiplier = GetUsageMultiplierForArticle11(inputDto, isDomestic);
+            int usageWaterMultiplier = isDomestic ? inputDto.DomesticUnit : inputDto.ContractualCapacity; 
+            int usageSewageMultiplier = isDomestic ? inputDto.SewageDomesticUnit : inputDto.SewageContractualCapacity; 
             Article11OutputDto article11Data = await GetArticle11Data(inputDto);
 
             SaleDataOutputDto waterArticle11 = await GetSaleData(OfferingEnum.WaterArticle11, inputDto.HasWaterArticle11 ? GetAmount(true) : 0, null);
@@ -183,11 +184,11 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
                 {
                     return isWater ?
                         (article11Data.DomesticWaterAmount * inputDto.DomesticUnit) + (article11Data.NonDomesticWaterAmount * inputDto.ContractualCapacity) :
-                        (article11Data.DomesticSewageAmount * inputDto.DomesticUnit) + (article11Data.NonDomesticSewageAmount * inputDto.ContractualCapacity);
+                        (article11Data.DomesticSewageAmount * inputDto.SewageDomesticUnit) + (article11Data.NonDomesticSewageAmount * inputDto.SewageContractualCapacity);
                 }
                 return isWater ?
-                        (isDomestic ? article11Data.DomesticWaterAmount : article11Data.NonDomesticWaterAmount) * usageMultiplier :
-                        (isDomestic ? article11Data.DomesticSewageAmount : article11Data.NonDomesticSewageAmount) * usageMultiplier;
+                        (isDomestic ? article11Data.DomesticWaterAmount : article11Data.NonDomesticWaterAmount) * usageWaterMultiplier :
+                        (isDomestic ? article11Data.DomesticSewageAmount : article11Data.NonDomesticSewageAmount) * usageSewageMultiplier;
             }
         }
         private async Task<ICollection<SaleDataOutputDto>> GetSubscription(SaleInputDto inputDto)
@@ -195,26 +196,30 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
             bool isDomestic = SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId);
             AdjustmentFactorGetDto adjustmentfactor = await _adjustmentFactorQueryService.Get(inputDto.ZoneId);
 
-            long domesticAdjustmentFactor = adjustmentfactor.Price * inputDto.DomesticUnit;
-            long constNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.ContractualCapacity);
-            long nonDomesticSubscription = constNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.CommertialUnit);
+            long waterDomesticAdjustmentFactor = adjustmentfactor.Price * inputDto.DomesticUnit;
+            long waterConstNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.ContractualCapacity);
+            long waterNonDomesticSubscription = waterConstNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.CommertialUnit);
+            
+            long sewageDomesticAdjustmentFactor = adjustmentfactor.Price * inputDto.SewageDomesticUnit;
+            long sewageConstNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.SewageContractualCapacity);
+            long sewageNonDomesticSubscription = sewageConstNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.SewageCommertialUnit);
 
             long adjustmentWaterAmount = 0;
             long adjustmentSewageAmount = 0;
             if (SaleRuleChecker.IsDomestic(inputDto.UsageId))
             {
-                adjustmentWaterAmount = domesticAdjustmentFactor;
-                adjustmentSewageAmount = (long)(domesticAdjustmentFactor * _domesticSewageMultiplier);
+                adjustmentWaterAmount = waterDomesticAdjustmentFactor;
+                adjustmentSewageAmount = (long)(sewageDomesticAdjustmentFactor * _domesticSewageMultiplier);
             }
             else if (SaleRuleChecker.IsCommercial(inputDto.UsageId))
             {
-                adjustmentWaterAmount = domesticAdjustmentFactor + nonDomesticSubscription;
-                adjustmentSewageAmount = (long)((domesticAdjustmentFactor * _domesticSewageMultiplier) + nonDomesticSubscription);
+                adjustmentWaterAmount = waterDomesticAdjustmentFactor + waterNonDomesticSubscription    ;
+                adjustmentSewageAmount = (long)((sewageDomesticAdjustmentFactor * _domesticSewageMultiplier) + sewageNonDomesticSubscription);
             }
             else
             {
-                adjustmentWaterAmount = nonDomesticSubscription;
-                adjustmentSewageAmount = (long)(nonDomesticSubscription * _nonDomesticSewageMultiplier);
+                adjustmentWaterAmount = waterNonDomesticSubscription;
+                adjustmentSewageAmount = (long)(sewageNonDomesticSubscription * _nonDomesticSewageMultiplier);
             }
 
             if (HasSiphon(inputDto))
@@ -305,7 +310,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
                 }
                 if (sewageDiscountOffering.Contains(item.Id) && inputDto.IsSewageDiscount)
                 {
-                    long discountPerUnit = item.Amount / inputDto.DomesticUnit;
+                    long discountPerUnit = item.Amount / inputDto.SewageDomesticUnit;
                     item.Discount = (long)(discountPerUnit * inputDto.DiscountCount.Value * discountPercent);
                     item.FinalAmount = item.Amount - (item.Discount ?? 0);
                     item.DiscountTypeId = inputDto.DiscountTypeId.Value;
