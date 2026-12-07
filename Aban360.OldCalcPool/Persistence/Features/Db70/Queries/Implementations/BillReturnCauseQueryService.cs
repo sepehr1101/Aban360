@@ -1,4 +1,4 @@
-﻿using Aban360.Common.BaseEntities;
+using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Dapper;
 using Aban360.OldCalcPool.Domain.Features.Db70.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.Db70.Dto.Queries;
@@ -23,7 +23,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
             return result;
         }
 
-        public async Task<bool> IsPositiveConsumption(int returnCauseId)
+        public async Task<bool> HasConsumption(int returnCauseId)
         {
             const string query = """
                 SELECT TOP (1) HasConsumption
@@ -32,8 +32,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                 ORDER BY Id DESC
                 """;
             using System.Data.IDbConnection connection = _sqlReportConnection;
-            bool? isPositiveConsumption = await connection.QuerySingleOrDefaultAsync<bool?>(query, new { returnCauseId });
-            return isPositiveConsumption ?? true;
+            bool? hasConsumption = await connection.QuerySingleOrDefaultAsync<bool?>(query, new { returnCauseId });
+            return hasConsumption ?? false;
         }
 
         public async Task<IEnumerable<BillReturnCauseGetDto>> Get()
@@ -74,7 +74,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
-                        HasConsumption AS IsPositiveConsumption
+                        HasConsumption
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND    
@@ -89,7 +89,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
-                        HasConsumption AS IsPositiveConsumption
+                        HasConsumption
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND
@@ -104,7 +104,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
-                        HasConsumption AS IsPositiveConsumption
+                        HasConsumption
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND

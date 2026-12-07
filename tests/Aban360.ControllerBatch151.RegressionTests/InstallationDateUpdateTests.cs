@@ -55,6 +55,17 @@ public sealed class InstallationDateUpdateTests
         Assert.Contains("installation.WaterRegistration, installation.SewageRegistration", archiveSql);
     }
 
+    [Fact]
+    public void ArchivedBillCheckUsesTheArchivedBillIdentifier()
+    {
+        string query = ReadQuery<MembersCommandService>("GetUpdateMeterInstallationDateCommand", "TestRegion");
+        Assert.Matches(@"(?i)dbo\.bed_bes[^)]*\(HOLDLOCK\)\s+WHERE[^\r\n]*\bghabs\s+IN", query);
+        string archiveCheck = query.Split("dbo.Hbedbes", StringSplitOptions.None)[1]
+            .Split("BEGIN", StringSplitOptions.None)[0];
+        Assert.Contains("NULLIF(TRIM(sh_ghabs1), '') IS NOT NULL", archiveCheck);
+        Assert.DoesNotMatch(@"(?i)\bghabs\b", archiveCheck);
+    }
+
     [InstallationDateSqlFact]
     public async Task MemberDatesArePairedAndIssuedWaterDatesAreLocked()
     {
@@ -74,9 +85,10 @@ public sealed class InstallationDateUpdateTests
                     inst_ab char(10), g_inst_ab char(10), inst_fas char(10), g_inst_fas char(10),
                     date_sabt char(10), operator int);
                 CREATE TABLE [{database}].dbo.bed_bes (town int, radif int, ghabs char(1));
-                CREATE TABLE [{database}].dbo.Hbedbes (town int, radif int, ghabs char(1));
+                CREATE TABLE [{database}].dbo.Hbedbes (town int, radif int, sh_ghabs1 char(15));
                 INSERT [{database}].dbo.members (id, town, radif, bill_id) VALUES (1, 131420, 2, '123');
                 INSERT [{database}].dbo.bed_bes VALUES (131420, 2, '0'), (131421, 2, '1');
+                INSERT [{database}].dbo.Hbedbes VALUES (131420, 2, '  '), (131421, 2, '123');
                 """);
 
             await Update("1404/01/01", "1404/02/01", "1405/01/01");
@@ -91,7 +103,7 @@ public sealed class InstallationDateUpdateTests
 
             await connection.ExecuteAsync($"""
                 DELETE [{database}].dbo.bed_bes WHERE town=131420 AND radif=2 AND ghabs='1';
-                INSERT [{database}].dbo.Hbedbes VALUES (131420, 2, '2');
+                INSERT [{database}].dbo.Hbedbes VALUES (131420, 2, '123');
                 """);
             await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("", null, "1405/01/03"));
             await Update("1404/03/01", "", "1405/01/03");

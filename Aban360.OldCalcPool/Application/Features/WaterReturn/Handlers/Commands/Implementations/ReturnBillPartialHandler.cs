@@ -1,4 +1,4 @@
-﻿using Aban360.Common.ApplicationUser;
+using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
@@ -141,9 +141,9 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             AutoBackCreateDto bedBes = _returnBillBaseHandler.GetBedBes(bedBesResult, bedBesInfo.Count(), jalaseNumber, input.ReturnCauseId, input.Description);
             AutoBackCreateDto newCalculation = _returnBillBaseHandler.GetNewCalculation(abBahaResult, bedBesResult, input.ReturnCauseId, bedBesInfo.Count(), hadarConsumption ?? 0, (long)(finalAmount ?? 0), jalaseNumber, input.Description);
             AutoBackCreateDto different = _returnBillBaseHandler.GetDifferent(bedBesResult, newCalculation, jalaseNumber, input.Description);
-            bool isPositiveConsumption = await _billReturnCauseQueryService.IsPositiveConsumption(input.ReturnCauseId);
+            bool hasConsumption = await _billReturnCauseQueryService.HasConsumption(input.ReturnCauseId);
             // Bills reverses the sign of the regional Repair consumption for a system return.
-            different.Masraf = isPositiveConsumption ? 0 : Math.Abs(different.Masraf);
+            different.Masraf = hasConsumption ? Math.Abs(different.Masraf) : 0;
 
             return await _returnBillBaseHandler.GetReturn(bedBes, newCalculation, different, customerInfo, bedBesInfo.Count(), input.IsConfirm, true, appUser, fromDateJalali, toDateJalali);
         }
