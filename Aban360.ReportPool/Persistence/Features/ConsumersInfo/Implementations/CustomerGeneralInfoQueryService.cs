@@ -1,4 +1,4 @@
-﻿using Aban360.Common.BaseEntities;
+using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Literals;
@@ -20,7 +20,7 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Contracts
         public async Task<ReportOutput<CustomerGeneralInfoHeaderDto, CustomerGeneralInfoDataDto>> Get(ZoneIdAndCustomerNumber input)
         {
             string dbName = GetDbName(input.ZoneId);
-            string query = GetPersonalQuery(dbName);
+            string query = GetPersonalQuery();
             CustomerGeneralInfoDto customerInfo = await _sqlReportConnection.QueryFirstOrDefaultAsync<CustomerGeneralInfoDto>(query, input);
             if (customerInfo == null)
             {
@@ -142,81 +142,57 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Contracts
             };
         }
 
-        private string GetPersonalQuery(string dbName)//todo: DeletionStateTitle
+        private string GetPersonalQuery()
         {
-            return @$"Select 
-                        m.radif CustomerNumber,
-						m.town ZoneId,
-						TRIM(m.name) FirstName,
-						TRIM(m.family) Surname,
-						(TRIM(m.name)+' '+TRIM(m.family)) as FullName,
-						TRIM(m.father_nam) FatherName,
-						TRIM(m.MELI_COD) as NationalCode,
-						TRIM(m.MOBILE) as MobileNumber,
-						TRIM(m.eshtrak) as ReadingNumber,
-						m.bill_id as BillId,
-						t41.C1 as UsageTitle,
-						m.cod_enshab UsageId,
-						m.group1 UsageConsumptionId,
-						IIF(m.group1=0, t41.C1, t41_c.C1) UsageConsumptionTitle,	
-						m.fix_mas as ContractualCapacity,
-						m.enshab as MeterDiameterId,
-						t5.C2 as MeterDiameterTitle,
-						Case When m.sif_1>0 Then N'قطر 100'
-							 When m.sif_2>0 Then N'قطر 125'
-							 When m.sif_3>0 Then N'قطر 150'
-							 When m.sif_4>0 Then N'قطر 200'
-							 When m.sif_5>0 Then N'قطر 5'
-							 When m.sif_6>0 Then N'قطر 6'
-							 When m.sif_7>0 Then N'قطر 7'
-							 When m.sif_8>0 Then N'قطر 8'
-							 Else N'ندارد'
-						End as MainSiphon,
+            return @"SELECT
+                        c.CustomerNumber,
+                        c.ZoneId,
+                        TRIM(c.FirstName) AS FirstName,
+                        TRIM(c.SureName) AS Surname,
+                        TRIM(c.FirstName) + ' ' + TRIM(c.SureName) AS FullName,
+                        TRIM(c.FatherName) AS FatherName,
+                        TRIM(c.NationalId) AS NationalCode,
+                        TRIM(c.MobileNo) AS MobileNumber,
+                        TRIM(c.ReadingNumber) AS ReadingNumber,
+                        c.BillId,
+                        c.UsageTitle,
+                        c.UsageId,
+                        c.UsageId2 AS UsageConsumptionId,
+                        IIF(c.UsageId2 = 0, c.UsageTitle, c.UsageTitle2) AS UsageConsumptionTitle,
+                        c.ContractCapacity AS ContractualCapacity,
+                        c.WaterDiameterId AS MeterDiameterId,
+                        c.WaterDiameterTitle AS MeterDiameterTitle,
+                        c.MainSiphonTitle AS MainSiphon,
+                        c.BranchType AS BranchTypeTitle,
+                        c.DeletionStateTitle,
+                        c.DeletionStateId,
+                        0 AS DiscountType,
+                        c.WaterRequestDate AS WaterRequestDateJalali,
+                        c.PhysicalWaterInstallDateJalali AS WaterInstallationDateJalali,
+                        c.SewageRequestDate AS SewageRequestDateJalali,
+                        c.PhysicalSewageInstallDateJalali AS SewageInstallationDateJalali,
 
-						m.noe_va as BranchTypeId,
-						t7.C1 as BranchTypeTitle,
-						d.Title DeletionStateTitle,
-						d.Id DeletionStateId, 
-						0 as DiscountType,
-						ask_ab as WaterRequestDateJalali,
-						m.inst_ab as WaterInstallationDateJalali,
-						ask_fas as SewageRequestDateJalali,
-						m.inst_fas as SewageInstallationDateJalali,
-					
-						t46.C2 as RegionTitle,
-						t51.C2 as ZoneTitle,
-						TRIM(m.POST_COD) as PostalCode,
-						TRIM(m.address) as Address,
+                        t46.C2 AS RegionTitle,
+                        c.ZoneTitle,
+                        TRIM(c.PostalCode) AS PostalCode,
+                        TRIM(c.Address) AS Address,
 
-						m.tedad_mas+m.tedad_tej+m.tedad_vahd as TotalUnit,
-						m.tedad_mas DomesticUnit,
-						m.tedad_tej CommercialUnit,
-						m.tedad_vahd OtherUnit,
-						m.Khali_s as EmptyUnit,
-						m.ted_khane as HouseholdNumber,
+                        c.DomesticCount + c.CommercialCount + c.OtherCount AS TotalUnit,
+                        c.DomesticCount AS DomesticUnit,
+                        c.CommercialCount AS CommercialUnit,
+                        c.OtherCount AS OtherUnit,
+                        c.EmptyCount AS EmptyUnit,
+                        c.FamilyCount AS HouseholdNumber,
 
-						TRIM(m.serial_co) as BodySerial,
-					    m.sif_mosh_1 as CommonSiphon,
-						m.bed_bes as WaterDebtAmount
-					
-					From [{dbName}].dbo.members m
-					Left Join [Db70].dbo.T51 t51 
-						ON m.town=t51.C0
-					Left Join [Db70].dbo.t46 t46
-						ON t51.C1=t46.C0
-					Left join [Db70] .dbo.T7 t7
-						ON m.noe_va=t7.C0
-					Left join Db70.dbo.T5 t5
-						ON m.enshab=t5.C0
-					Left Join [Db70].dbo.T41 t41
-						ON m.cod_enshab=t41.C0
-					Left Join [Db70].dbo.T41 t41_c
-						ON m.group1=t41_c.C0
-					Left Join [Db70].dbo.DeletionState d
-						ON m.hasf=d.Id
-					Where 
-						town=@zoneId AND
-						radif=@customerNumber";
+                        TRIM(c.MeterSerialBody) AS BodySerial,
+                        c.HasCommonSiphon AS CommonSiphon,
+                        CAST(0 AS bigint) AS WaterDebtAmount
+                    FROM [CustomerWarehouse].dbo.Clients c
+                    LEFT JOIN [Db70].dbo.T51 t51 ON c.ZoneId = t51.C0
+                    LEFT JOIN [Db70].dbo.t46 t46 ON t51.C1 = t46.C0
+                    WHERE c.ZoneId = @zoneId
+                      AND c.CustomerNumber = @customerNumber
+                      AND c.ToDayJalali IS NULL";
         }
         private string GetBillInfo(string dbName)
         {

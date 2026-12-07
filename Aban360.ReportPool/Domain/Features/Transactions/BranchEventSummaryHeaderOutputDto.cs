@@ -16,7 +16,7 @@ namespace Aban360.ReportPool.Domain.Features.Transactions
         public string JobTitle { get; set; }
         public string GuildTitle { get; set; }
 
-        public int DomesticeUnit { get; set; }
+        public int DomesticUnit { get; set; }
         public int CommercialUnit { get; set; }
         public int OtherUnit { get; set; }
         public string MeterDiameterTitle { get; set; }
