@@ -82,10 +82,10 @@
   "Aban360.CalculationPool.Persistence/Features/Rule/Queries/Implementations/TariffCalculationModeQueryService.cs": "7938CBC8307C87B6C170CA0B56A6D92ECD84463A134F2CC7483024BA0F403F76",
   "Aban360.CalculationPool.Persistence/Features/Rule/Queries/Implementations/TariffConstantQueryService.cs": "98B1450630633042396A72255FCD66D9D26A1F09A07023C1FEE215BD59809E54",
   "Aban360.CalculationPool.Persistence/Features/Rule/Queries/Implementations/TariffQueryService.cs": "413E55F48DAD9239C50D1E7C5546D86BB6185D91DC6A017B6359B0EC4E030288",
-  "Aban360.ClaimPool.Application/Features/Metering/Handlers/Queries/Contracts/I_WaterMeterGetByInfoForTariffCalcDetailHandler.cs": "21CF53B85405841352346F8E98AD1C67F9B325610CEEBB286BEF3C55F6A88374",
-  "Aban360.ClaimPool.Application/Features/Metering/Handlers/Queries/Implementations/_MeterMaterialGetByInfoForTariffCalcDetailHandler.cs": "944D9A5EA91BB98E1351F166DFC94589FE382536E8F4A3457BBCA659941EB580",
-  "Aban360.ClaimPool.GatewayAdhoc/Features/Metering/Queries/Contracts/IWaterMeterGetByInfoForTariffCalcDetailAddhoc.cs": "B16AC1C6E40F21672FE347DE2A5FD1E9AD9BEB1848BD0F60F6B3B339D3BC9D1D",
-  "Aban360.ClaimPool.GatewayAdhoc/Features/Metering/Queries/Implementations/WaterMeterGetByInfoForTariffCalcDetailAddhoc.cs": "FDDA7C4D86D086EEE8B7AB538D3F65FFAB463321D2742D8FFDF9A03EC6C28F61",
+  "Modules/Aban360.ClaimPool/Application/Features/Metering/Handlers/Queries/Contracts/I_WaterMeterGetByInfoForTariffCalcDetailHandler.cs": "21CF53B85405841352346F8E98AD1C67F9B325610CEEBB286BEF3C55F6A88374",
+  "Modules/Aban360.ClaimPool/Application/Features/Metering/Handlers/Queries/Implementations/_MeterMaterialGetByInfoForTariffCalcDetailHandler.cs": "944D9A5EA91BB98E1351F166DFC94589FE382536E8F4A3457BBCA659941EB580",
+  "Modules/Aban360.ClaimPool/GatewayAdhoc/Features/Metering/Queries/Contracts/IWaterMeterGetByInfoForTariffCalcDetailAddhoc.cs": "B16AC1C6E40F21672FE347DE2A5FD1E9AD9BEB1848BD0F60F6B3B339D3BC9D1D",
+  "Modules/Aban360.ClaimPool/GatewayAdhoc/Features/Metering/Queries/Implementations/WaterMeterGetByInfoForTariffCalcDetailAddhoc.cs": "FDDA7C4D86D086EEE8B7AB538D3F65FFAB463321D2742D8FFDF9A03EC6C28F61",
   "Aban360.Common/Exceptions/TariffCalcException.cs": "BD9DD5DEEDB0B5825C372CD3A3BCF5D584DDE4A0FF3C002C1FEAC96EF58DC155",
   "Aban360.Common/Exceptions/TariffDateException.cs": "D4D57C4D0D3FBF42E14C0CACA50FC42CCF219F414B6B62FE934D08B886A0F8D0",
   "Aban360.OldCalcPool.Application/Features/Processing/Helpers/TariffDateOperations.cs": "ADBA6F8458F311669D99E1B85CBF8982E56FC6C11C251695A9F0ACD00CB89D96",
@@ -97,7 +97,7 @@
   "Aban360.OldCalcPool.Domain/Features/Processing/Dto/Queries/Input/TariffContext.cs": "3BFE261286352DA0FA631079FF6183C1C200BB983E80EF144CE6AF11491A265E",
   "Aban360.OldCalcPool.Domain/Features/Processing/Dto/Queries/Output/BaseOldTariffEngineOutputDto.cs": "DC90F9212713416C92BAF89DAB4DA3E7D91D1EE2BCD1CC72DEC40B266C2B1602",
   "Aban360.OldCalcPool.Domain/Features/Processing/Dto/Queries/Output/TariffItemResult.cs": "1538BEF58C8BF346142978075C2ADC0D718FC3DE736F48E0E0C7E83149460E35",
-  "Aban360.ClaimPool.Application/Features/Request/Services/RequestRegistrationService.cs": "6B4667578E8E51106CB55BD92228F2C631B4DD382B63434E5DE1C717E9B88CF0",
-  "Aban360.ClaimPool.Application/Features/Tracking/Handler/Queries/Implementations/TrackingFlowGetHandler.cs": "FDAB3C94E075B7D59EE4FAAE7B11AB6C8D720F8A2C5CBB2EFE852CDAF4D6557D",
-  "Aban360.ClaimPool.Application/Features/Tracking/Handler/Queries/Contracts/ITrackingFlowGetHandler.cs": "0D0163E651D384494213BE7B15BD1066371526C0AD77E1616DB06A9B00F4882D"
+  "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestRegistrationService.cs": "6B4667578E8E51106CB55BD92228F2C631B4DD382B63434E5DE1C717E9B88CF0",
+  "Modules/Aban360.ClaimPool/Application/Features/Tracking/Handler/Queries/Implementations/TrackingFlowGetHandler.cs": "FDAB3C94E075B7D59EE4FAAE7B11AB6C8D720F8A2C5CBB2EFE852CDAF4D6557D",
+  "Modules/Aban360.ClaimPool/Application/Features/Tracking/Handler/Queries/Contracts/ITrackingFlowGetHandler.cs": "0D0163E651D384494213BE7B15BD1066371526C0AD77E1616DB06A9B00F4882D"
 }

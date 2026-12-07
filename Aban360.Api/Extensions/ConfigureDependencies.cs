@@ -5,7 +5,7 @@ using Aban360.LocationPool.Persistence.Extensions;
 using Aban360.LocationPool.GatewayAdhoc.Extentions;
 using Aban360.ClaimPool.Application.Extentions;
 using Aban360.ClaimPool.Persistence.Extensions;
-using Aban360.ReportPool.Persistence.Extentions;
+using Aban360.ReportPool.Extensions;
 using Aban360.CalculationPool.Application.Extensions;
 using Aban360.CalculationPool.Persistence.Extensions;
 using Aban360.MeterPool.Application.Extensions;
@@ -16,8 +16,6 @@ using Aban360.BlobPool.Persistence.Extensions;
 using Aban360.BlobPool.Application.Extenstions;
 using Aban360.BlobPool.GatewayAddHoc.Extentions;
 using Aban360.SystemPool.Application.Extenstions;
-using Aban360.ReportPool.Application.Extensions;
-using Aban360.ReportPool.GatewayAdhoc.Extensions;
 using Aban360.InstallationPool.Application.Extensions;
 using Aban360.InstallationPool.Persistence.Extensions;
 using Aban360.PaymentPool.Application.Extensions;
@@ -30,7 +28,6 @@ using Aban360.OldCalcPool.Persistence.Extensions;
 using Aban360.OldCalcPool.Application.Extentions;
 using Aban360.SystemPool.Persistence.Extensions;
 using Aban260.BlobPool.Infrastructure.Extenstions;
-using Aban360.ReportPool.Infrastructure.Extensions;
 using Aban360.TaxPool.Application.Extensions;
 using Aban360.TaxPool.Infrastructure.Extensions;
 using Aban360.TaxPool.Persistence.Extensions;
@@ -38,6 +35,8 @@ using Aban360.NotificationPool.Application.Extensions;
 using Aban360.Common.Db.Extensions;
 using Aban360.Common.Db.Services;
 using Aban360.CalculationPool.Infrastructure.Extensions;
+using Aban360.Api.Services;
+using Aban360.ReportPool.Application.Features.BuiltsIns.Sms.Handlers.Contracts;
 
 namespace Aban360.Api.Extensions
 {
@@ -89,10 +88,8 @@ namespace Aban360.Api.Extensions
 
         private static void AddReportPoolDI(this IServiceCollection services)
         {
-            services.AddReportPoolApplicationInjections();
-            services.AddReportPoolPersistenceInjections();
-            services.AddReportPoolGatewayInjections();
-            services.AddReportPoolInfrastructureInjections();
+            services.AddScoped<ISmsHubHistoryClient, SmsHubHistoryClient>();
+            services.AddReportPoolInjections();
         }
         private static void AddCalculationPoolDI(this IServiceCollection services)
         {

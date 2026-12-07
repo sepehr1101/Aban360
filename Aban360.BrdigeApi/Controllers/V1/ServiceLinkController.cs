@@ -25,29 +25,29 @@ namespace Aban360.BrdigeApi.Controllers.V1
     [Route("v1/service-link")]
     public class ServiceLinkController : BaseController
     {
-        private readonly IServiceLinkInquiryDetailHandler _c0_serviceLinkInquiryDetailHandler;
-        private readonly IBillInstallmentsService _c1_serviceLinkInstallmentHandler;
+        private readonly IServiceLinkInquiryDetailHandler _serviceLinkInquiryDetailHandler;
+        private readonly IBillInstallmentsService _serviceLinkInstallmentHandler;
         private readonly IServiceLinkPaymentService _serviceLinkPaymentService;
-        private readonly IPaymentInquiryHandler _c6_paymentInquiryHandler;
+        private readonly IPaymentInquiryHandler _paymentInquiryHandler;
         private readonly IOfferingService _offeringService;
-        private readonly IConnectDisconnectSetResultHandler _c8_connectDisconnectSetResultHandler;
-        string _c8_successfullyDone = "با موفقیت انجام شد";
-        int _c8_disconnectState = 5;
-        int _c8_connectState = 0;
-        public ServiceLinkController(IServiceLinkInquiryDetailHandler c0_serviceLinkInquiryDetailHandler, IBillInstallmentsService c1_serviceLinkInstallmentHandler, IServiceLinkPaymentService serviceLinkPaymentService, IPaymentInquiryHandler c6_paymentInquiryHandler, IOfferingService offeringService, IConnectDisconnectSetResultHandler c8_connectDisconnectSetResultHandler)
+        private readonly IConnectDisconnectSetResultHandler _connectDisconnectSetResultHandler;
+        string _successfullyDone = "با موفقیت انجام شد";
+        int _disconnectState = 5;
+        int _connectState = 0;
+        public ServiceLinkController(IServiceLinkInquiryDetailHandler serviceLinkInquiryDetailHandler, IBillInstallmentsService serviceLinkInstallmentHandler, IServiceLinkPaymentService serviceLinkPaymentService, IPaymentInquiryHandler paymentInquiryHandler, IOfferingService offeringService, IConnectDisconnectSetResultHandler connectDisconnectSetResultHandler)
         {
-            _c0_serviceLinkInquiryDetailHandler = c0_serviceLinkInquiryDetailHandler;
-            _c0_serviceLinkInquiryDetailHandler.NotNull(nameof(c0_serviceLinkInquiryDetailHandler));
-            _c1_serviceLinkInstallmentHandler = c1_serviceLinkInstallmentHandler;
-            _c1_serviceLinkInstallmentHandler.NotNull(nameof(c1_serviceLinkInstallmentHandler));
+            _serviceLinkInquiryDetailHandler = serviceLinkInquiryDetailHandler;
+            _serviceLinkInquiryDetailHandler.NotNull(nameof(serviceLinkInquiryDetailHandler));
+            _serviceLinkInstallmentHandler = serviceLinkInstallmentHandler;
+            _serviceLinkInstallmentHandler.NotNull(nameof(serviceLinkInstallmentHandler));
             _serviceLinkPaymentService = serviceLinkPaymentService;
             _serviceLinkPaymentService.NotNull(nameof(serviceLinkPaymentService));
-            _c6_paymentInquiryHandler = c6_paymentInquiryHandler;
-            _c6_paymentInquiryHandler.NotNull(nameof(c6_paymentInquiryHandler));
+            _paymentInquiryHandler = paymentInquiryHandler;
+            _paymentInquiryHandler.NotNull(nameof(paymentInquiryHandler));
             _offeringService = offeringService;
             _offeringService.NotNull(nameof(offeringService));
-            _c8_connectDisconnectSetResultHandler = c8_connectDisconnectSetResultHandler;
-            _c8_connectDisconnectSetResultHandler.NotNull(nameof(c8_connectDisconnectSetResultHandler));
+            _connectDisconnectSetResultHandler = connectDisconnectSetResultHandler;
+            _connectDisconnectSetResultHandler.NotNull(nameof(connectDisconnectSetResultHandler));
         }
 
         [HttpPost]
@@ -55,7 +55,7 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<ServiceLinkInquiryOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> InquaryDetail(ServiceLinkInquiryInputDto inputDto, CancellationToken cancellationToken)
         {
-            IEnumerable<ServiceLinkInquiryOutputDto> detail = await _c0_serviceLinkInquiryDetailHandler.Handle(inputDto, cancellationToken);
+            IEnumerable<ServiceLinkInquiryOutputDto> detail = await _serviceLinkInquiryDetailHandler.Handle(inputDto, cancellationToken);
             return Ok(detail);
         }
 
@@ -64,7 +64,7 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<InstallmentHeaderOutputDto, InstallmentDataOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Installment([FromBody] ServiceLinkInstallmentInputDto inputDto, CancellationToken cancellationToken)
         {
-            ReportOutput<InstallmentHeaderOutputDto, InstallmentDataOutputDto> result = await _c1_serviceLinkInstallmentHandler.ServiceLinkInstallmentAsync(inputDto, cancellationToken);
+            ReportOutput<InstallmentHeaderOutputDto, InstallmentDataOutputDto> result = await _serviceLinkInstallmentHandler.ServiceLinkInstallmentAsync(inputDto, cancellationToken);
             return Ok(result);
         }
 
@@ -119,7 +119,7 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<PaymentInquiryOutputDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> checkPay(PaymentInquiryInputDto input, CancellationToken cancellationToken)
         {
-            PaymentInquiryOutputDto PaymentInquiry = await _c6_paymentInquiryHandler.Handle(input, cancellationToken);
+            PaymentInquiryOutputDto PaymentInquiry = await _paymentInquiryHandler.Handle(input, cancellationToken);
             return Ok(PaymentInquiry);
         }
 
@@ -137,8 +137,8 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<string>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Disconnect([FromBody] ServiceLinkConnectionInput input, CancellationToken cancellationToken)
         {
-            await _c8_connectDisconnectSetResultHandler.Handle(input, false, CurrentUser, cancellationToken);
-            return Ok(_c8_successfullyDone);
+            await _connectDisconnectSetResultHandler.Handle(input, false, CurrentUser, cancellationToken);
+            return Ok(_successfullyDone);
         }
 
         [HttpPost]
@@ -146,8 +146,8 @@ namespace Aban360.BrdigeApi.Controllers.V1
         [ProducesResponseType(typeof(ApiResponseEnvelope<string>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Reconnect([FromBody] ServiceLinkConnectionInput input, CancellationToken cancellationToken)
         {
-            await _c8_connectDisconnectSetResultHandler.Handle(input, true, CurrentUser, cancellationToken);
-            return Ok(_c8_successfullyDone);
+            await _connectDisconnectSetResultHandler.Handle(input, true, CurrentUser, cancellationToken);
+            return Ok(_successfullyDone);
         }
     }
 }

@@ -369,3 +369,8 @@ public class PermissionProbe : DispatchProxy
     }
 }
 
+public sealed class ExistingScenariosTests
+{
+    [Xunit.Fact]
+    public Task ExistingScenarios() => Regression.Main();
+}

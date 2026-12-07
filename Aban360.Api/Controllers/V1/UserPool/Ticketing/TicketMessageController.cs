@@ -12,6 +12,7 @@ using Aban360.Api.Filters;
 
 namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
 {
+    [Route("v1/ticket-message")]
     public class TicketMessageController : BaseController
     {
         private readonly IUnitOfWork _uow;
@@ -28,7 +29,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket-message/create")]
+        [Route("create")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(TicketFileFormMapper.MaxRequestBodySize)]
         [RequestFormLimits(MultipartBodyLengthLimit = TicketFileCreateValidator.MaxFileSizeBytes)]
@@ -48,7 +49,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost, HttpPatch]
-        [Route("~/v1/ticket-message/update")]
+        [Route("update")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<bool>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Update([FromBody] TicketMessageUpdateDto inputDto, CancellationToken cancellationToken)
         {
@@ -58,7 +59,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket-message/list")]
+        [Route("list")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketPage<TicketMessageGetDto>>), StatusCodes.Status200OK)]
         public Task<IActionResult> ReadFromQuery([FromQuery] TicketMessageSearchInput inputDto, CancellationToken cancellationToken)
         {
@@ -66,7 +67,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket-message/list")]
+        [Route("list")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketPage<TicketMessageGetDto>>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketMessageGetList([FromBody] TicketMessageSearchInput inputDto, CancellationToken cancellationToken)
@@ -76,7 +77,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket-message/read/{id:long}")]
+        [Route("read/{id:long}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketMessageGetDto>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketMessageGetSingle([FromRoute] long id, CancellationToken cancellationToken)

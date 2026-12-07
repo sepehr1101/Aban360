@@ -11,18 +11,18 @@ namespace Aban360.Api.Controllers.V1.WorkflowPool.Design
 {
     public class StateController : BaseController
     {
-        private readonly IUnitOfWork _c0_uow;
+        private readonly IUnitOfWork _deleteUnitOfWork;
         private readonly IStateService _service;
-        private readonly IUnitOfWork _c1_uow;
+        private readonly IUnitOfWork _updateUnitOfWork;
 
-        public StateController(IUnitOfWork c0_uow, IStateService service, IUnitOfWork c1_uow)
+        public StateController(IUnitOfWork deleteUnitOfWork, IStateService service, IUnitOfWork updateUnitOfWork)
         {
-            c0_uow.NotNull(nameof(c0_uow));
-            _c0_uow = c0_uow;
+            deleteUnitOfWork.NotNull(nameof(deleteUnitOfWork));
+            _deleteUnitOfWork = deleteUnitOfWork;
             service.NotNull(nameof(service));
             _service = service;
-            c1_uow.NotNull(nameof(c1_uow));
-            _c1_uow = c1_uow;
+            updateUnitOfWork.NotNull(nameof(updateUnitOfWork));
+            _updateUnitOfWork = updateUnitOfWork;
         }
 
         [HttpPost, HttpDelete]
@@ -31,7 +31,7 @@ namespace Aban360.Api.Controllers.V1.WorkflowPool.Design
         public async Task<IActionResult> Delete([FromBody] StateDeleteDto deleteDto, CancellationToken cancellationToken)
         {
             await _service.DeleteAsync(deleteDto, cancellationToken);
-            await _c0_uow.SaveChangesAsync(cancellationToken);
+            await _deleteUnitOfWork.SaveChangesAsync(cancellationToken);
             return Ok(deleteDto);
         }
 
@@ -41,7 +41,7 @@ namespace Aban360.Api.Controllers.V1.WorkflowPool.Design
         public async Task<IActionResult> Update([FromBody] StateUpdateDto updateDto, CancellationToken cancellationToken)
         {
             await _service.UpdateAsync(updateDto, cancellationToken);
-            await _c1_uow.SaveChangesAsync(cancellationToken);
+            await _updateUnitOfWork.SaveChangesAsync(cancellationToken);
             return Ok(updateDto);
         }
 

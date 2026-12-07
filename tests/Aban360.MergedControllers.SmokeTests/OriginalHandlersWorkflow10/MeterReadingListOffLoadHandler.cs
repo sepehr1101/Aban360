@@ -1,10 +1,10 @@
 using global::Aban360.MeterPool.Application.Features.Reading.Handlers.Commands.Contracts;
-using global::Aban360.ClaimPool.Domain.Constants;
 using global::Aban360.Common.ApplicationUser;
 using global::Aban360.Common.Db.Dapper;
 using global::Aban360.Common.Db.Services;
 using global::Aban360.Common.Exceptions;
 using global::Aban360.Common.Extensions;
+using global::Aban360.Common.Enums;
 using global::Aban360.Common.Literals;
 using global::Aban360.MeterPool.Application.Features.Reading.Handlers.Commands.Contracts;
 using global::Aban360.MeterPool.Domain.Constants;
@@ -66,7 +66,7 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
             IEnumerable<DetailUpdateDto> detailsUpdateList = GetDetailUpdateList(inputDto, appUser);
             await ExecSql(trackingDuplicateDto, trackingUpdateSeenDto, detailsUpdateList);
         }
-        private async Task ExecSql(TrackingDuplicateInsertDto trackingDuplicateDto, TrackingSeenUpdateDto trackingUpdateSeenDto, IEnumerable<DetailUpdateDto> detailUpdateList)
+        private async Task ExecSql(TrackingDuplicateInsertDto trackingDuplicateDto, TrackingListSeenUpdateDto trackingUpdateSeenDto, IEnumerable<DetailUpdateDto> detailUpdateList)
         {
             using (IDbConnection connection = _sqlReportConnection)
             {
@@ -133,13 +133,13 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
                 }
             }
         }
-        private (TrackingDuplicateInsertDto, TrackingSeenUpdateDto) GetTrackingDuplicateList(IEnumerable<TrackingGetDto> trackingsInfo, IAppUser appUser)
+        private (TrackingDuplicateInsertDto, TrackingListSeenUpdateDto) GetTrackingDuplicateList(IEnumerable<TrackingGetDto> trackingsInfo, IAppUser appUser)
         {
             IEnumerable<TrackingGetDto> trackingToUpdate = trackingsInfo.Where(tracking => tracking.FlowStepId == (int)ReadingFlowStepEnum.DownloadByReader).Distinct().ToList();
             IEnumerable<Guid> trackingIds = trackingToUpdate.Select(tracking => tracking.Id).ToList();
             IEnumerable<Guid> blockIds=trackingToUpdate.Select(tracking => tracking.BlockId).Distinct().ToList();
 
-            TrackingSeenUpdateDto trackingUpdateSeenDto = new(blockIds, true);
+            TrackingListSeenUpdateDto trackingUpdateSeenDto = new(blockIds, true);
             TrackingDuplicateInsertDto trackingDuplicateDto = new(trackingIds, (int)ReadingFlowStepEnum.StartReading, appUser.UserId);
 
             return (trackingDuplicateDto, trackingUpdateSeenDto);

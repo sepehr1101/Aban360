@@ -2,9 +2,12 @@ using System.Collections;
 using System.Reflection;
 using System.Security.Claims;
 using Aban360.Common.ApplicationUser;
+using Aban360.ClaimPool.Application.Features.Land.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.EntityFrameworkCore;
+using Aban360.UserPool.Persistence.Contexts.Implementation;
 
 static class CrudChecks
 {
@@ -13,7 +16,10 @@ static class CrudChecks
         int checks = 0, covered = 0, scenarios = 0;
         var services = Aban360.Tests.ServiceBaselines.ApplicationServiceBaseline.Operations
             .Concat(Aban360.Tests.ServiceBaselines.ApplicationServiceBaseline.CriticalOperations)
-            .Concat(Aban360.Tests.ServiceBaselines.ApplicationServiceBaseline.AuxiliaryOperations).Select(o => o.Service).ToHashSet();
+            .Concat(Aban360.Tests.ServiceBaselines.ApplicationServiceBaseline.AuxiliaryOperations)
+            .Concat(Aban360.Tests.ServiceBaselines.ApplicationServiceBaseline.ManagementOperations)
+            .Select(o => o.Service).ToHashSet();
+        services.Add(typeof(ICustomerMaintenanceService).FullName!);
         void Check(bool condition, string text) { if (!condition) throw new InvalidOperationException(text); checks++; }
         foreach (var expected in contracts.Where(c => c.Project == "Api" && c.Action is "Create" or "Update" or "Delete"))
         {
@@ -31,16 +37,23 @@ static class CrudChecks
             var responseType = action.MethodInfo.GetCustomAttributes<ProducesResponseTypeAttribute>().FirstOrDefault(r => r.Type.IsGenericType
                 && r.Type.Name.StartsWith("ApiResponseEnvelope") && r.Type.GetGenericArguments().Single() == parameters[0].ParameterType);
             if (responseType == null) continue;
-            bool saves = dependencies.Any(p => p.ParameterType.Name == "IUnitOfWork");
-            int steps = saves ? 2 : 1;
             var handler = handlers.Single();
+            bool saves = handler != typeof(ICustomerMaintenanceService) &&
+                dependencies.Any(p => p.ParameterType.Name == "IUnitOfWork");
+            int steps = saves ? 2 : 1;
+            bool usesBoundTransaction = expected.Route is "v1/reading-block/create" or "v1/reading-block/update"
+                or "v1/reading-block/delete" or "v1/reading-bound/update";
             covered++;
             foreach (var mode in new[] { "success", "handler-failure", "handler-cancel", "await-handler" }
                 .Concat(saves ? new[] { "save-failure", "save-cancel", "await-save" } : Array.Empty<string>()))
             {
                 scenarios++;
                 using var cancellation = new CancellationTokenSource();
-                if (mode.EndsWith("cancel")) cancellation.Cancel();
+                if (mode.EndsWith("cancel") && !usesBoundTransaction) cancellation.Cancel();
+                using LocationPoolContext? transactionContext = usesBoundTransaction
+                    ? new LocationPoolContext(new DbContextOptionsBuilder<LocationPoolContext>()
+                        .UseSqlServer(new SqlRecording().Connection).Options)
+                    : null;
                 var token = cancellation.Token;
                 var payload = Sample(parameters[0].ParameterType)!;
                 var calls = new List<string>();
@@ -58,6 +71,8 @@ static class CrudChecks
                 }
                 var state = new InvocationState((contract, method, args) =>
                 {
+                    if (contract.Name == "IUnitOfWork" && method.Name == "GetDatabase" && transactionContext is not null)
+                        return transactionContext.Database;
                     if (contract == handler && (method.Name == "Handle" || method.Name == expected.Action + "Async"))
                     {
                         Check(calls.Count == 0, "Handler ordering changed: " + expected.Route);
@@ -112,7 +127,7 @@ static class CrudChecks
             }
         }
         Check(covered > 0, "No simple CRUD actions were tested.");
-        Check(covered >= 276, "CRUD coverage shrank after application service consolidation");
+        Check(covered >= 276, $"CRUD coverage shrank after application service consolidation ({covered} of at least 276 actions)");
         Console.WriteLine($"PASS: {checks} CRUD checks; {covered} actions; {scenarios} success/error/cancellation/await scenarios.");
         return checks;
     }

@@ -20,8 +20,8 @@ namespace Aban360.Api.Controllers.V1.MeterPool.Management{
         private readonly IUnitOfWork _uow;
         private readonly ICounterStateService _service;
         private readonly ICounterStateLookupService _counterStateLookupService;
-        private readonly ICounterStateGetHandler _c1_counterStateGetHandler;
-        public CounterStateController(IUnitOfWork uow, ICounterStateService service, ICounterStateLookupService counterStateLookupService, ICounterStateGetHandler c1_counterStateGetHandler)
+        private readonly ICounterStateGetHandler _counterStateGetHandler;
+        public CounterStateController(IUnitOfWork uow, ICounterStateService service, ICounterStateLookupService counterStateLookupService, ICounterStateGetHandler counterStateGetHandler)
         {
             uow.NotNull(nameof(uow));
             _uow = uow;
@@ -29,8 +29,8 @@ namespace Aban360.Api.Controllers.V1.MeterPool.Management{
             _service = service;
             counterStateLookupService.NotNull(nameof(counterStateLookupService));
             _counterStateLookupService = counterStateLookupService;
-            c1_counterStateGetHandler.NotNull(nameof(c1_counterStateGetHandler));
-            _c1_counterStateGetHandler = c1_counterStateGetHandler;
+            counterStateGetHandler.NotNull(nameof(counterStateGetHandler));
+            _counterStateGetHandler = counterStateGetHandler;
         }
 
         [HttpPost]
@@ -95,7 +95,7 @@ namespace Aban360.Api.Controllers.V1.MeterPool.Management{
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<StringDictionary>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Get(CancellationToken cancellationToken)
         {
-            IEnumerable<StringDictionary> result = await _c1_counterStateGetHandler.Handle(cancellationToken);
+            IEnumerable<StringDictionary> result = await _counterStateGetHandler.Handle(cancellationToken);
             return Ok(result);
         }
     }

@@ -11,17 +11,17 @@ namespace Aban360.BrdigeApi.Controllers.V1.CalculationPool
 {
     public class BillReturnController : BaseController
     {
-        private readonly IReturnBillSetConfirmHandler _c0_returnConfirmHandler;
-        private readonly IReturnBillPartialHandler _c1_billToReturnedHandler;
-        private readonly IReturnBillFullHandler _c1_billFullHandler;
-        public BillReturnController(IReturnBillSetConfirmHandler c0_returnConfirmHandler, IReturnBillPartialHandler c1_billToReturnedHandler, IReturnBillFullHandler c1_billFullHandler)
+        private readonly IReturnBillSetConfirmHandler _returnConfirmHandler;
+        private readonly IReturnBillPartialHandler _billToReturnedHandler;
+        private readonly IReturnBillFullHandler _billFullHandler;
+        public BillReturnController(IReturnBillSetConfirmHandler returnConfirmHandler, IReturnBillPartialHandler billToReturnedHandler, IReturnBillFullHandler billFullHandler)
         {
-            _c0_returnConfirmHandler = c0_returnConfirmHandler;
-            _c0_returnConfirmHandler.NotNull(nameof(c0_returnConfirmHandler));
-            _c1_billToReturnedHandler = c1_billToReturnedHandler;
-            _c1_billToReturnedHandler.NotNull(nameof(c1_billToReturnedHandler));
-            _c1_billFullHandler = c1_billFullHandler;
-            _c1_billFullHandler.NotNull(nameof(c1_billFullHandler));
+            _returnConfirmHandler = returnConfirmHandler;
+            _returnConfirmHandler.NotNull(nameof(returnConfirmHandler));
+            _billToReturnedHandler = billToReturnedHandler;
+            _billToReturnedHandler.NotNull(nameof(billToReturnedHandler));
+            _billFullHandler = billFullHandler;
+            _billFullHandler.NotNull(nameof(billFullHandler));
         }
 
         [HttpPost]
@@ -29,7 +29,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.CalculationPool
         [ProducesResponseType(typeof(ApiResponseEnvelope<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Confirm([FromBody] ReturnBillSetConfirmInputDto input, CancellationToken cancellationToken)
         {
-            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _c0_returnConfirmHandler.Handle(input, CurrentUser, cancellationToken);
+            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _returnConfirmHandler.Handle(input, CurrentUser, cancellationToken);
             return Ok(result);
         }
 
@@ -38,7 +38,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.CalculationPool
         [ProducesResponseType(typeof(ApiResponseEnvelope<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> PartialReturn([FromBody] ReturnBillPartialInputDto input, CancellationToken cancellationToken)
         {
-            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _c1_billToReturnedHandler.Handle(input, CurrentUser, cancellationToken);
+            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billToReturnedHandler.Handle(input, CurrentUser, cancellationToken);
             return Ok(result);
         }
 
@@ -47,7 +47,7 @@ namespace Aban360.BrdigeApi.Controllers.V1.CalculationPool
         [ProducesResponseType(typeof(ApiResponseEnvelope<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> FullReturn([FromBody] ReturnBillFullInputDto input, CancellationToken cancellationToken)
         {
-            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _c1_billFullHandler.Handle(input, CurrentUser, cancellationToken);
+            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billFullHandler.Handle(input, CurrentUser, cancellationToken);
             return Ok(result);
         }
     }

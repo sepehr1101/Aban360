@@ -1,0 +1,106 @@
+﻿using Aban360.Common.ApplicationUser;
+using Aban360.Common.BaseEntities;
+using Aban360.Common.Db.Services;
+using Aban360.Common.Db.Services.Dtos;
+using Aban360.Common.Exceptions;
+using Aban360.Common.Extensions;
+using Aban360.Common.Literals;
+using Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Contracts;
+using Aban360.ReportPool.Domain.Base;
+using Aban360.ReportPool.Domain.Features.InvoiceInfo.Dto;
+using Aban360.ReportPool.Persistence.Features.ConsumersInfo.Contracts;
+using Aban360.ReportPool.Persistence.Features.WaterInvoice.Contracts;
+
+namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implementations
+{
+    internal sealed class BillTransactionDetailsGetHandler : IBillTransactionDetailsGetHandler
+    {
+        private readonly IBillQueryService _billQueryService;
+        private readonly IPreviousMeterReadingQueryService _previousMeterReadingQueryService;
+        private readonly ILatestWaterMeterInfoQueryService _latestWaterMeterInfoQueryService;
+        private readonly ICommonMemberQueryService _commonMemberQueryService;
+        private readonly ICommonZoneService _commonZoneService;
+        private int _firstMeterNumber = 0;
+        public BillTransactionDetailsGetHandler(
+            IBillQueryService billQueryService,
+            IPreviousMeterReadingQueryService previousMeterReadingQueryService,
+            ILatestWaterMeterInfoQueryService latestWaterMeterInfoQueryService,
+            ICommonMemberQueryService commonMemberQueryService,
+            ICommonZoneService commonZoneService)
+        {
+            _billQueryService = billQueryService;
+            _billQueryService.NotNull(nameof(billQueryService));
+
+            _previousMeterReadingQueryService = previousMeterReadingQueryService;
+            _previousMeterReadingQueryService.NotNull(nameof(previousMeterReadingQueryService));
+
+            _latestWaterMeterInfoQueryService = latestWaterMeterInfoQueryService;
+            _latestWaterMeterInfoQueryService.NotNull(nameof(latestWaterMeterInfoQueryService));
+
+            _commonMemberQueryService = commonMemberQueryService;
+            _commonMemberQueryService.NotNull(nameof(commonMemberQueryService));
+
+            _commonZoneService = commonZoneService;
+            _commonZoneService.NotNull(nameof(commonZoneService));
+        }
+
+        public async Task<ReportOutput<BillTransactionDetailHeaderOutputDto, BillTransactionDetailDataOutputDto>> Handle(string billId, IAppUser appUser, CancellationToken cancellationToken)
+        {
+            IEnumerable<BillTransactionDetailGetDto> billDetails = await _billQueryService.GetBillDetails(billId);
+            ZoneIdAndCustomerNumber zoneIdAndCustomerNumber = await _commonMemberQueryService.Get(billId);
+            MemberInfoGetDto memberInfo = await _commonMemberQueryService.Get(zoneIdAndCustomerNumber);
+            await _commonZoneService.IsUserInZone(appUser, memberInfo.ZoneId);
+            string? latestMeterChangeDateJalali = await _latestWaterMeterInfoQueryService.GetLatestChangeDateJalali(zoneIdAndCustomerNumber);
+
+            string title = ReportLiterals.WaterInvoice;
+            IEnumerable<BillTransactionDetailDataOutputDto> data = billDetails.Select(b => new BillTransactionDetailDataOutputDto()
+            {
+                UsageSellId = b.UsageSellId,
+                UsageSellTitle = b.UsageSellTitle,
+                UsageConsumptionId = b.UsageConsumptionId,
+                UsageConsumptionTitle = b.UsageConsumptionTitle,
+                BranchTypeTitle = b.BranchTypeTitle,
+                BranchTypeId = b.BranchTypeId,
+                PreviousDateJalali = b.PreviousDateJalali,
+                CurrentDateJalali = b.CurrentDateJalali,
+                RegisterDateJalali = b.RegisterDateJalali,
+                DomesticUnit = b.DomesticUnit,
+                CommercialUnit = b.CommercialUnit,
+                OtherUnit = b.OtherUnit,
+                PreviousNumber = b.PreviousNumber,
+                NextNumber = b.NextNumber,
+                Consumption = b.Consumption,
+                ConsumptionAverage = b.ConsumptionAverage,
+                SumItems = b.SumItems,
+                EmptyCount = b.EmptyCount,
+                CounterStateCode = b.CounterStateCode,
+                CounterStateTitle = b.CounterStateTitle,
+
+            });
+            PreviousMeterReadingDto? previousReading =
+                await _previousMeterReadingQueryService.GetPreviousDateAndNumber(zoneIdAndCustomerNumber);
+
+            BillTransactionDetailHeaderOutputDto header = new()
+            {
+                ZoneId = memberInfo?.ZoneId ?? 0,
+                ZoneTitle = memberInfo?.ZoneTitle ?? string.Empty,
+                CustomerNumber = memberInfo?.CustomerNumber ?? 0,
+                BillId = memberInfo?.BillId ?? string.Empty,
+                Title = title,
+                RecordCount = data?.Count() ?? 0,
+                LatestMeterChangeDateJalali = latestMeterChangeDateJalali,
+                PreviousMeterDateJalali = previousReading is not null ? previousReading.PreviousDateJalali : (memberInfo?.MeterInstallationDateJalali ?? string.Empty),
+                PreviousMeterNumber = previousReading is not null ? previousReading.PreviousNumber : _firstMeterNumber,
+                FirstName = memberInfo?.FirstName ?? string.Empty,
+                Surname = memberInfo?.Surname ?? string.Empty,
+                FullName = memberInfo?.FullName ?? string.Empty,
+
+                CurrentMeterDeteJalali = string.Empty,
+                CurrentMeterNumber = 0,
+                CurrentCounterStateCode = 0,
+            };
+
+            return new ReportOutput<BillTransactionDetailHeaderOutputDto, BillTransactionDetailDataOutputDto>(title, header, data);
+        }
+    }
+}

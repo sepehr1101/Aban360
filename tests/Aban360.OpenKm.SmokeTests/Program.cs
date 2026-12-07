@@ -6,10 +6,11 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using Aban260.BlobPool.Infrastructure.Providers.OpenKm.Contracts;
 using Aban360.BlobPool.Application.Features.OpenKm.Handlers.Commands.Contracts;
-using Aban360.BlobPool.Application.Features.OpenKm.Handlers.Querys.Contracts;
 using Aban360.BlobPool.Application.Features.OpenKm.Handlers.Queries.Contracts;
+using Aban360.BlobPool.Application.Features.OpenKm.Services;
 using Aban360.BlobPool.Domain.Features.OpenKm;
 using Aban360.BlobPool.Domain.Providers.Dto;
+using Aban360.BlobPool.Persistence.Features.DmsServices.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.ApplicationUser;
@@ -20,208 +21,227 @@ using Aban360.Common.Exceptions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
-int checks = 0;
-void Check(bool condition, string label)
+public sealed class ExistingScenariosTests
 {
-    if (!condition) throw new Exception(label);
-    checks++;
-}
-async Task Reject(Fixture fixture, CopyTrackImagesToBillInputDto input)
-{
-    try { await fixture.Run(input); }
-    catch (BaseException) { Check(fixture.OpenKmCalls == 0, "rejected before accessing OpenKM"); return; }
-    throw new Exception("Expected rejection");
-}
+    [Xunit.Fact]
+    public Task ExistingScenarios() => Main([]);
 
-await Reject(new(), new() { TrackNumber = 0, BillId = "123" });
-await Reject(new(), new() { TrackNumber = 10, BillId = "../123" });
-await Reject(new(), new() { TrackNumber = 10, BillId = "null" });
-await Reject(new() { LinkedBill = null }, new() { TrackNumber = 10, BillId = "123" });
-await Reject(new() { LinkedBill = "999" }, new() { TrackNumber = 10, BillId = "123" });
-await Reject(new() { Denied = true }, new() { TrackNumber = 10, BillId = "123" });
-
-var missing = new Fixture { SourceExists = false };
-try { await missing.Run(); throw new Exception("Missing source accepted"); }
-catch (BaseException) { Check(!missing.DestinationExists && missing.Uploads == 0, "missing source makes no writes"); }
-
-var fixture = new Fixture();
-fixture.Image("photo.png", "one");
-fixture.Source.Add(new Document { Uuid = "pdf", Path = "r_10/document.pdf", MimeType = "application/pdf" });
-var first = await fixture.Run();
-Check(first.IsLinked && first.IsComplete && first.CopiedCount == 1, "linked image copied");
-Check(fixture.DestinationExists && fixture.Uploads == 1 && fixture.Source.Count == 2, "destination created; source preserved");
-Check(first.Files.Single().DestinationUuid == "copy-1", "new UUID returned");
-var xml = XDocument.Parse(fixture.Metadata.Single().Value);
-Check(xml.Descendants("name").Single().Value == "okp:moshtarakin.title" && xml.Descendants("value").Single().Value == "7", "document type metadata retained");
-Check(fixture.Audit.Count == 2, "start and completion audited");
-var repeat = await fixture.Run();
-Check(repeat.SkippedCount == 1 && repeat.IsComplete && fixture.Uploads == 1, "repeat avoids duplicate upload");
-
-var conflict = new Fixture();
-conflict.Image("photo.png", "source");
-conflict.Existing("photo.png", "different");
-var collision = await conflict.Run();
-Check(collision.ConflictCount == 1 && !collision.IsComplete && conflict.Uploads == 0, "same name different bytes never overwritten");
-
-var recovery = new Fixture { FailMetadataOnce = true };
-recovery.Image("photo.png", "source");
-var failed = await recovery.Run();
-Check(failed.FailedCount == 1 && !failed.IsComplete && failed.Files[0].DestinationUuid != null, "metadata failure reports persisted destination");
-var repaired = await recovery.Run();
-Check(repaired.IsComplete && repaired.SkippedCount == 1 && recovery.Uploads == 1 && recovery.Metadata.Count == 1, "retry repairs metadata without duplicate");
-
-var continued = new Fixture { FailBinaryUuid = "source-1" };
-continued.Image("broken.png", "one");
-continued.Image("working.png", "two");
-var partial = await continued.Run();
-Check(partial.FailedCount == 1 && partial.CopiedCount == 1 && !partial.IsComplete, "file error does not hide later files");
-
-var uploadFailure = new Fixture { FailUploadOnce = true };
-uploadFailure.Image("photo.png", "one");
-Check((await uploadFailure.Run()).Files[0].ErrorCode == "Upload", "upload failure reported by stage");
-Check((await uploadFailure.Run()).IsComplete && uploadFailure.Destination.Count == 1, "upload retry succeeds");
-
-var lostResponse = new Fixture { LoseUploadResponseOnce = true };
-lostResponse.Image("photo.png", "one");
-Check((await lostResponse.Run()).FailedCount == 1 && lostResponse.Destination.Count == 1, "lost upload response reported as incomplete");
-Check((await lostResponse.Run()).SkippedCount == 1 && lostResponse.Uploads == 1, "retry finds upload whose response was lost");
-
-var readMetadataFailure = new Fixture { FailMetadataReadOnce = true };
-readMetadataFailure.Image("photo.png", "one");
-Check((await readMetadataFailure.Run()).FailedCount == 1 && readMetadataFailure.Uploads == 0, "source metadata read failure prevents upload");
-
-var timeout = new Fixture { TimeoutBinaryUuid = "source-1" };
-timeout.Image("slow.png", "one");
-timeout.Image("working.png", "two");
-var afterTimeout = await timeout.Run();
-Check(afterTimeout.FailedCount == 1 && afterTimeout.CopiedCount == 1, "remote timeout does not cancel the batch");
-
-var trimmed = new Fixture { LinkedBill = " 123 " };
-Check((await trimmed.Run(new() { TrackNumber = 10, BillId = " 123 " })).BillId == "123", "surrounding whitespace normalized");
-
-var noImages = new Fixture();
-Check((await noImages.Run()).IsComplete && noImages.Uploads == 0, "empty source handled");
-var unsafeName = new Fixture();
-unsafeName.Image("..", "one");
-Check((await unsafeName.Run()).FailedCount == 1 && unsafeName.Uploads == 0, "unsafe filename blocked");
-
-var cancelled = new Fixture();
-using var cancellation = new CancellationTokenSource();
-cancellation.Cancel();
-try { await cancelled.Run(token: cancellation.Token); throw new Exception("Cancellation ignored"); }
-catch (OperationCanceledException) { Check(cancelled.OpenKmCalls == 0, "cancelled request has no side effects"); }
-
-var parallel = new Fixture();
-parallel.Image("photo.png", "one");
-var concurrent = await Task.WhenAll(parallel.Run(), parallel.Run());
-Check(parallel.Uploads == 1 && concurrent.Sum(result => result.SkippedCount) == 1, "same destination copies serialized");
-
-foreach (bool listShape in new[] { true, false })
-{
-    foreach (string jsonValue in new[] { "7", "\"7\"", "null" })
+    internal static async Task Main(string[] args)
     {
-        string property = "{\"name\":\"okp:moshtarakin.title\",\"value\":" + jsonValue + "}";
-        string json = "{\"simplePropertyGroup\":" + (listShape ? "[" + property + "]" : property) + "}";
-        var parsed = await ReadMetadataResponse(json);
-        Check(parsed.RawMetaDatas!.Single().Value == (jsonValue == "null" ? (int?)null : 7),
-            $"HTTP metadata response: list={listShape}, value={jsonValue}");
+
+        int checks = 0;
+        void Check(bool condition, string label)
+        {
+            if (!condition) throw new Exception(label);
+            checks++;
+        }
+        async Task Reject(Fixture fixture, CopyTrackImagesToBillInputDto input)
+        {
+            try { await fixture.Run(input); }
+            catch (BaseException) { Check(fixture.OpenKmCalls == 0, "rejected before accessing OpenKM"); return; }
+            throw new Exception("Expected rejection");
+        }
+
+        await Reject(new(), new() { TrackNumber = 0, BillId = "123" });
+        await Reject(new(), new() { TrackNumber = 10, BillId = "../123" });
+        await Reject(new(), new() { TrackNumber = 10, BillId = "null" });
+        await Reject(new() { LinkedBill = null }, new() { TrackNumber = 10, BillId = "123" });
+        await Reject(new() { LinkedBill = "999" }, new() { TrackNumber = 10, BillId = "123" });
+        await Reject(new() { Denied = true }, new() { TrackNumber = 10, BillId = "123" });
+
+        var missing = new Fixture { SourceExists = false };
+        try { await missing.Run(); throw new Exception("Missing source accepted"); }
+        catch (BaseException) { Check(!missing.DestinationExists && missing.Uploads == 0, "missing source makes no writes"); }
+
+        var fixture = new Fixture();
+        fixture.Image("photo.png", "one");
+        fixture.Source.Add(new Document { Uuid = "pdf", Path = "r_10/document.pdf", MimeType = "application/pdf" });
+        var first = await fixture.Run();
+        Check(first.IsLinked && first.IsComplete && first.CopiedCount == 1, "linked image copied");
+        Check(fixture.DestinationExists && fixture.Uploads == 1 && fixture.Source.Count == 2, "destination created; source preserved");
+        Check(first.Files.Single().DestinationUuid == "copy-1", "new UUID returned");
+        var xml = XDocument.Parse(fixture.Metadata.Single().Value);
+        Check(xml.Descendants("name").Single().Value == "okp:moshtarakin.title" && xml.Descendants("value").Single().Value == "7", "document type metadata retained");
+        Check(fixture.Audit.Count == 2, "start and completion audited");
+        var repeat = await fixture.Run();
+        Check(repeat.SkippedCount == 1 && repeat.IsComplete && fixture.Uploads == 1, "repeat avoids duplicate upload");
+
+        var conflict = new Fixture();
+        conflict.Image("photo.png", "source");
+        conflict.Existing("photo.png", "different");
+        var collision = await conflict.Run();
+        Check(collision.ConflictCount == 1 && !collision.IsComplete && conflict.Uploads == 0, "same name different bytes never overwritten");
+
+        var recovery = new Fixture { FailMetadataOnce = true };
+        recovery.Image("photo.png", "source");
+        var failed = await recovery.Run();
+        Check(failed.FailedCount == 1 && !failed.IsComplete && failed.Files[0].DestinationUuid != null, "metadata failure reports persisted destination");
+        var repaired = await recovery.Run();
+        Check(repaired.IsComplete && repaired.SkippedCount == 1 && recovery.Uploads == 1 && recovery.Metadata.Count == 1, "retry repairs metadata without duplicate");
+
+        var continued = new Fixture { FailBinaryUuid = "source-1" };
+        continued.Image("broken.png", "one");
+        continued.Image("working.png", "two");
+        var partial = await continued.Run();
+        Check(partial.FailedCount == 1 && partial.CopiedCount == 1 && !partial.IsComplete, "file error does not hide later files");
+
+        var uploadFailure = new Fixture { FailUploadOnce = true };
+        uploadFailure.Image("photo.png", "one");
+        Check((await uploadFailure.Run()).Files[0].ErrorCode == "Upload", "upload failure reported by stage");
+        Check((await uploadFailure.Run()).IsComplete && uploadFailure.Destination.Count == 1, "upload retry succeeds");
+
+        var lostResponse = new Fixture { LoseUploadResponseOnce = true };
+        lostResponse.Image("photo.png", "one");
+        Check((await lostResponse.Run()).FailedCount == 1 && lostResponse.Destination.Count == 1, "lost upload response reported as incomplete");
+        Check((await lostResponse.Run()).SkippedCount == 1 && lostResponse.Uploads == 1, "retry finds upload whose response was lost");
+
+        var readMetadataFailure = new Fixture { FailMetadataReadOnce = true };
+        readMetadataFailure.Image("photo.png", "one");
+        Check((await readMetadataFailure.Run()).FailedCount == 1 && readMetadataFailure.Uploads == 0, "source metadata read failure prevents upload");
+
+        var timeout = new Fixture { TimeoutBinaryUuid = "source-1" };
+        timeout.Image("slow.png", "one");
+        timeout.Image("working.png", "two");
+        var afterTimeout = await timeout.Run();
+        Check(afterTimeout.FailedCount == 1 && afterTimeout.CopiedCount == 1, "remote timeout does not cancel the batch");
+
+        var trimmed = new Fixture { LinkedBill = " 123 " };
+        Check((await trimmed.Run(new() { TrackNumber = 10, BillId = " 123 " })).BillId == "123", "surrounding whitespace normalized");
+
+        var noImages = new Fixture();
+        Check((await noImages.Run()).IsComplete && noImages.Uploads == 0, "empty source handled");
+        var unsafeName = new Fixture();
+        unsafeName.Image("..", "one");
+        Check((await unsafeName.Run()).FailedCount == 1 && unsafeName.Uploads == 0, "unsafe filename blocked");
+
+        var cancelled = new Fixture();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        try { await cancelled.Run(token: cancellation.Token); throw new Exception("Cancellation ignored"); }
+        catch (OperationCanceledException) { Check(cancelled.OpenKmCalls == 0, "cancelled request has no side effects"); }
+
+        var parallel = new Fixture();
+        parallel.Image("photo.png", "one");
+        var concurrent = await Task.WhenAll(parallel.Run(), parallel.Run());
+        Check(parallel.Uploads == 1 && concurrent.Sum(result => result.SkippedCount) == 1, "same destination copies serialized");
+
+        foreach (bool listShape in new[] { true, false })
+        {
+            foreach (string jsonValue in new[] { "7", "\"7\"", "null" })
+            {
+                string property = "{\"name\":\"okp:moshtarakin.title\",\"value\":" + jsonValue + "}";
+                string json = "{\"simplePropertyGroup\":" + (listShape ? "[" + property + "]" : property) + "}";
+                var parsed = await ReadMetadataResponse(json);
+                Check(parsed.RawMetaDatas!.Single().Value == (jsonValue == "null" ? (int?)null : 7),
+                    $"HTTP metadata response: list={listShape}, value={jsonValue}");
+            }
+        }
+        try
+        {
+            await ReadMetadataResponse("{\"simplePropertyGroup\":{\"name\":\"okp:moshtarakin.title\",\"value\":\"invalid\"}}");
+            throw new Exception("Invalid numeric metadata accepted");
+        }
+        catch (JsonException) { checks++; }
+        Check(JsonSerializer.Serialize(new PropertyGroupItem { Name = "title", Value = 7 }).Contains("\"value\":7"),
+            "metadata serialization remains numeric");
+
+        var auditFailure = new Fixture { FailCompletionAudit = true };
+        auditFailure.Image("photo.png", "one");
+        var auditedCopy = await auditFailure.Run();
+        Check(auditedCopy.IsComplete && auditedCopy.CopiedCount == 1 && auditedCopy.FailedCount == 0 && auditFailure.Uploads == 1,
+            "completion audit failure preserves copy outcome");
+        Check(auditedCopy.Warnings.Single().Code == "CompletionAuditFailed" && auditedCopy.Files.Single().DestinationUuid == "copy-1",
+            "completion audit warning returned alongside destination UUID");
+        Check((await auditFailure.Run()).SkippedCount == 1 && auditFailure.Uploads == 1,
+            "retry after audit failure does not upload again");
+
+        var partialAuditFailure = new Fixture { FailCompletionAudit = true, FailBinaryUuid = "source-1" };
+        partialAuditFailure.Image("broken.png", "one");
+        partialAuditFailure.Image("working.png", "two");
+        var auditedPartial = await partialAuditFailure.Run();
+        Check(!auditedPartial.IsComplete && auditedPartial.CopiedCount == 1 && auditedPartial.FailedCount == 1 && auditedPartial.Warnings.Count == 1,
+            "completion audit failure preserves partial outcomes");
+        Check(first.Warnings.Count == 0, "successful audit produces no warnings");
+
+        var startAuditFailure = new Fixture { FailStartAudit = true };
+        startAuditFailure.Image("photo.png", "one");
+        try { await startAuditFailure.Run(); throw new Exception("Starting audit failure ignored"); }
+        catch (InvalidOperationException)
+        {
+            Check(!startAuditFailure.DestinationExists && startAuditFailure.Uploads == 0,
+                "starting audit failure still prevents remote writes");
+        }
+        foreach (string? number in new string?[] { null, "", "10", "20", "00000000020" })
+        {
+            var lookup = new ArchiveLookupFixture();
+            var files = await lookup.Run(number);
+            string[] expected = string.IsNullOrWhiteSpace(number)
+                ? ["folder:123", "files:123"]
+                : [$"tracking:123:{int.Parse(number)}", "folder:123", "files:123"];
+            Check(files.Documents.Count == 0 && lookup.Calls.SequenceEqual(expected),
+                "Each linked request can read the bill folder, including an earlier request for the same bill");
+        }
+        foreach (string number in new[] { "30", "40", "50" })
+        {
+            var lookup = new ArchiveLookupFixture();
+            try { await lookup.Run(number); throw new Exception("Unlinked, mismatched, or unknown request accepted"); }
+            catch (InvalidTrackNumberException)
+            {
+                Check(lookup.Calls.SequenceEqual(new[] { $"tracking:123:{number}" }), "Request rejected before accessing OpenKM");
+            }
+        }
+        foreach (string number in new[] { "0", "-1", "invalid", "null" })
+        {
+            var lookup = new ArchiveLookupFixture();
+            try { await lookup.Run(number); throw new Exception("Malformed request accepted"); }
+            catch (InvalidTrackNumberException)
+            {
+                Check(lookup.Calls.Count == 0, "Malformed request rejected before tracking lookup");
+            }
+        }
+        ArchiveLookupFixture renameLookup = new() { BillFolderExists = false };
+        await renameLookup.Run("00000000020");
+        Check(renameLookup.Calls.SequenceEqual(new[]
+        {
+            "tracking:123:20", "folder:123", "member:123", "latest:20",
+            "folder:r_00000000020", "uuid:r_00000000020", "rename:123", "files:123",
+        }), "Rename validates the tracking record and uses the original zero-padded folder name");
+        foreach (string? number in new string?[] { null, "" })
+        {
+            var subscriber = new ArchiveLookupFixture { BillFolderExists = false, MemberZoneId = 1 };
+            var files = await subscriber.Run(number);
+            Check(files.Documents.Count == 0 && subscriber.Calls.SequenceEqual(new[]
+                { "folder:123", "member:123", "create:123", "metadata:created-folder:False" }),
+                "Subscriber gets an empty bill folder and returns early");
+        }
+        foreach (int? zoneId in new int?[] { null, 0 })
+        {
+            var applicant = new ArchiveLookupFixture { BillFolderExists = false, MemberZoneId = zoneId };
+            try { await applicant.Run(null); throw new Exception("Applicant without request accepted"); }
+            catch (BaseException)
+            {
+            Check(applicant.Calls.SequenceEqual(new[] { "folder:123", "member:123" }),
+                    "Missing or invalid subscriber does not create a bill folder");
+            }
+        }
+        await BlobPoolRegistrationChecks.RunAsync(Check);
+        Console.WriteLine($"Passed {checks} OpenKM checks.");
+
+        static async Task<MetaDataProperties> ReadMetadataResponse(string json)
+        {
+            using var client = new HttpClient(new MetadataResponseHandler(json)) { BaseAddress = new Uri("https://openkm.test/") };
+            var factory = Proxy.Create<IHttpClientFactory>((_, _) => client);
+            var token = Proxy.Create<IEsbTokenProvider>((_, _) => Task.FromResult(new AuthenticationHeaderValue("Bearer", "test")));
+            var serviceType = typeof(IOpenKmQueryService).Assembly.GetType("Aban260.BlobPool.Infrastructure.Features.DmsServices.Implementations.OpenKmQueryService", true)!;
+            var service = (IOpenKmQueryService)Activator.CreateInstance(serviceType, factory,
+                Options.Create(new OpenKmOptions { GeMetadataEndpoint = "metadata" }), token)!;
+            return await service.GetMetaDataProperties("document");
+        }
     }
-}
-try
-{
-    await ReadMetadataResponse("{\"simplePropertyGroup\":{\"name\":\"okp:moshtarakin.title\",\"value\":\"invalid\"}}");
-    throw new Exception("Invalid numeric metadata accepted");
-}
-catch (JsonException) { checks++; }
-Check(JsonSerializer.Serialize(new PropertyGroupItem { Name = "title", Value = 7 }).Contains("\"value\":7"),
-    "metadata serialization remains numeric");
-
-var auditFailure = new Fixture { FailCompletionAudit = true };
-auditFailure.Image("photo.png", "one");
-var auditedCopy = await auditFailure.Run();
-Check(auditedCopy.IsComplete && auditedCopy.CopiedCount == 1 && auditedCopy.FailedCount == 0 && auditFailure.Uploads == 1,
-    "completion audit failure preserves copy outcome");
-Check(auditedCopy.Warnings.Single().Code == "CompletionAuditFailed" && auditedCopy.Files.Single().DestinationUuid == "copy-1",
-    "completion audit warning returned alongside destination UUID");
-Check((await auditFailure.Run()).SkippedCount == 1 && auditFailure.Uploads == 1,
-    "retry after audit failure does not upload again");
-
-var partialAuditFailure = new Fixture { FailCompletionAudit = true, FailBinaryUuid = "source-1" };
-partialAuditFailure.Image("broken.png", "one");
-partialAuditFailure.Image("working.png", "two");
-var auditedPartial = await partialAuditFailure.Run();
-Check(!auditedPartial.IsComplete && auditedPartial.CopiedCount == 1 && auditedPartial.FailedCount == 1 && auditedPartial.Warnings.Count == 1,
-    "completion audit failure preserves partial outcomes");
-Check(first.Warnings.Count == 0, "successful audit produces no warnings");
-
-var startAuditFailure = new Fixture { FailStartAudit = true };
-startAuditFailure.Image("photo.png", "one");
-try { await startAuditFailure.Run(); throw new Exception("Starting audit failure ignored"); }
-catch (InvalidOperationException)
-{
-    Check(!startAuditFailure.DestinationExists && startAuditFailure.Uploads == 0,
-        "starting audit failure still prevents remote writes");
-}
-foreach (string? number in new string?[] { null, "", "20", "00000000020" })
-{
-    var lookup = new ArchiveLookupFixture();
-    var files = await lookup.Run(number);
-    Check(files.Documents.Count == 0 && lookup.Calls.SequenceEqual(new[] { "tracking:123", "folder:123", "files:123" }),
-        "Bill lookup precedes OpenKM; optional and matching request numbers are accepted");
-}
-var unknownBill = new ArchiveLookupFixture { LatestTrackNumber = null };
-try { await unknownBill.Run(null); throw new Exception("Unknown bill accepted"); }
-catch (InvalidBillIdException)
-{
-    Check(unknownBill.Calls.SequenceEqual(new[] { "tracking:123" }), "Unknown bill rejected before OpenKM");
-}
-foreach (string number in new[] { "10", "30", "0", "-1", "invalid", "null" })
-{
-    var lookup = new ArchiveLookupFixture();
-    try { await lookup.Run(number); throw new Exception("Invalid or mismatched request accepted"); }
-    catch (InvalidTrackNumberException)
-    {
-        Check(lookup.Calls.SequenceEqual(new[] { "tracking:123" }), "Mismatched request rejected even when bill folder exists");
-    }
-}
-var renameLookup = new ArchiveLookupFixture { BillFolderExists = false };
-await renameLookup.Run("20");
-Check(renameLookup.Calls.SequenceEqual(new[] { "tracking:123", "folder:123", "member:123", "latest:20", "folder:r_20", "uuid:r_20", "rename:123", "files:123" }),
-    "Matching request preserves existing folder rename flow");
-foreach (string? number in new string?[] { null, "", "20" })
-{
-    var subscriber = new ArchiveLookupFixture { BillFolderExists = false, MemberZoneId = 1 };
-    var files = await subscriber.Run(number);
-    Check(files.Documents.Count == 0 && subscriber.Calls.SequenceEqual(new[]
-        { "tracking:123", "folder:123", "member:123", "create:123", "metadata:created-folder:False" }),
-        "Subscriber gets an empty bill folder and returns early");
-}
-foreach (int? zoneId in new int?[] { null, 0 })
-{
-    var applicant = new ArchiveLookupFixture { BillFolderExists = false, MemberZoneId = zoneId };
-    try { await applicant.Run(null); throw new Exception("Applicant without request accepted"); }
-    catch (BaseException)
-    {
-        Check(applicant.Calls.SequenceEqual(new[] { "tracking:123", "folder:123", "member:123" }),
-            "Missing or invalid subscriber does not create a bill folder");
-    }
-}
-Console.WriteLine($"Passed {checks} OpenKM checks.");
-
-static async Task<MetaDataProperties> ReadMetadataResponse(string json)
-{
-    using var client = new HttpClient(new MetadataResponseHandler(json)) { BaseAddress = new Uri("https://openkm.test/") };
-    var factory = Proxy.Create<IHttpClientFactory>((_, _) => client);
-    var token = Proxy.Create<IEsbTokenProvider>((_, _) => Task.FromResult(new AuthenticationHeaderValue("Bearer", "test")));
-    var serviceType = typeof(IOpenKmQueryService).Assembly.GetType("Aban260.BlobPool.Infrastructure.Features.DmsServices.Implementations.OpenKmQueryService", true)!;
-    var service = (IOpenKmQueryService)Activator.CreateInstance(serviceType, factory,
-        Options.Create(new OpenKmOptions { GeMetadataEndpoint = "metadata" }), token)!;
-    return await service.GetMetaDataProperties("document");
 }
 
 sealed class ArchiveLookupFixture
 {
-    public int? LatestTrackNumber = 20;
     public bool BillFolderExists = true;
     public int? MemberZoneId;
     public List<string> Calls { get; } = new();
@@ -230,15 +250,22 @@ sealed class ArchiveLookupFixture
     {
         var tracking = Proxy.Create<ITrackingQueryService>((method, args) =>
         {
-            if (method.Name == "GetLatest" && args[0] is string)
+            if (method.Name == nameof(ITrackingQueryService.ExistsByBillIdAndTrackNumber) &&
+                args[0] is string billId && args[1] is int number)
             {
-                Calls.Add($"tracking:{args[0]}");
-                return LatestTrackNumber.HasValue ? Task.FromResult(new TrackingOutputDto { TrackNumber = LatestTrackNumber.Value, BillId = "123" }) : Task.FromException<TrackingOutputDto>(new InvalidBillIdException("Invalid bill"));
+                Calls.Add($"tracking:{billId}:{number}");
+                string? linkedBill = number switch
+                {
+                    10 or 20 => "123",
+                    30 => "456",
+                    _ => null,
+                };
+                return Task.FromResult(linkedBill is not null && linkedBill == billId);
             }
-            if (method.Name == "GetLatest")
+            if (method.Name == nameof(ITrackingQueryService.GetLatest) && args is [20, true])
             {
-                Calls.Add($"latest:{args[0]}");
-                return Task.FromResult(new TrackingOutputDto { TrackNumber = (int)args[0]!, BillId = "123" });
+                Calls.Add("latest:20");
+                return Task.FromResult(new TrackingOutputDto { TrackNumber = 20 });
             }
             throw new InvalidOperationException(method.Name);
         });
@@ -317,8 +344,15 @@ sealed class Fixture
             switch (method.Name)
             {
                 case "CheckFolderExists":
-                    if ((string)args[0]! != "r_10") throw new Exception("Unexpected source folder");
-                    return Task.FromResult(SourceExists);
+                    return (string)args[0]! switch
+                    {
+                        "r_10" => Task.FromResult(SourceExists),
+                        "123" => Task.FromResult(DestinationExists),
+                        _ => throw new InvalidOperationException("Unexpected folder")
+                    };
+                case "CreateFolder":
+                    DestinationExists = true;
+                    return Task.FromResult("folder");
                 case "GetFilesTracknumber": return Task.FromResult(new FileListResponse { Documents = Source.ToList() });
                 case "GetFilesByBillId": return Task.FromResult(new FileListResponse { Documents = Destination.ToList() });
                 case "GetFileBinary":
@@ -344,7 +378,8 @@ sealed class Fixture
             if (Denied) throw new BaseException("Access denied");
             return Task.FromResult<IEnumerable<int>>(new[] { 1 });
         });
-        var folders = Proxy.Create<ICreateFolderHandler>((_, _) => { DestinationExists = true; return Task.FromResult("folder"); });
+        IOpenKmMetaDataQueryServices metadata = Proxy.Create<IOpenKmMetaDataQueryServices>((method, _) =>
+            throw new InvalidOperationException(method.Name));
         var log = Proxy.Create<IOpLogCommandService>((_, args) =>
         {
             bool isCompletion = ((string)args[0]!).Contains("پایان کپی");
@@ -353,10 +388,10 @@ sealed class Fixture
             Audit.Add((string)args[0]!);
             return Task.CompletedTask;
         });
-        var type = typeof(ICopyTrackImagesToBillHandler).Assembly.GetType("Aban360.BlobPool.Application.Features.OpenKm.Handlers.Commands.Implementations.CopyTrackImagesToBillHandler", true)!;
+        var type = typeof(IOpenKmFoldersMetadataService).Assembly.GetType("Aban360.BlobPool.Application.Features.OpenKm.Services.OpenKmFoldersMetadataService", true)!;
         var logger = Activator.CreateInstance(typeof(NullLogger<>).MakeGenericType(type))!;
-        var handler = (ICopyTrackImagesToBillHandler)Activator.CreateInstance(type, openKm, tracking, zones, folders, log, logger)!;
-        return handler.Handle(input ?? new() { TrackNumber = 10, BillId = "123" }, new User(), token);
+        var handler = (IOpenKmFoldersMetadataService)Activator.CreateInstance(type, openKm, metadata, tracking, zones, log, logger)!;
+        return handler.CopyTrackImagesToBillAsync(input ?? new() { TrackNumber = 10, BillId = "123" }, new User(), token);
     }
 
     private async Task<AddFileDto> Upload(object?[] args)

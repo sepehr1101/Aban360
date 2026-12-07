@@ -110,32 +110,32 @@
     "Before": true
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Services/UsageGroup1Service.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/UsageGroup1Service.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesManagement20/After/UsageGroup1Service.cs",
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Services/UsageGroup2Service.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/UsageGroup2Service.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesManagement20/After/UsageGroup2Service.cs",
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Services/UsageGroup3Service.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/UsageGroup3Service.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesManagement20/After/UsageGroup3Service.cs",
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Services/ConCompanyService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/ConCompanyService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesManagement20/After/ConCompanyService.cs",
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Services/ConCompanyPersonnelService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/ConCompanyPersonnelService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesManagement20/After/ConCompanyPersonnelService.cs",
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Land/Services/SubscriptionAssignmentService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Land/Services/SubscriptionAssignmentService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesManagement20/After/SubscriptionAssignmentService.cs",
     "Before": false
   },

@@ -6,7 +6,6 @@ using Aban360.Common.Categories.ApiResponse;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
 using Aban360.NotificationPool.Application.Features.Sms;
-using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output;
 using Hangfire;
 using Microsoft.AspNetCore.Mvc;
 using ITankerWaterQueriesService = global::Aban360.CalculationPool.Application.Features.Sale.Services.ITankerWaterQueriesService;
@@ -37,7 +36,7 @@ namespace Aban360.Api.Controllers.V1.CalculationPool.Sale.Command
 
         [HttpPost]
         [Route("add")]
-        [ProducesResponseType(typeof(ApiResponseEnvelope<TankerWaterCalculationOutputDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<TankerCalculationResultOutputDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> Add([FromBody] TankerInsertInputDto input, CancellationToken cancellationToken)
         {
             TankerCalculationResultOutputDto result = await _tankerInserHandler.Handle(input, CurrentUser, cancellationToken);
@@ -62,11 +61,10 @@ namespace Aban360.Api.Controllers.V1.CalculationPool.Sale.Command
         [HttpPost]
         [Route("sti")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<JsonReportId>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetSti([FromBody] ZoneIdAndCustomerNumberOutputDto input, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetSti([FromBody] TankerSaleKey input, CancellationToken cancellationToken)
         {
             int reportCode = 2080;
-            ZoneIdAndCustomerNumber InputDto = new(input.ZoneId, input.CustomerNumber);
-            ReportOutput<TankerHeaderOutputDto, StringDictionary> result = await _tankerWaterQueriesService.TankerWaterDetailByCustomerNumberGetAsync(InputDto, cancellationToken);
+            ReportOutput<TankerHeaderOutputDto, StringDictionary> result = await _tankerWaterQueriesService.TankerWaterDetailByCustomerNumberGetAsync(input, cancellationToken);
             JsonReportId reportId = await JsonOperation.ExportToJson(result, cancellationToken, reportCode);
             return Ok(reportId);
         }

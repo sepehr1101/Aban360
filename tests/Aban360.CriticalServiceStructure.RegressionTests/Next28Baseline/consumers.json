@@ -168,7 +168,7 @@
     "Baseline": "tests/Aban360.CriticalServiceStructure.RegressionTests/Next28Baseline/Aban360.CalculationPool.Application_Features_MeterReading_Services_MeterFlowService.cs.txt"
   },
   {
-    "Path": "Aban360.ClaimPool.Application/Features/Request/Services/RequestDisplayService.cs",
+    "Path": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestDisplayService.cs",
     "Baseline": "tests/Aban360.CriticalServiceStructure.RegressionTests/Next28Baseline/Aban360.ClaimPool.Application_Features_Request_Services_RequestDisplayService.cs.txt"
   }
 ]

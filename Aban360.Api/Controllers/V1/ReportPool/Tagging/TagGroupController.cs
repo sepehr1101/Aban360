@@ -13,23 +13,23 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
 {
     public class TagGroupController : BaseController
     {
-        private readonly ICreateTagGroupHandler _c0_createHandler;
-        private readonly IDeleteTagGroupHandler _c1_deleteHandler;
-        private readonly IUpdateTagGroupHandler _c2_updateHandler;
-        private readonly IGetTagGroupHandler _c3_getHandler;
-        private readonly IGetTagGroupHandler _c4_getHandler;
-        public TagGroupController(ICreateTagGroupHandler c0_createHandler, IDeleteTagGroupHandler c1_deleteHandler, IUpdateTagGroupHandler c2_updateHandler, IGetTagGroupHandler c3_getHandler, IGetTagGroupHandler c4_getHandler)
+        private readonly ICreateTagGroupHandler _createHandler;
+        private readonly IDeleteTagGroupHandler _deleteHandler;
+        private readonly IUpdateTagGroupHandler _updateHandler;
+        private readonly IGetTagGroupHandler _getTagGroupByIdHandler;
+        private readonly IGetTagGroupHandler _listTagGroupsHandler;
+        public TagGroupController(ICreateTagGroupHandler createHandler, IDeleteTagGroupHandler deleteHandler, IUpdateTagGroupHandler updateHandler, IGetTagGroupHandler getTagGroupByIdHandler, IGetTagGroupHandler listTagGroupsHandler)
         {
-            _c0_createHandler = c0_createHandler;
-            _c0_createHandler.NotNull(nameof(c0_createHandler));
-            _c1_deleteHandler = c1_deleteHandler;
-            _c1_deleteHandler.NotNull(nameof(c1_deleteHandler));
-            _c2_updateHandler = c2_updateHandler;
-            _c2_updateHandler.NotNull(nameof(c2_updateHandler));
-            _c3_getHandler = c3_getHandler;
-            _c3_getHandler.NotNull(nameof(c3_getHandler));
-            _c4_getHandler = c4_getHandler;
-            _c4_getHandler.NotNull(nameof(c4_getHandler));
+            _createHandler = createHandler;
+            _createHandler.NotNull(nameof(createHandler));
+            _deleteHandler = deleteHandler;
+            _deleteHandler.NotNull(nameof(deleteHandler));
+            _updateHandler = updateHandler;
+            _updateHandler.NotNull(nameof(updateHandler));
+            _getTagGroupByIdHandler = getTagGroupByIdHandler;
+            _getTagGroupByIdHandler.NotNull(nameof(getTagGroupByIdHandler));
+            _listTagGroupsHandler = listTagGroupsHandler;
+            _listTagGroupsHandler.NotNull(nameof(listTagGroupsHandler));
         }
 
         [HttpPost]
@@ -38,7 +38,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [AllowAnonymous]
         public async Task<IActionResult> Create([FromBody] CreateTagGroupDto dto)
         {
-            var id = await _c0_createHandler.Handle(dto);
+            var id = await _createHandler.Handle(dto);
             return Ok(dto);
         }
 
@@ -47,7 +47,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [Route("~/v1/tag-group/delete/{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var result = await _c1_deleteHandler.Handle(id);
+            var result = await _deleteHandler.Handle(id);
             if (!result)
                 return NotFound();
             return Ok(new { Id = id });
@@ -58,7 +58,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [Route("~/v1/tag-group/update")]
         public async Task<IActionResult> Update([FromBody] UpdateTagGroupDto dto)
         {
-            var result = await _c2_updateHandler.Handle(dto);
+            var result = await _updateHandler.Handle(dto);
             if (!result)
                 return NotFound();
             return Ok(dto);
@@ -69,7 +69,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [Route("~/v1/tag-group/by-id/{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
-            TagGroupDto group = await _c3_getHandler.Handle(id);
+            TagGroupDto group = await _getTagGroupByIdHandler.Handle(id);
             if (group == null)
                 return NotFound();
             return Ok(group);
@@ -80,7 +80,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<TagGroupDto>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll()
         {
-            IEnumerable<TagGroupDto> groups = await _c4_getHandler.HandleAll();
+            IEnumerable<TagGroupDto> groups = await _listTagGroupsHandler.HandleAll();
             return Ok(groups);
         }
 
@@ -89,7 +89,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Tagging
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<NumericDictionary>>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetDictionary()
         {
-            IEnumerable<TagGroupDto> groups = await _c4_getHandler.HandleAll();
+            IEnumerable<TagGroupDto> groups = await _listTagGroupsHandler.HandleAll();
             IEnumerable<NumericDictionary> dictionary = groups.OrderBy(g => g.MainTagGroupTitle).OrderBy(g => g.Title).Select(g => new NumericDictionary(g.Id, $"{g.MainTagGroupTitle}-{g.Title}"));
             return Ok(dictionary);
         }

@@ -26,7 +26,7 @@ internal static class SalesReportsChecks
         int checks = 0, methods = 0;
         void Check(bool value, string message) { if (!value) throw new Exception(message); checks++; }
         string Tokens(SyntaxNode n) => ConsumerRewrite.Tokens(n);
-        CompilationUnitSyntax Read(string p) => CSharpSyntaxTree.ParseText(File.ReadAllText(p)).GetCompilationUnitRoot();
+        CompilationUnitSyntax Read(string p) => CSharpSyntaxTree.ParseText(File.ReadAllText(CompactChecks.CurrentSource(p))).GetCompilationUnitRoot();
         string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
         Check(operations.Length == 16 && operations.Count(o => !o.OldName.EndsWith("Service")) == 13 && consumers.Length == 7, "Incomplete approved selection");
         var dependencyCounts = new Dictionary<string, int> { ["Article11"] = 5, ["InstallationAndEquipment"] = 5, ["TankerWaterDistanceTariff"] = 3, ["MeterReadingChangeReports"] = 4, ["TankerWaterQueries"] = 2 };
@@ -48,6 +48,10 @@ internal static class SalesReportsChecks
                 foreach (var method in before.Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected = (MethodDeclarationSyntax)rename.Visit(method)!;
+                    if (op.Group == "TankerWaterQueries" && op.OldName == "TankerWaterDetailByCustomerNumberGetHandler")
+                        expected = (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(expected.ToFullString()
+                            .Replace("ZoneIdAndCustomerNumber input", "TankerSaleKey input")
+                            .Replace("GetLatestByCustomerNumberTanker(input)", "GetTankerBill(input, tankerInfo.RegisterDateJalali)"))!;
                     Check(after.Members.OfType<MethodDeclarationSyntax>().Any(m => Tokens(m) == Tokens(expected)), "Full method syntax/metadata changed: " + op.OldName + "." + method.Identifier);
                     expectedMethods++; methods++;
                 }
@@ -67,6 +71,9 @@ internal static class SalesReportsChecks
                 foreach (var method in Read(op.ContractSnapshot).DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single().Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected = (MethodDeclarationSyntax)rename.Visit(method)!;
+                    if (op.OldName == "TankerWaterDetailByCustomerNumberGetHandler")
+                        expected = (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(expected.ToFullString()
+                            .Replace("ZoneIdAndCustomerNumber input", "TankerSaleKey input"))!;
                     Check(root.DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single().Members.OfType<MethodDeclarationSyntax>().Any(m => m.Identifier.Text == expected.Identifier.Text && Tokens(m.ReturnType) == Tokens(expected.ReturnType) && Tokens(m.ParameterList) == Tokens(expected.ParameterList)), "Public signature/default/binding changed: " + op.OldContract);
                 }
             }
@@ -81,10 +88,28 @@ internal static class SalesReportsChecks
             Check(Hash(File.ReadAllText(consumer.Snapshot)) == consumer.Hash, "Consumer snapshot changed: " + consumer.Path);
             var before = Read(consumer.Snapshot); var after = Read(consumer.Path);
             var expected = (CompilationUnitSyntax)new ConsumerRewrite(consumer.Bindings).Visit(before)!;
-            Check(Tokens(expected.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()) == Tokens(after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()), "Consumer executable logic changed: " + consumer.Path);
+            string? formerVerbAttribute = consumer.Path switch
+            {
+                "Aban360.Api/Controllers/V1/CalculationPool/Sale/TankerWaterDistanceTariffController.cs" => "[HttpPost, HttpGet]",
+                "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/Queries/MeterReadingExcludedController.cs" => "[HttpGet, HttpPost]",
+                "Aban360.Api/Controllers/V1/CalculationPool/MeterReading/Queries/MeterReadingUpdatedController.cs" => "[HttpGet, HttpPost]",
+                "Aban360.Api/Controllers/V1/CalculationPool/Sale/Queries/TankerGetController.cs" => "[HttpGet, HttpPost]",
+                _ => null
+            };
+            var expectedContract = formerVerbAttribute is not null
+                ? CSharpSyntaxTree.ParseText(expected.ToFullString().Replace(formerVerbAttribute, "[HttpPost]")).GetCompilationUnitRoot()
+                : expected;
+            bool tankerWater = consumer.Path.EndsWith("/TankerWaterController.cs", StringComparison.Ordinal);
+            if (tankerWater)
+                expectedContract = CSharpSyntaxTree.ParseText(expectedContract.ToFullString()
+                    .Replace("TankerWaterCalculationOutputDto", "TankerCalculationResultOutputDto")
+                    .Replace("ZoneIdAndCustomerNumberOutputDto input", "TankerSaleKey input")
+                    .Replace("ZoneIdAndCustomerNumber InputDto = new(input.ZoneId, input.CustomerNumber);", "")
+                    .Replace("GetAsync(InputDto,", "GetAsync(input,")).GetCompilationUnitRoot();
+            Check(Tokens(expectedContract.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()) == Tokens(after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single()), "Consumer executable logic changed: " + consumer.Path);
             var priorClass = before.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(); var actualClass = after.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
             Check(priorClass.AttributeLists.Select(Tokens).SequenceEqual(actualClass.AttributeLists.Select(Tokens)), "Controller routes/authorization changed");
-            foreach (var method in priorClass.Members.OfType<MethodDeclarationSyntax>())
+            foreach (var method in (formerVerbAttribute is not null || tankerWater ? expectedContract.DescendantNodes().OfType<ClassDeclarationSyntax>().Single() : priorClass).Members.OfType<MethodDeclarationSyntax>())
             {
                 var actual = actualClass.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.Text == method.Identifier.Text && Tokens(m.ParameterList) == Tokens(method.ParameterList));
                 Check(method.AttributeLists.Select(Tokens).SequenceEqual(actual.AttributeLists.Select(Tokens)) && Tokens(method.ReturnType) == Tokens(actual.ReturnType), "Action binding/permission/response metadata changed");

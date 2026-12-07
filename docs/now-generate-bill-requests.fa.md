@@ -2,7 +2,7 @@
 
 پیش از انتشار نسخه جدید API، فایل زیر را دستی روی SQL Server میزبان Atlas اجرا کنید:
 
-`Aban360.OldCalcPool.Persistence/Migrations/Manual/Atlas/001_NowGenerateBillRequest.sql`
+`Aban360.OldCalcPool/Persistence/Migrations/Manual/Atlas/001_NowGenerateBillRequest.sql`
 
 اسکریپت دیتابیس Atlas را انتخاب می‌کند و جدول `dbo.NowGenerateBillRequest` و ایندکس روز درخواست را می‌سازد. اجرای مجدد، اطلاعات جدول موجود را حذف نمی‌کند. برنامه از اتصال `ReportConnection` برای دسترسی به این جدول استفاده می‌کند؛ کاربر این اتصال باید مجوز SELECT و INSERT روی جدول و امکان گرفتن قفل تراکنشی در Atlas را داشته باشد.
 

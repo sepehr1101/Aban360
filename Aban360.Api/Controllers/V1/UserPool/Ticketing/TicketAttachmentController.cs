@@ -11,6 +11,7 @@ using Aban360.Api.Filters;
 
 namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
 {
+    [Route("v1/ticket-attachment")]
     public class TicketAttachmentController : BaseController
     {
         private readonly IUnitOfWork _uow;
@@ -24,7 +25,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost]
-        [Route("~/v1/ticket-attachment/create")]
+        [Route("create")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(TicketFileFormMapper.MaxSingleFileRequestBodySize)]
         [RequestFormLimits(MultipartBodyLengthLimit = TicketFileCreateValidator.MaxFileSizeBytes)]
@@ -38,7 +39,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpPost, HttpPatch]
-        [Route("~/v1/ticket-attachment/update")]
+        [Route("update")]
         [Consumes("multipart/form-data")]
         [RequestSizeLimit(TicketFileFormMapper.MaxSingleFileRequestBodySize)]
         [RequestFormLimits(MultipartBodyLengthLimit = TicketFileCreateValidator.MaxFileSizeBytes)]
@@ -52,7 +53,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket-attachment/content/{id:long}")]
+        [Route("content/{id:long}")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         [ProducesResponseType(typeof(byte[]), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(byte[]), StatusCodes.Status206PartialContent)]
@@ -70,7 +71,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket-attachment/list/{messageId:long}")]
+        [Route("list/{messageId:long}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<ICollection<TicketAttachmentInfo>>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketAttachmentGetList([FromRoute] long messageId, CancellationToken cancellationToken)
@@ -80,7 +81,7 @@ namespace Aban360.Api.Controllers.V1.UserPool.Ticketing
         }
 
         [HttpGet]
-        [Route("~/v1/ticket-attachment/read/{id:long}")]
+        [Route("read/{id:long}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<TicketAttachmentInfo>), StatusCodes.Status200OK)]
         [ActionName("Read")]
         public async Task<IActionResult> ReadFromTicketAttachmentGetSingle([FromRoute] long id, CancellationToken cancellationToken)

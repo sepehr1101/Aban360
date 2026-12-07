@@ -155,7 +155,7 @@
     "Before": false
   },
   {
-    "Source": "Aban360.ClaimPool.Application/Features/Request/Services/RequestLifecycleService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Application/Features/Request/Services/RequestLifecycleService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SqlFixturesOperations19/After/RequestLifecycleService.cs",
     "Before": false
   }

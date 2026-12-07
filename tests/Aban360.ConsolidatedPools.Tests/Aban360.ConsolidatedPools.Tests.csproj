@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Xunit.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Aban360.CalculationPool/Aban360.CalculationPool.csproj" />
+    <ProjectReference Include="../../Aban360.CommunicationPool/Aban360.CommunicationPool.csproj" />
+    <ProjectReference Include="../../Aban360.InstallationPool/Aban360.InstallationPool.csproj" />
+    <ProjectReference Include="../../Aban360.WorkflowPool/Aban360.WorkflowPool.csproj" />
+    <ProjectReference Include="../../Aban360.SystemPool/Aban360.SystemPool.csproj" />
+    <ProjectReference Include="../../Aban360.MeterPool/Aban360.MeterPool.csproj" />
+    <ProjectReference Include="../../Aban360.PaymentPool/Aban360.PaymentPool.csproj" />
+    <ProjectReference Include="../../Aban360.TaxPool/Aban360.TaxPool.csproj" />
+    <ProjectReference Include="../../Aban360.ReportPool/Aban360.ReportPool.csproj" />
+    <None Include="../../Aban360.PaymentPool/Persistence/Migrations/Manual/Atlas/*.sql"
+          Link="Atlas/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.CommunicationPool/Persistence/Migrations/Manual/001_HubEventPresence_Aban360.sql"
+          Link="HubEventPresence.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Atlas/003_DiscountRepair.sql"
+          Link="Atlas/003_DiscountRepair.sql" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

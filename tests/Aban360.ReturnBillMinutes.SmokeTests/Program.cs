@@ -14,80 +14,103 @@ using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Commands;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
-int checks = 0;
-void Check(bool condition, string message)
+public sealed class ExistingScenariosTests
 {
-    if (!condition) throw new Exception(message);
-    checks++;
-    Console.WriteLine("PASS: " + message);
-}
+    [Xunit.Fact]
+    public Task ExistingScenarios() => Main([]);
 
-var handlerType = typeof(IReturnBillBaseHandler).Assembly.GetType(
-    "Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Implementations.ReturnBillBaseHandler", true)!;
-var configuration = new ConfigurationBuilder().Build();
-var arguments = handlerType.GetConstructors().Single().GetParameters().Select(parameter =>
-    parameter.ParameterType == typeof(IConfiguration) ? (object)configuration :
-    Stub.For(parameter.ParameterType, (_, _) =>
+    internal static async Task Main(string[] args)
     {
-        if (parameter.ParameterType == typeof(ICommonMemberQueryService))
-            return Task.FromResult<MemberInfoGetDto?>(new MemberInfoGetDto());
-        if (parameter.ParameterType == typeof(Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Contracts.IBillReturnCauseQueryService))
-            return Task.FromResult(new BillReturnCauseGetDto { Title = "Test" });
-        if (parameter.ParameterType == typeof(IHBedBesQueryService))
-            return Task.FromResult(false);
-        throw new Exception("Preview must not allocate numbers or call a write dependency: " + parameter.Name);
-    })).ToArray();
-var handler = (IReturnBillBaseHandler)Activator.CreateInstance(handlerType, arguments)!;
-foreach (bool isPartial in new[] { false, true })
-{
-    for (int i = 0; i < 3; i++)
-    {
-        var result = await handler.GetReturn(new AutoBackCreateDto(), new AutoBackCreateDto(),
-            new AutoBackCreateDto(), new CustomerInfoOutputDto(), 1, false, isPartial,
-            new AppUserManual(), "1405/01/01", "1405/02/01");
-        Check(result.ReportHeader.ConfirmNumber is null && result.ReportHeader.InputMinutesNumber is null
-            && result.ReportData.PreviousValues.MinutesNumber == 0
-            && result.ReportData.CurrentValues.MinutesNumber == 0
-            && result.ReportData.ReturnValues.MinutesNumber == 0,
-            $"Repeated {(isPartial ? "partial" : "full")} previews need no database connection or allocated number");
-    }
-}
 
-using var connection = new RecordingConnection();
-using var transaction = connection.BeginTransaction();
-var service = new ReturnBillMinutesCounterCommandService(connection, transaction);
-connection.Number = 123;
-Check(await service.GetNext() == 123, "Allocator returns the database-generated number");
-Check(ReferenceEquals(connection.ExecutedTransaction, transaction),
-    "Allocation uses the caller's transaction");
-Check(!connection.Committed, "Allocator leaves transaction commit to the caller");
-using (var otherConnection = new RecordingConnection())
-{
-    try
-    {
-        _ = new ReturnBillMinutesCounterCommandService(otherConnection, transaction);
-        throw new Exception("A transaction from another connection must be rejected");
+        int checks = 0;
+        void Check(bool condition, string message)
+        {
+            if (!condition) throw new Exception(message);
+            checks++;
+            Console.WriteLine("PASS: " + message);
+        }
+
+        string confirmationSource = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ReturnBillSetConfirmHandler.cs"));
+        string removalSource = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ReturnedBillRemoveHandler.cs"));
+        Check(confirmationSource.Contains("UpdateAmount(memberInfo.BillId, (long)repairCreateDto.Baha * -1)")
+            && confirmationSource.Contains("memberInfo.CustomerNumber), (long)repairCreateDto.Baha * -1, zoneDbName)"),
+            "Confirmation subtracts the repair amount from both balances");
+        Check(removalSource.Contains("(long)repairInfo.Baha, billId, appUser)")
+            && removalSource.Contains("UpdateAmount(billId, amount)")
+            && removalSource.Contains("hRepairInsertDto.CustomerNumber), amount, DateTime.Now.ToShortPersianDateString(), dbName)"),
+            "Removal adds the stored repair amount to both balances");
+
+        var handlerType = typeof(IReturnBillBaseHandler).Assembly.GetType(
+            "Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Implementations.ReturnBillBaseHandler", true)!;
+        var configuration = new ConfigurationBuilder().Build();
+        var arguments = handlerType.GetConstructors().Single().GetParameters().Select(parameter =>
+            parameter.ParameterType == typeof(IConfiguration) ? (object)configuration :
+            Stub.For(parameter.ParameterType, (_, _) =>
+            {
+                if (parameter.ParameterType == typeof(ICommonMemberQueryService))
+                    return Task.FromResult<MemberInfoGetDto?>(new MemberInfoGetDto());
+                if (parameter.ParameterType == typeof(Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Contracts.IBillReturnCauseQueryService))
+                    return Task.FromResult(new BillReturnCauseGetDto { Title = "Test" });
+                if (parameter.ParameterType == typeof(IHBedBesQueryService))
+                    return Task.FromResult(false);
+                throw new Exception("Preview must not allocate numbers or call a write dependency: " + parameter.Name);
+            })).ToArray();
+        var handler = (IReturnBillBaseHandler)Activator.CreateInstance(handlerType, arguments)!;
+        foreach (bool isPartial in new[] { false, true })
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var result = await handler.GetReturn(new AutoBackCreateDto(), new AutoBackCreateDto(),
+                    new AutoBackCreateDto(), new CustomerInfoOutputDto(), 1, false, isPartial,
+                    new AppUserManual(), "1405/01/01", "1405/02/01");
+                Check(result.ReportHeader.ConfirmNumber is null && result.ReportHeader.InputMinutesNumber is null
+                    && result.ReportData.PreviousValues.MinutesNumber == 0
+                    && result.ReportData.CurrentValues.MinutesNumber == 0
+                    && result.ReportData.ReturnValues.MinutesNumber == 0,
+                    $"Repeated {(isPartial ? "partial" : "full")} previews need no database connection or allocated number");
+            }
+        }
+
+        using var connection = new RecordingConnection();
+        using var transaction = connection.BeginTransaction();
+        var service = new ReturnBillMinutesCounterCommandService(connection, transaction);
+        connection.Number = 123;
+        Check(await service.GetNext() == 123, "Allocator returns the database-generated number");
+        Check(ReferenceEquals(connection.ExecutedTransaction, transaction),
+            "Allocation uses the caller's transaction");
+        Check(!connection.Committed, "Allocator leaves transaction commit to the caller");
+        using (var otherConnection = new RecordingConnection())
+        {
+            try
+            {
+                _ = new ReturnBillMinutesCounterCommandService(otherConnection, transaction);
+                throw new Exception("A transaction from another connection must be rejected");
+            }
+            catch (ArgumentException)
+            {
+                Check(true, "Allocator rejects a transaction from a different connection");
+            }
+        }
+        connection.Number = null;
+        try
+        {
+            await service.GetNext();
+            throw new Exception("Missing counter must fail");
+        }
+        catch (InvalidOperationException exception) when (exception.Message.Contains("مقداردهی"))
+        {
+            Check(true, "Missing counter rejects allocation instead of returning zero");
+        }
+        if (args.Contains("--sql-integration"))
+        {
+            await SqlIntegrationChecks.Run(Check);
+            await SqlBalanceIntegrationChecks.Run(Check);
+        }
+        else
+            Console.WriteLine("SQL Server concurrency/rollback checks were not requested.");
+        Console.WriteLine($"{checks} checks passed.");
     }
-    catch (ArgumentException)
-    {
-        Check(true, "Allocator rejects a transaction from a different connection");
-    }
 }
-connection.Number = null;
-try
-{
-    await service.GetNext();
-    throw new Exception("Missing counter must fail");
-}
-catch (InvalidOperationException exception) when (exception.Message.Contains("مقداردهی"))
-{
-    Check(true, "Missing counter rejects allocation instead of returning zero");
-}
-if (args.Contains("--sql-integration"))
-    await SqlIntegrationChecks.Run(Check);
-else
-    Console.WriteLine("SQL Server concurrency/rollback checks were not requested.");
-Console.WriteLine($"{checks} checks passed.");
 
 class Stub : DispatchProxy
 {

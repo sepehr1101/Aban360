@@ -26,7 +26,7 @@ static class Critical10Checks
         Check(operations.Length==49&&operations.Select(o=>o.Service).Distinct().Count()==10,"Critical selection incomplete");
         foreach(var group in operations.GroupBy(o=>o.Service))
         {
-            var assembly=Assembly.Load(group.First().Assembly);
+            var assembly=ProductionAssembly.Load(group.First().Assembly);
             var contract=assembly.GetType(group.Key,true)!;
             var current=assembly.GetTypes().Single(t=>t.IsClass&&!t.IsAbstract&&contract.IsAssignableFrom(t));
             var registration=registrations.Where(d=>d.ServiceType==contract).ToArray();

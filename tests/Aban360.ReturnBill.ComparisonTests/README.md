@@ -8,7 +8,8 @@ dotnet run --project tests/Aban360.ReturnBill.ComparisonTests/Aban360.ReturnBill
 
 The baseline is a frozen copy of the working return-bill handlers after the new
 minutes allocator was introduced and before structural refactoring. Only handler
-namespaces were changed so baseline and production implementations can run together.
+namespaces and two interface signatures were adapted so baseline and production
+implementations can run together. The comparison excludes the new role lookup.
 The tax calculator is also frozen because its interface is internal. `Baseline/sources.json`
 records original source hashes. Do not refresh baseline files to make a failure pass.
 

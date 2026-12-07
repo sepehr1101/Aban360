@@ -24,11 +24,12 @@ foreach ($project in $projects) {
     [xml] $definition = Get-Content -LiteralPath $project.FullName -Raw
     $isTestProject = $definition.SelectSingleNode("/Project/PropertyGroup/IsTestProject[translate(text(), 'TRUE', 'true')='true']")
     $testSdk = $definition.SelectSingleNode("/Project/ItemGroup/PackageReference[@Include='Microsoft.NET.Test.Sdk']")
-    if ($project.BaseName -like '*.SmokeTests' -or $project.BaseName -like '*.RegressionTests') {
-        $kind = 'Smoke'
-    }
-    elseif ($isTestProject -or $testSdk) {
+    $sharedXunit = $definition.SelectSingleNode("/Project/Import[@Project='../Xunit.props']")
+    if ($isTestProject -or $testSdk -or $sharedXunit) {
         $kind = 'Test'
+    }
+    elseif ($project.BaseName -like '*.SmokeTests' -or $project.BaseName -like '*.RegressionTests') {
+        $kind = 'Smoke'
     }
     else {
         continue

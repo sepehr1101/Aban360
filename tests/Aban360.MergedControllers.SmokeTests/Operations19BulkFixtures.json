@@ -16,7 +16,7 @@
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SupportOperations19/Bulk/ContorCommandService.cs"
   },
   {
-    "Source": "Aban360.ClaimPool.Persistence/Features/Land/Commands/Implementations/MembersCommandService.cs",
+    "Source": "Modules/Aban360.ClaimPool/Persistence/Features/Land/Commands/Implementations/MembersCommandService.cs",
     "Fixture": "tests/Aban360.MergedControllers.SmokeTests/SupportOperations19/Bulk/MembersCommandService.cs"
   },
   {

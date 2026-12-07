@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Xunit.props" />
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -6,6 +7,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../Aban360.ReportPool.Application/Aban360.ReportPool.Application.csproj" />
+    <ProjectReference Include="../../Aban360.ReportPool/Aban360.ReportPool.csproj" />
   </ItemGroup>
 </Project>

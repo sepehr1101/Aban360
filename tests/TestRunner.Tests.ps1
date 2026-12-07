@@ -20,7 +20,9 @@ function Run-Fixture([string] $Name, [hashtable] $Projects, [string[]] $ExtraArg
         $projectDirectory = Join-Path $caseRoot ('tests/' + $entry.Key)
         $null = New-Item -ItemType Directory -Path $projectDirectory
         $property = if ($entry.Key -like '*.SmokeTests') { '<OutputType>Exe</OutputType>' } else { '<IsTestProject>true</IsTestProject>' }
-        "<Project><PropertyGroup>$property</PropertyGroup></Project>" |
+        $import = if ($entry.Key -eq 'Imported.RegressionTests') { '<Import Project="../Xunit.props" />' } else { '' }
+        if ($import) { $property = '<OutputType>Exe</OutputType>' }
+        "<Project>$import<PropertyGroup>$property</PropertyGroup></Project>" |
             Set-Content -LiteralPath (Join-Path $projectDirectory ($entry.Key + '.csproj')) -Encoding UTF8
     }
     $Projects | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $caseRoot 'behavior.json') -Encoding UTF8
@@ -83,6 +85,10 @@ Check (($mixed.Results | Where-Object { $_.Name -eq 'Z.After.SmokeTests' }).Stat
 
 $failedTrx = Run-Fixture 'failed-trx' @{ 'A.Test' = 'FailedTrx' }
 Check ($failedTrx.ExitCode -eq 1 -and $failedTrx.Results[0].Status -eq 'Failed') 'A failed TRX must override a zero process exit.'
+
+$imported = Run-Fixture 'imported-xunit' @{ 'Imported.RegressionTests' = 'Empty' }
+Check ($imported.ExitCode -eq 1 -and $imported.Results[0].Status -eq 'Empty') 'An imported xUnit regression suite must report zero executed cases as a failure.'
+Check ($imported.Calls[0].Arguments[0] -eq 'test') 'An xUnit project must use dotnet test even when its output is executable.'
 
 $filtered = Run-Fixture 'filtered' @{ 'A.SmokeTests' = 'Pass'; 'B.SmokeTests' = 'Fail' } @('-Suite', 'A.*')
 Check ($filtered.ExitCode -eq 0 -and $filtered.Calls.Count -eq 1 -and $filtered.Calls[0].Name -eq 'A.SmokeTests') 'Suite filtering ran an unselected project.'

@@ -22,7 +22,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.WaterReturn.Commands
         [ProducesResponseType(typeof(ApiResponseEnvelope<BillReturnManualOutputDto>), StatusCodes.Status200OK)]
         [TypeFilter(typeof(EndpointAuthorizationFilter))]
         public async Task<IActionResult> GenerateBill(ReturnBillManualInputDto inputDto, CancellationToken cancellationToken)
-        {
+        {           
             BillReturnManualOutputDto result= await _returnBillManualHandler.Handle(inputDto, CurrentUser, cancellationToken);
             return Ok(result);
         }

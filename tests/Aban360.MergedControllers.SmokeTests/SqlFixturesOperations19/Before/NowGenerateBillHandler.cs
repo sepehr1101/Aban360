@@ -10,6 +10,7 @@ using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.OldCalcPool.Domain.Constants;
 using Microsoft.Extensions.Configuration;
 using Aban360.ClaimPool.Domain.Constants;
+using Aban360.Common.Enums;
 using DNTPersianUtils.Core;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output;
 using Aban360.Common.Db.Services.Dtos;

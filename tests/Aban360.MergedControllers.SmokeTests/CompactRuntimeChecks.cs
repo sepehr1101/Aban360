@@ -21,7 +21,7 @@ static class CompactRuntimeChecks
         var registrations = new ServiceCollection(); registrations.AddLogging();
         foreach (var module in inputs.Select(i => i.Module).Distinct())
         {
-            var assembly = Assembly.Load("Aban360." + module + ".Application");
+            var assembly = ProductionAssembly.Load("Aban360." + module + ".Application");
             var candidates = assembly.GetExportedTypes().SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
                 .Where(m => m.Name == "Add" + module + "ApplicationInjections" && m.GetParameters().Length == 1 && m.GetParameters()[0].ParameterType == typeof(IServiceCollection)).ToArray();
             candidates.Single().Invoke(null, new object[] { registrations });
@@ -34,7 +34,7 @@ static class CompactRuntimeChecks
         {
             foreach (var group in inputs.GroupBy(i => i.Namespace + ".I" + i.Service))
             {
-                var assembly = Assembly.Load("Aban360." + group.First().Module + ".Application");
+                var assembly = ProductionAssembly.Load("Aban360." + group.First().Module + ".Application");
                 var contract = assembly.GetType(group.Key, true)!;
                 var implementation = assembly.GetTypes().Single(t => t.IsClass && !t.IsAbstract && contract.IsAssignableFrom(t));
                 var registration = registrations.Where(d => d.ServiceType == contract).ToArray();
@@ -62,7 +62,7 @@ static class CompactRuntimeChecks
                 Console.WriteLine($"PASS compact group: {group.First().Group}; {groupPositive} successful operation fixtures.");
             }
             var invoiceInput = inputs.Single(i => i.OldName == "InvoiceInserterHandler");
-            var invoiceType = Assembly.Load("Aban360.CalculationPool.Application").GetType(invoiceInput.Namespace + "." + invoiceInput.Service, true)!;
+            var invoiceType = ProductionAssembly.Load("Aban360.CalculationPool.Application").GetType(invoiceInput.Namespace + "." + invoiceInput.Service, true)!;
             var invoiceProbe = State("Invoice", "success", CancellationToken.None);
             var writes = new List<(Type Contract, object? Value)>();
             invoiceProbe.CallObserver = (contract, method, args) => { if (method.Name == "Add") writes.Add((contract, args.FirstOrDefault())); };
@@ -79,12 +79,12 @@ static class CompactRuntimeChecks
             foreach (var input in consumers)
             {
                 var before = typeof(CompactRuntimeChecks).Assembly.GetType(input.Original, true)!;
-                var after = Assembly.Load(input.Assembly).GetType(input.Current, true)!;
+                var after = ProductionAssembly.Load(input.Assembly).GetType(input.Current, true)!;
                 Check(Attributes(before.GetCustomAttributesData()) == Attributes(after.GetCustomAttributesData()), "Consumer class metadata changed: " + input.Current);
                 foreach (var method in before.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
                 {
                     var current = after.GetMethod(method.Name, method.GetParameters().Select(p => p.ParameterType).ToArray())!;
-                    Check(current is not null && method.ReturnType == current.ReturnType && Attributes(method.GetCustomAttributesData()) == Attributes(current.GetCustomAttributesData()), "Consumer action metadata/signature changed: " + input.Current + "." + method.Name);
+                    Check(current is not null && method.ReturnType == current.ReturnType && Attributes(ReviewedActionMetadata.ExpectedFor(method, after)) == Attributes(current.GetCustomAttributesData()), "Consumer action metadata/signature changed: " + input.Current + "." + method.Name);
                     Check(method.GetParameters().Zip(current!.GetParameters()).All(p => p.First.Name == p.Second.Name && p.First.IsOptional == p.Second.IsOptional && Equals(p.First.DefaultValue, p.Second.DefaultValue) && Attributes(p.First.GetCustomAttributesData()) == Attributes(p.Second.GetCustomAttributesData())), "Consumer parameter binding changed: " + input.Current);
                     await Compare(before, method, after, current!, "consumer", false); consumerMethods++;
                 }

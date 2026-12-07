@@ -269,7 +269,8 @@
         public static string InvalidBlocksReadingNumber => "خطا در شماره اشتراک بلوک ها";
         public static string InvalidBlocksReadingNumberChars => "تعداد کاراکتر بلوک‌ها برابر نیست.";
         public static string InvalidBoundAndBlockStartReadingNumber => "شماره اشتراک اولین مسیر و شروع مسیر مغایرت دارد.";
-        public static string InvalidStartReadingNumber => "خطا در شماره اشتراک. شروع مسیر جاری و پایان مسیر قبلی برابر است. نام مسیر:{0}";
+        public static string InvalidBoundAndBlockEndReadingNumber => "شماره اشتراک پایان آخرین بلوک با پایان محدوده برابر نیست.";
+        public static string InvalidStartReadingNumber => "بین این بلوک و بلوک قبلی شکاف یا هم‌پوشانی وجود دارد. نام مسیر: {0}";
         public static string InvalidCounterStateId => "شناسه وضعیت کنتور نامعتبر است.";
         public static string InvalidPreviousStepId => "خطا در نوع آخرین وضعیت روند";
 

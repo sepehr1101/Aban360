@@ -25,7 +25,7 @@ static class Workflow10Checks
         Check(operations.Length==31&&operations.Select(o=>o.Service).Distinct().Count()==10,"Incomplete workflow selection");
         foreach(var group in operations.GroupBy(o=>o.Service))
         {
-            var assembly=Assembly.Load(group.First().Assembly);var contract=assembly.GetType(group.Key,true)!;
+            var assembly=ProductionAssembly.Load(group.First().Assembly);var contract=assembly.GetType(group.Key,true)!;
             var production=assembly.GetTypes().Single(t=>t.IsClass&&!t.IsAbstract&&contract.IsAssignableFrom(t));
             var registration=registrations.Where(d=>d.ServiceType==contract).ToArray();
             Check(registration.Length==1&&registration[0].ImplementationType==production&&registration[0].Lifetime==ServiceLifetime.Scoped,"Workflow DI mismatch: "+group.Key);
@@ -66,8 +66,26 @@ static class Workflow10Checks
                     if(op.Feature=="UserAuthentication"&&op.Method=="FindLoginAsync")Check((await Compare("wrong-code")).Outcome.Error is not null,"Wrong second-step code accepted");
                     if(op.Feature=="UserAuthentication"&&op.Method=="FindByUsernameAsync")
                     {Check((await Compare("wrong-password")).Outcome.Error is not null,"Wrong password accepted by direct lookup");Check((await Compare("unknown-user")).Outcome.Error is not null,"Unknown user accepted by direct lookup");}
-                    if(op.Feature=="RequestRegistration"&&op.Method.StartsWith("Create"))
-                    {var scheduled=await Compare("scheduled");Check(scheduled.Outcome.Error is null&&JsonNode.Parse(scheduled.Outcome.Result)![1] is not null&&scheduled.State.Report.Commands.Count>success.State.Report.Commands.Count,"Scheduled assessment branch was not persisted with the request");}
+                    if (op.Feature == "RequestRegistration" && op.Method.StartsWith("Create", StringComparison.Ordinal))
+                    {
+                        Run scheduled = await Compare("scheduled");
+                        Check(scheduled.Outcome.Error is null && JsonNode.Parse(scheduled.Outcome.Result)![1] is not null &&
+                            scheduled.State.Report.Commands.Count > success.State.Report.Commands.Count,
+                            "Scheduled assessment branch was not persisted with the request");
+
+                        Type liveRegistration = typeof(ClaimRegistrationFixture.RequestRegistrationService);
+                        MethodInfo liveMethod = liveRegistration.GetMethod(op.Method)!;
+                        Run live = await Execute(liveRegistration, liveMethod, "scheduled", 0, 0, 0, "success", 0, CancellationToken.None);
+                        int assessmentStatus = (int)Aban360.ClaimPool.Domain.Constants.TrackingStatusEnum.SetAssessmentTime;
+                        Check(live.Outcome.Error is null && live.State.Report.Committed &&
+                            live.State.Report.Commands.All(command => command.SameTransaction) &&
+                            live.State.Report.Commands.Count(command => command.Parameters.TryGetValue("StatusId", out object? status) &&
+                                Equals(status, assessmentStatus)) == 1, "The live ClaimPool request must record assessment scheduling in the request transaction");
+                        Run failed = await Execute(liveRegistration, liveMethod, "scheduled", 0, 0, 0, "failure",
+                            live.State.Report.Commands.Count, CancellationToken.None);
+                        Check(failed.Outcome.Error is not null && !failed.State.Report.Committed && failed.State.Report.TransactionDisposed,
+                            "Live request writes must remain uncommitted when assessment persistence fails");
+                    }
                     if(op.Feature=="Credit"&&op.Method=="CreateByDocumentAsync")
                     {
                         var savedCall=success.Outcome.Calls.Single(c=>c.Contains("IUploaderCommandService.Add("));var saved=JsonNode.Parse(savedCall[(savedCall.IndexOf('(')+1)..^1])!;
@@ -165,6 +183,8 @@ static class Workflow10Checks
         var ids=new Dictionary<string,string>();
         text=Regex.Replace(text,@"[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-4[a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}",m=>{if(!ids.ContainsKey(m.Value))ids[m.Value]="generated-id-"+ids.Count;return ids[m.Value];});
         text=Regex.Replace(text,@"(TwoStepCode\\u0022:\\u0022|TempCode\\u0022:\\u0022)(\d{4})(\\u0022)","$1generated-code$3");
+        text = text.Replace("Aban360.Common.Contracts.IKartableStatusQueryService.GetIsKartable(",
+            "Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts.IRequestStatusQueryService.GetIsKartable(", StringComparison.Ordinal);
         // The real T0 service appends one random digit to the isolated provider's seed 17.
         // The range and consistency across response and commands are asserted separately.
         if(feature=="RequestRegistration")

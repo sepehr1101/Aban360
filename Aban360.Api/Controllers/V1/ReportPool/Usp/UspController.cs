@@ -13,20 +13,20 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Usp
 {
     public class UspController : BaseController
     {
-        private readonly IUspFinancial2Handler _c0_handler;
-        private readonly IReportGenerator _c0_reportGenerator;
-        private readonly IUspPayment2Handler _c1_handler;
-        private readonly IReportGenerator _c1_reportGenerator;
-        public UspController(IUspFinancial2Handler c0_handler, IReportGenerator c0_reportGenerator, IUspPayment2Handler c1_handler, IReportGenerator c1_reportGenerator)
+        private readonly IUspFinancial2Handler _uspFinancialHandler;
+        private readonly IReportGenerator _financialReportGenerator;
+        private readonly IUspPayment2Handler _uspPaymentHandler;
+        private readonly IReportGenerator _paymentReportGenerator;
+        public UspController(IUspFinancial2Handler uspFinancialHandler, IReportGenerator financialReportGenerator, IUspPayment2Handler uspPaymentHandler, IReportGenerator paymentReportGenerator)
         {
-            _c0_handler = c0_handler;
-            _c0_handler.NotNull(nameof(c0_handler));
-            _c0_reportGenerator = c0_reportGenerator;
-            _c0_reportGenerator.NotNull(nameof(c0_reportGenerator));
-            _c1_handler = c1_handler;
-            _c1_handler.NotNull(nameof(c1_handler));
-            _c1_reportGenerator = c1_reportGenerator;
-            _c1_reportGenerator.NotNull(nameof(c1_reportGenerator));
+            _uspFinancialHandler = uspFinancialHandler;
+            _uspFinancialHandler.NotNull(nameof(uspFinancialHandler));
+            _financialReportGenerator = financialReportGenerator;
+            _financialReportGenerator.NotNull(nameof(financialReportGenerator));
+            _uspPaymentHandler = uspPaymentHandler;
+            _uspPaymentHandler.NotNull(nameof(uspPaymentHandler));
+            _paymentReportGenerator = paymentReportGenerator;
+            _paymentReportGenerator.NotNull(nameof(paymentReportGenerator));
         }
 
         [HttpPost]
@@ -35,7 +35,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Usp
         [ActionName("Get")]
         public async Task<IActionResult> GetFromUspFinancial20([FromBody] UspFinancial2Input input, CancellationToken cancellationToken)
         {
-            ReportOutput<UspFinancial2Header, UspFinancial2Output> output = await _c0_handler.Handle(input, cancellationToken);
+            ReportOutput<UspFinancial2Header, UspFinancial2Output> output = await _uspFinancialHandler.Handle(input, cancellationToken);
             return Ok(output);
         }
 
@@ -45,7 +45,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Usp
         [ActionName("GetExcel")]
         public async Task<IActionResult> GetExcelFromUspFinancial20(string connectionId, [FromBody] UspFinancial2Input input, CancellationToken cancellationToken)
         {
-            await _c0_reportGenerator.FireAndInform(input, cancellationToken, _c0_handler.Handle, CurrentUser, ReportLiterals.UspFinancial2, connectionId);
+            await _financialReportGenerator.FireAndInform(input, cancellationToken, _uspFinancialHandler.Handle, CurrentUser, ReportLiterals.UspFinancial2, connectionId);
             return Ok(input);
         }
 
@@ -55,7 +55,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Usp
         [ActionName("Get")]
         public async Task<IActionResult> GetFromUspPayment21([FromBody] UspPayment2Input input, CancellationToken cancellationToken)
         {
-            ReportOutput<UspPayment2Header, UspPayment2Output> output = await _c1_handler.Handle(input, cancellationToken);
+            ReportOutput<UspPayment2Header, UspPayment2Output> output = await _uspPaymentHandler.Handle(input, cancellationToken);
             return Ok(output);
         }
 
@@ -65,7 +65,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.Usp
         [ActionName("GetExcel")]
         public async Task<IActionResult> GetExcelFromUspPayment21(string connectionId, [FromBody] UspPayment2Input input, CancellationToken cancellationToken)
         {
-            await _c1_reportGenerator.FireAndInform(input, cancellationToken, _c1_handler.Handle, CurrentUser, ReportLiterals.UspFinancial2, connectionId);
+            await _paymentReportGenerator.FireAndInform(input, cancellationToken, _uspPaymentHandler.Handle, CurrentUser, ReportLiterals.UspFinancial2, connectionId);
             return Ok(input);
         }
     }

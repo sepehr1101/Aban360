@@ -1,10 +1,10 @@
 using Aban360.Common.Categories.ApiResponse;
-using Aban360.SystemPool.Application.Features.Logging.Handlers.Queries.Conracts;
 using Aban360.SystemPool.Domain.Features.Logging.Dto.Output;
 using Microsoft.AspNetCore.Mvc;
 using IHttpLogQueriesService = global::Aban360.SystemPool.Application.Features.Logging.Services.IHttpLogQueriesService;
 
 namespace Aban360.Api.Controllers.V1.SystemPool.Logging.Queries;
+
 [Route("v1/logging/errors/{id:long:min(1)}")]
 [Produces("application/json")]
 public sealed class HttpErrorLogDetailController(IHttpLogQueriesService httpLogQueriesService, IConfiguration configuration) : BaseController

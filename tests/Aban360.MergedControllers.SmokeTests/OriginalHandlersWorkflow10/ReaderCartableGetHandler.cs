@@ -91,12 +91,12 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
             IEnumerable<Guid> trackingIds = trackingInfo.Select(t => t.Id).ToList();
             IEnumerable<DetailGetDto> detailInfo = await _detailQueryService.GetByTrackIds(trackingIds);
 
-            TrackingSeenUpdateDto trackingSeenUpdateDto = new(trackingInfo.Select(t => t.BlockId).Distinct().ToList(), true);
+            TrackingListSeenUpdateDto trackingSeenUpdateDto = new(trackingInfo.Select(t => t.BlockId).Distinct().ToList(), true);
             TrackingDuplicateInsertDto trackingDuplicateInsertDto = new(trackingIds, _downloadByReadigFlowStepId, appUser.UserId);
             await ExecSql(trackingDuplicateInsertDto, trackingSeenUpdateDto);
             return await GetResult(trackingInfo, detailInfo, cancellationToken);
         }
-        private async Task ExecSql(TrackingDuplicateInsertDto trackingDuplicateInsertDto, TrackingSeenUpdateDto trackingSeenUpdateDto)
+        private async Task ExecSql(TrackingDuplicateInsertDto trackingDuplicateInsertDto, TrackingListSeenUpdateDto trackingSeenUpdateDto)
         {
             using (IDbConnection connection = _sqlReportConnection)
             {
@@ -170,7 +170,7 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
                     CustomerNumber = d.CustomerNumber,
                     ReadingNumber = d.ReadingNumber,
                     FirstName = d.FirstName,
-                    SureName = d.SureName,
+                    SurName = d.SurName,
                     Address = d.Address,
                     Plaque = d.Plaque,
                     UsageId = d.UsageId,
@@ -199,16 +199,6 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
                     BranchTypeId = d.BranchTypeId,
                     CounterNumber = d.CounterNumber,
                     CurrentCounterStateCode = d.CurrentCounterStateCode,
-                    PossibleAddress = d.PossibleAddress,
-                    PossibleBodySerial = d.PossibleBodySerial,
-                    PossibleReadingNumber = d.PossibleReadingNumber,
-                    PossibleMobileNumber = d.PossibleMobileNumber,
-                    PossiblePhoneNumber = d.PossiblePhoneNumber,
-                    PossibleDomesticUnit = d.PossibleDomesticUnit,
-                    PossibleCommercialUnit = d.PossibleCommercialUnit,
-                    PossibleOtherUnit = d.PossibleOtherUnit,
-                    PossibleUsageId = d.PossibleUsageId,
-                    PossibleEmptyUnit = d.PossibleEmptyUnit,
                     OffLoadDateTime = d.OffLoadDateTime,
                     OffloadDateJalali = d.OffloadDateJalali,
                     OffLoadTime = d.OffLoadTime,
@@ -221,16 +211,10 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
                     CurrentConsumptionAverage = d.CurrentConsumptionAverage,
                     DateDifference = d.DateDifference,
                     CounterNumberShown = d.CounterNumberShown,
-                    ExcludedForBazdid = d.ExcludedForBazdid,
-                    ExcludedForEslah = d.ExcludedForEslah,
-                    JsonItems = d.JsonItems,
                     ConsumptionStateId = d.ConsumptionStateId,
                     Description = d.Description,
                     IsCalculated = d.IsCalculated,
                     CalculationErrorDescription = d.CalculationErrorDescription,
-                    D1 = d.D1,
-                    D2 = d.D2,
-                    CounterStatePosition = d.CounterStatePosition,
                     AttemptCount = d.AttemptCount,
                     IsLocked = d.IsLocked,
                     LocationDateTime = d.LocationDateTime,
@@ -243,7 +227,6 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
                     ModifierUserId = d.ModifierUserId,
                     GuildId = d.GuildId,
                     SiphonInstallationDateJalali = d.SiphonInstallationDateJalali,
-                    PreGuildId = d.PreGuildId,
                     HighLowStateId = d.HighLowStateId,
                     ExcludeBy = d.ExcludeBy,
                     ExcludeDateTime = d.ExcludeDateTime,

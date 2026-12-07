@@ -18,7 +18,7 @@ namespace Aban360.Api.Controllers.V1.BeforeBatch136.CalculationPool.CollectBills
 
         [HttpPost, HttpGet]
         [Route("send-file")]
-        [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<CollectBillsDetailGetDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> SendFile(CancellationToken cancellationToken)
         {
             await _jobService.Initialize(DateTime.Now.AddDays(-1), cancellationToken);
@@ -26,8 +26,9 @@ namespace Aban360.Api.Controllers.V1.BeforeBatch136.CalculationPool.CollectBills
         }
 
         [HttpPost, HttpGet]
+        [Obsolete("در توسعه جدید استفاده نشود؛ برای ارسال دیروز از send-file و برای دانلود تاریخ مشخص از file-create استفاده کنید.")]
         [Route("send-file/{day}")]
-        [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<CollectBillsDetailGetDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> SendFileByDay(int day, CancellationToken cancellationToken)
         {
             await _jobService.Initialize(DateTime.Now.AddDays(day), cancellationToken);

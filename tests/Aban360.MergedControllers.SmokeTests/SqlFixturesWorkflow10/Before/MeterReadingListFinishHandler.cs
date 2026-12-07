@@ -36,7 +36,7 @@ using BlockCommandService = SqlCommandsWorkflow10.BlockCommandService;
 
         public async Task Handle(long trackNumber, IAppUser appUser, CancellationToken cancellationToken)
         {
-            TrackingGetDto trackingsInfo = await _trackingQueryService.Get(trackNumber);
+            TrackingGetDto trackingsInfo = await _trackingQueryService.GetLatest(trackNumber);
             if (trackingsInfo.FlowStepId != (int)ReadingFlowStepEnum.StartReading)
             {
                 throw new ReadingException(string.Format(ExceptionLiterals.InvalidTrackingStepFlowToFinish, trackingsInfo.FlowStepTitle));
@@ -48,7 +48,7 @@ using BlockCommandService = SqlCommandsWorkflow10.BlockCommandService;
                 throw new ReadingException(string.Format(ExceptionLiterals.InvalidFinishTrackingByUncompleteDetail, uncompleteDetailList?.Count() ?? 0));
             }
 
-            TrackingDuplicateInsertDto newTrackingDto = new(new List<Guid>() { trackingsInfo.Id }.ToList(), (int)ReadingFlowStepEnum.Upload, appUser.UserId);
+            TrackingDuplicateInsertDto newTrackingDto = new(new List<Guid>() { trackingsInfo.Id }.ToList(), (int)ReadingFlowStepEnum.FinishByReader, appUser.UserId);
             await ExecSql(newTrackingDto);
         }
         private async Task ExecSql(TrackingDuplicateInsertDto newTrackingDto)
