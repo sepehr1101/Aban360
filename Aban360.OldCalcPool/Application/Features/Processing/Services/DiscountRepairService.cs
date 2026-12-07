@@ -132,7 +132,9 @@ internal sealed class DiscountRepairService(DiscountRepairStore store, OldTariff
                 }
                 foreach (ItemRow row in batch)
                 {
-                    if (!backups.TryGetValue(row.DatabaseName, out bool backupAvailable))
+                    bool regionalAlreadyApplied = row.Status == "Applied";
+                    bool backupAvailable = regionalAlreadyApplied;
+                    if (!regionalAlreadyApplied && !backups.TryGetValue(row.DatabaseName, out backupAvailable))
                     {
                         try
                         {
@@ -154,12 +156,14 @@ internal sealed class DiscountRepairService(DiscountRepairStore store, OldTariff
                     }
                     try
                     {
-                        await ApplyItem(connection, run, row.ToDto(), token);
+                        bool completed = await ApplyItem(connection, run, row.ToDto(), token);
+                        hadError |= !completed;
                     }
                     catch (SqlException exception) when (!token.IsCancellationRequested)
                     {
                         logger.LogError(exception, "Discount repair preview {RunId} failed to apply item {ItemId}", id, row.Id);
-                        await SetItemStatus(connection, row.Id, "ApplyError", "DatabaseWriteFailed", null, token);
+                        await SetItemStatus(connection, row.Id, regionalAlreadyApplied ? "Applied" : "ApplyError",
+                            "DatabaseWriteFailed", null, token);
                         hadError = true;
                     }
                 }
@@ -168,34 +172,61 @@ internal sealed class DiscountRepairService(DiscountRepairStore store, OldTariff
             await SetStatus(connection, id, hadError ? "ApplyIncomplete" : "Applied", token);
         });
 
-    private async Task ApplyItem(SqlConnection connection, DiscountRepairRun run, DiscountRepairItem item, CancellationToken token)
+    private async Task<bool> ApplyItem(SqlConnection connection, DiscountRepairRun run, DiscountRepairItem item, CancellationToken token)
     {
         await using SqlTransaction transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, token);
-        Candidate[] candidates = (await GetCandidates(connection, item.DatabaseName, run, item, transaction, token)).ToArray();
-        if (candidates.Length != 1 || !candidates[0].IsUnique || candidates[0].OriginalTotal != item.OriginalTotal)
+        bool regionalAlreadyApplied = item.Status == "Applied";
+        DiscountRepairAmounts? amounts = item.Amounts;
+        decimal? billedAmount;
+
+        if (regionalAlreadyApplied)
         {
-            await transaction.RollbackAsync(token);
-            await SetItemStatus(connection, item.Id, "Changed", "CandidateChanged", null, token);
-            return;
+            billedAmount = amounts is not null && amounts.Total == item.OriginalTotal && item.CalculatedTotal == item.OriginalTotal
+                && await HasBackup(connection, run.Id, item.DatabaseName, transaction, token)
+                ? await GetAppliedRegionalBillAmount(connection, run.Id, item, amounts, transaction, token)
+                : null;
+        }
+        else
+        {
+            Candidate[] candidates = (await GetCandidates(connection, item.DatabaseName, run, item, transaction, token)).ToArray();
+            if (candidates.Length != 1 || !candidates[0].IsUnique || candidates[0].OriginalTotal != item.OriginalTotal)
+            {
+                await transaction.RollbackAsync(token);
+                await SetItemStatus(connection, item.Id, "Changed", "CandidateChanged", null, token);
+                return true;
+            }
+
+            Candidate candidate = candidates[0];
+            DiscountRepairItem recalculated = await Evaluate(connection, item.DatabaseName, candidate, transaction, token);
+            if (recalculated.Status != "Eligible" || recalculated.CalculatedTotal != item.CalculatedTotal || recalculated.Amounts != amounts)
+            {
+                await transaction.RollbackAsync(token);
+                await SetItemStatus(connection, item.Id, "Changed", recalculated.Reason ?? "PreviewChanged", null, token);
+                return true;
+            }
+
+            if (amounts is null || !await WriteAmounts(connection, run.Id, item, amounts, transaction, token))
+            {
+                await transaction.RollbackAsync(token);
+                await SetItemStatus(connection, item.Id, "Changed", "WriteVerificationFailed", null, token);
+                return true;
+            }
+
+            billedAmount = candidate.BilledAmount;
         }
 
-        DiscountRepairItem recalculated = await Evaluate(connection, item.DatabaseName, candidates[0], transaction, token);
-        if (recalculated.Status != "Eligible" || recalculated.CalculatedTotal != item.CalculatedTotal || recalculated.Amounts != item.Amounts)
+        if (amounts is null || billedAmount is null ||
+            !await WriteWarehouseAmounts(connection, item, billedAmount.Value, amounts, transaction, token))
         {
             await transaction.RollbackAsync(token);
-            await SetItemStatus(connection, item.Id, "Changed", recalculated.Reason ?? "PreviewChanged", null, token);
-            return;
-        }
-
-        if (!await WriteAmounts(connection, run.Id, item, recalculated.Amounts!, transaction, token))
-        {
-            await transaction.RollbackAsync(token);
-            await SetItemStatus(connection, item.Id, "Changed", "WriteVerificationFailed", null, token);
-            return;
+            await SetItemStatus(connection, item.Id, regionalAlreadyApplied ? "Applied" : "ApplyError",
+                billedAmount is null ? "WarehouseSourceChanged" : "WarehouseBillConflict", null, token);
+            return false;
         }
 
         await SetItemStatus(connection, item.Id, "Applied", null, transaction, token);
         await transaction.CommitAsync(token);
+        return true;
     }
 
     public Task Restore(Guid id, string? database, CancellationToken token) =>
@@ -249,6 +280,13 @@ internal sealed class DiscountRepairService(DiscountRepairStore store, OldTariff
         {
             await transaction.RollbackAsync(token);
             await SetItemStatus(connection, item.Id, "RestoreConflict", "RestoreDataChanged", null, token);
+            return;
+        }
+
+        if (!await RestoreWarehouseAmounts(connection, item, item.Amounts, transaction, token))
+        {
+            await transaction.RollbackAsync(token);
+            await SetItemStatus(connection, item.Id, "RestoreConflict", "WarehouseRestoreConflict", null, token);
             return;
         }
 

@@ -50,3 +50,31 @@ BEGIN
 
     CREATE INDEX IX_DiscountRepairItem_RunId_Id ON dbo.DiscountRepairItem (RunId, Id);
 END;
+
+IF OBJECT_ID('dbo.DiscountRepairWarehouseBackup', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.DiscountRepairWarehouseBackup
+    (
+        ItemId bigint NOT NULL PRIMARY KEY REFERENCES dbo.DiscountRepairItem(Id),
+        WarehouseBillId bigint NOT NULL,
+        SumItems bigint NOT NULL,
+        ItemOff1 bigint NULL,
+        ItemOff2 bigint NULL,
+        ItemOff3 bigint NULL,
+        ItemOff4 bigint NULL,
+        ItemOff5 bigint NULL,
+        ItemOff6 bigint NULL,
+        ItemOff7 bigint NULL,
+        ItemOff8 bigint NULL,
+        ItemOff9 bigint NULL,
+        ItemOff10 bigint NULL,
+        ItemOff11 bigint NULL,
+        ItemOff12 bigint NULL,
+        ItemOff13 bigint NULL,
+        ItemOff14 bigint NULL,
+        ItemOff15 bigint NULL,
+        ItemOff16 bigint NULL,
+        ItemOff17 bigint NULL,
+        ItemOff18 bigint NULL
+    );
+END;

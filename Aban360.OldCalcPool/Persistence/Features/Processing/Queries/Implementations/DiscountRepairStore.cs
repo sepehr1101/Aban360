@@ -9,7 +9,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementations;
 
-internal sealed class DiscountRepairStore(IConfiguration configuration) : AbstractBaseConnection(configuration)
+internal sealed partial class DiscountRepairStore(IConfiguration configuration) : AbstractBaseConnection(configuration)
 {
     internal sealed record Candidate(int ZoneId, int CustomerNumber, string BillId, string PaymentId, string RegisterDate,
         decimal OriginalTotal, string? PreviousDate, string? CurrentDate, int? PreviousNumber, int? CurrentNumber,
@@ -72,7 +72,13 @@ internal sealed class DiscountRepairStore(IConfiguration configuration) : Abstra
         connection.ExecuteAsync(new CommandDefinition("""
             UPDATE Atlas.dbo.DiscountRepairRun
             SET Status = 'Applying', ApprovedAt = COALESCE(ApprovedAt, SYSUTCDATETIME())
-            WHERE Id = @id AND RequestedBy = @userId AND Status IN ('Ready', 'Applying', 'ApplyIncomplete');
+            WHERE Id = @id AND RequestedBy = @userId
+              AND (Status IN ('Ready', 'Applying', 'ApplyIncomplete') OR (Status = 'Applied' AND EXISTS (
+                  SELECT 1 FROM Atlas.dbo.DiscountRepairItem i
+                  WHERE i.RunId = @id AND i.Status = 'Applied' AND NOT EXISTS (
+                      SELECT 1 FROM Atlas.dbo.DiscountRepairWarehouseBackup s WHERE s.ItemId = i.Id
+                  )
+              )));
             """, new { id, userId }, cancellationToken: token));
 
     internal static async Task LockRun(SqlConnection connection, Guid id, CancellationToken token)
@@ -115,12 +121,14 @@ internal sealed class DiscountRepairStore(IConfiguration configuration) : Abstra
     internal static Task<IEnumerable<ItemRow>> GetItems(SqlConnection connection, Guid id, long after, int take,
         string? database, bool forApply, CancellationToken token, bool forRestore = false) =>
         connection.QueryAsync<ItemRow>(new CommandDefinition("""
-            SELECT TOP (@take) Id, DatabaseName, ZoneId, CustomerNumber, BillId, PaymentId, RegisterDate,
+            SELECT TOP (@take) i.Id, DatabaseName, ZoneId, CustomerNumber, BillId, PaymentId, RegisterDate,
                    OriginalTotal, CalculatedTotal, AmountsJson, Status, Reason
-            FROM Atlas.dbo.DiscountRepairItem
+            FROM Atlas.dbo.DiscountRepairItem i
             WHERE RunId = @id AND Id > @after
               AND (@database IS NULL OR DatabaseName = @database)
-              AND (@forApply = 0 OR Status IN ('Eligible', 'ApplyError'))
+              AND (@forApply = 0 OR Status IN ('Eligible', 'ApplyError') OR (Status = 'Applied' AND NOT EXISTS (
+                  SELECT 1 FROM Atlas.dbo.DiscountRepairWarehouseBackup s WHERE s.ItemId = i.Id
+              )))
               AND (@forRestore = 0 OR Status IN ('Applied', 'RestoreError'))
             ORDER BY Id;
             """, new { id, after, take, database, forApply, forRestore }, cancellationToken: token));
@@ -339,16 +347,7 @@ internal sealed class DiscountRepairStore(IConfiguration configuration) : Abstra
         }, transaction, cancellationToken: token));
     }
 
-    internal static Task<bool> RestoreAmounts(SqlConnection connection, Guid runId, DiscountRepairItem item, DiscountRepairAmounts amounts,
-        SqlTransaction transaction, CancellationToken token)
-    {
-        string schema = RegionalSchema(item.DatabaseName);
-        string backup = BackupTable(item.DatabaseName, runId);
-        string sql = $"""
-            UPDATE k SET ab_baha = s.ab_baha, fas_baha = s.fas_baha, abon_ab = s.abon_ab, abon_fas = s.abon_fas,
-                         shahrdari = s.shahrdari, zaribfasl = s.zaribfasl, bodjeh = s.bodjeh
-            FROM {schema}.kasr_ha k
-            JOIN {backup} s ON {MatchesBackupKey}
+    private static string AppliedRegionalMatch(string schema) => $"""
             WHERE k.town = @ZoneId AND k.radif = @CustomerNumber AND k.sh_ghabs = @BillId AND k.sh_pard = @PaymentId
               AND k.date_bed = @RegisterDate AND k.baha = @OriginalTotal
               AND k.ab_baha = @AbBaha AND k.fas_baha = @FasBaha AND k.abon_ab = @AbonAb AND k.abon_fas = @AbonFas
@@ -370,7 +369,39 @@ internal sealed class DiscountRepairStore(IConfiguration configuration) : Abstra
                   SELECT 1 FROM {schema}.bed_bes b
                   WHERE b.town = k.town AND b.radif = k.radif AND b.sh_ghabs1 = k.sh_ghabs AND b.sh_pard1 = k.sh_pard
                     AND b.date_bed = k.date_bed AND b.del = 0 AND b.operator = 666 AND b.kasr_ha = k.baha
-              );
+              )
+            """;
+
+    internal static Task<decimal?> GetAppliedRegionalBillAmount(SqlConnection connection, Guid runId, DiscountRepairItem item,
+        DiscountRepairAmounts amounts, SqlTransaction transaction, CancellationToken token)
+    {
+        string schema = RegionalSchema(item.DatabaseName);
+        string sql = $"""
+            SELECT b.baha
+            FROM {schema}.kasr_ha k
+            JOIN {BackupTable(item.DatabaseName, runId)} s ON {MatchesBackupKey}
+            JOIN {schema}.bed_bes b ON b.town = k.town AND b.radif = k.radif AND b.sh_ghabs1 = k.sh_ghabs
+                AND b.sh_pard1 = k.sh_pard AND b.date_bed = k.date_bed
+            {AppliedRegionalMatch(schema)};
+            """;
+        return connection.QuerySingleOrDefaultAsync<decimal?>(new CommandDefinition(sql, new
+        {
+            item.Id, item.ZoneId, item.CustomerNumber, item.BillId, item.PaymentId, item.RegisterDate, item.OriginalTotal,
+            amounts.AbBaha, amounts.FasBaha, amounts.AbonAb, amounts.AbonFas, amounts.Shahrdari, amounts.ZaribFasl, amounts.Bodjeh,
+        }, transaction, cancellationToken: token));
+    }
+
+    internal static Task<bool> RestoreAmounts(SqlConnection connection, Guid runId, DiscountRepairItem item, DiscountRepairAmounts amounts,
+        SqlTransaction transaction, CancellationToken token)
+    {
+        string schema = RegionalSchema(item.DatabaseName);
+        string backup = BackupTable(item.DatabaseName, runId);
+        string sql = $"""
+            UPDATE k SET ab_baha = s.ab_baha, fas_baha = s.fas_baha, abon_ab = s.abon_ab, abon_fas = s.abon_fas,
+                         shahrdari = s.shahrdari, zaribfasl = s.zaribfasl, bodjeh = s.bodjeh
+            FROM {schema}.kasr_ha k
+            JOIN {backup} s ON {MatchesBackupKey}
+            {AppliedRegionalMatch(schema)};
             DECLARE @affected int = @@ROWCOUNT;
             SELECT CONVERT(bit, CASE WHEN @affected = 1 AND EXISTS (
                 SELECT 1 FROM {schema}.kasr_ha k
