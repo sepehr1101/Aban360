@@ -26,9 +26,10 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
         public async Task<bool> IsPositiveConsumption(int returnCauseId)
         {
             const string query = """
-                SELECT IsPositiveConsumption
-                FROM [Db70].dbo.ReturnCause
-                WHERE Id = @returnCauseId
+                SELECT TOP (1) HasConsumption
+                FROM [Db70].dbo.BillReturnCause
+                WHERE Code = @returnCauseId AND RemoveDateTime IS NULL
+                ORDER BY Id DESC
                 """;
             using System.Data.IDbConnection connection = _sqlReportConnection;
             bool? isPositiveConsumption = await connection.QuerySingleOrDefaultAsync<bool?>(query, new { returnCauseId });
@@ -73,7 +74,11 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
+<<<<<<< HEAD
                         HasConsumption
+=======
+                        HasConsumption AS IsPositiveConsumption
+>>>>>>> c068fc72926bedd2fa0a14e31a812819b6bcac4b
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND    
@@ -88,7 +93,11 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
+<<<<<<< HEAD
                         HasConsumption
+=======
+                        HasConsumption AS IsPositiveConsumption
+>>>>>>> c068fc72926bedd2fa0a14e31a812819b6bcac4b
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND
@@ -103,7 +112,11 @@ namespace Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Implementations
                         IsInList,
                         IsLastMeterValid,
                         IsPartial,
+<<<<<<< HEAD
                         HasConsumption
+=======
+                        HasConsumption AS IsPositiveConsumption
+>>>>>>> c068fc72926bedd2fa0a14e31a812819b6bcac4b
                     From [Db70].dbo.BillReturnCause
                     Where 
                         RemoveDateTime IS NULL AND

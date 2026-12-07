@@ -2,11 +2,21 @@ using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
 using Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Contracts;
 using Aban360.OldCalcPool.Domain.Constants;
+using Aban360.OldCalcPool.Domain.Features.Db70.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries;
 using Xunit;
 
 public sealed class PartialReturnConsumptionTests
 {
+    [Fact]
+    public void ReturnCauseCrudAcceptsExplicitFlagAndPreservesLegacyUpdateBehavior()
+    {
+        Assert.True(System.Text.Json.JsonSerializer.Deserialize<BillReturnCauseCreateDto>("{}")!.IsPositiveConsumption);
+        Assert.Null(System.Text.Json.JsonSerializer.Deserialize<BillReturnCauseUpdateDto>("{}")!.IsPositiveConsumption);
+        Assert.False(System.Text.Json.JsonSerializer.Deserialize<BillReturnCauseUpdateDto>(
+            """{"IsPositiveConsumption":false}""")!.IsPositiveConsumption);
+    }
+
     [Theory]
     [InlineData(true, 0)]
     [InlineData(false, 20)]

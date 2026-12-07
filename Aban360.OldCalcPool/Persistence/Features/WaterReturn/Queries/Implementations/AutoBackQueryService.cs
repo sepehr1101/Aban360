@@ -261,8 +261,12 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Queries.Implement
                     		ON a.cod_enshab=t41.C0
                     	Join [Db70].dbo.T5 t5
                     		ON a.enshab=t5.C0
-                    	Join [Db70].dbo.ReturnCause r
-                    		ON a.elat=r.Id
+                        OUTER APPLY (
+                            SELECT TOP (1) cause.Title
+                            FROM [Db70].dbo.BillReturnCause cause
+                            WHERE cause.Code = a.elat
+                            ORDER BY CASE WHEN cause.RemoveDateTime IS NULL THEN 0 ELSE 1 END, cause.Id DESC
+                        ) r
                     	Where 
                             a.IsConfirmed=0 AND 
                             a.Town=@zoneId AND 
@@ -316,8 +320,12 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Queries.Implement
                     		ON a.cod_enshab=t41.C0
                     	Join [Db70].dbo.T5 t5
                     		ON a.enshab=t5.C0
-                    	Join [Db70].dbo.ReturnCause r
-                    		ON a.elat=r.Id
+                        OUTER APPLY (
+                            SELECT TOP (1) cause.Title
+                            FROM [Db70].dbo.BillReturnCause cause
+                            WHERE cause.Code = a.elat
+                            ORDER BY CASE WHEN cause.RemoveDateTime IS NULL THEN 0 ELSE 1 END, cause.Id DESC
+                        ) r
                     	Where 
 							a.IsConfirmed=0 AND 
 							a.Town=@ZoneId AND 
