@@ -176,7 +176,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         }
         private async Task BillsValidate(RepairGetDto repairInfo)
         {
-            ZoneCustomerToDateDto zoneCustomerDateInfo = new((int)repairInfo.Town, (int)repairInfo.Radif, repairInfo.TodayDate);
+            ZoneCustomerToDateDto zoneCustomerDateInfo = new((int)repairInfo.Town, (int)repairInfo.Radif, repairInfo.DateBed);
             string dbName = GetDbName((int)repairInfo.Town);
             int billsCountAfterCurrentDate = await _bedBesQueryService.GetAfterDate(zoneCustomerDateInfo, dbName);
             if (billsCountAfterCurrentDate > 0)

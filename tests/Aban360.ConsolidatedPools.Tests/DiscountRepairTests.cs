@@ -2,9 +2,11 @@ using System.Data;
 using Aban360.OldCalcPool.Application.Features.Processing.Services;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output;
+using Aban360.OldCalcPool.Persistence.Extensions;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementations;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementations.DiscountRepairStore;
 
@@ -12,6 +14,13 @@ internal static class DiscountRepairTests
 {
     internal static void Run()
     {
+        ServiceCollection services = new();
+        services.AddOldCalcPoolPersistenceInjections();
+        Assert.DoesNotContain(services, descriptor =>
+            descriptor.ImplementationType?.DeclaringType == typeof(DiscountRepairStore));
+        Assert.Equal(ServiceLifetime.Scoped, Assert.Single(services,
+            descriptor => descriptor.ServiceType == typeof(DiscountRepairStore)).Lifetime);
+
         DiscountRepairItem item = new(0, "131420", 131420, 10, "111", "222", "1405/04/12", 100, null, null, "Skipped", null);
         AbBahaCalculationDetails original = new()
         {
