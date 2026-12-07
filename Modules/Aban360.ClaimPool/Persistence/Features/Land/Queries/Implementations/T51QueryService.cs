@@ -1,4 +1,5 @@
-﻿using Aban360.ClaimPool.Persistence.Constants.Literals;
+﻿using Aban360.ClaimPool.Domain.Constants;
+using Aban360.ClaimPool.Persistence.Constants.Literals;
 using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Dapper;
@@ -42,6 +43,16 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Queries.Implementations
             string? result = await _sqlReportConnection.QueryFirstOrDefaultAsync<string>(query, new { id });
             return result;
         }
+        public async Task<SewageStateEnum> GetSewageState(int zoneId, bool hasException)
+        {
+            string query = GetSewageStateByIdQuery();
+            SewageStateEnum? result = await _sqlReportConnection.QueryFirstOrDefaultAsync<SewageStateEnum>(query, new { zoneId });
+            if (result is null && hasException)
+            {
+                throw new InvalidDataException(ExceptionLiterals.InvalidZoneTitle);
+            }
+            return result.Value;
+        }
 
         private string GetQuery()
         {
@@ -69,6 +80,12 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Queries.Implementations
         private string GetAddressByIdQuery()
         {
             return @"Select ZoneAddress Address
+                    From [Db70].dbo.T51
+                    Where C0=@id";
+        }
+        private string GetSewageStateByIdQuery()
+        {
+            return @"Select SewageState
                     From [Db70].dbo.T51
                     Where C0=@id";
         }

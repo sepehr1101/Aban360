@@ -4,6 +4,7 @@ using Aban360.CalculationPool.Domain.Features.Sale.Dto.Input;
 using Aban360.CalculationPool.Domain.Features.Sale.Dto.Output;
 using Aban360.CalculationPool.Persistence.Features.Sale.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
+using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
@@ -22,6 +23,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
         private readonly IOfferingQueryService _offeringQueryService;
         private readonly ITable3QueryService _table3QueryService;
         private readonly IZoneAddHoc _zoneAddHoc;
+        private readonly IT51QueryService _zoneQueryService;
         private readonly IValidator<AfterSaleInputDto> _validator;
         private static string _title = "پس از فروش";
         private static string _article2Title = "تبصره 2";
@@ -35,6 +37,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
             IOfferingQueryService offeringQueryService,
             ITable3QueryService table3QueryService,
             IZoneAddHoc zoneAddHoc,
+            IT51QueryService zoneQueryService,
             IValidator<AfterSaleInputDto> validator)
         {
             _saleGetHandler = saleGetHandler;
@@ -51,6 +54,9 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
 
             _zoneAddHoc = zoneAddHoc;
             _zoneAddHoc.NotNull(nameof(zoneAddHoc));
+
+            _zoneQueryService = zoneQueryService;
+            _zoneQueryService.NotNull(nameof(zoneQueryService));
 
             _validator = validator;
             _validator.NotNull(nameof(validator));
@@ -139,11 +145,12 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
         private async Task Validate(AfterSaleInputDto input, CancellationToken cancellationToken)
         {
             await InputValidate(input, cancellationToken);
-            OfferingValidate(input);
+            await OfferingValidate(input);
         }
-        private void OfferingValidate(AfterSaleInputDto input)
+        private async Task OfferingValidate(AfterSaleInputDto input)
         {
             int[] domesticUsageWithoutContractual = { 1, 34 };
+
             IEnumerable<CompanyServiceEnum> afterSaleCompanySelected = GetAfterSaleCompanyServiceSelected(input.CompanyServiceIds);
             if (input.PreviousData.WaterDiameterId != input.CurrentData.WaterDiameterId && !afterSaleCompanySelected.Contains(CompanyServiceEnum.IsTaqirQotrEnsheab))
             {
@@ -239,8 +246,9 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
         }
         private async Task<(SaleDataOutputDto, SaleDataOutputDto, SaleDataOutputDto)> GetSewageArticle2(int zoneId, long amount)
         {
-            bool hasArticle11 = await _zoneAddHoc.GetArticle2(zoneId);
-            long article11Amount = hasArticle11 ? (long)(amount * 0.1f) : 0;
+            SewageStateEnum sewageStateInfo = await _zoneQueryService.GetSewageState(zoneId, true);
+            bool hasSewage = sewageStateInfo == SewageStateEnum.None ? false : true;
+            long article11Amount = hasSewage ? (long)(amount * 0.1f) : 0;
 
             SaleDataOutputDto previousArticle11 = new(79, _article2Title, 0, 0, 0);
             SaleDataOutputDto currentArticle11 = new(79, _article2Title, 0, 0, 0);
