@@ -57,18 +57,18 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
     private readonly IT15QueryService _discountTypeQueryService;
     private readonly IMoshtrakService _moshtrakService;
     private readonly IT51QueryService _zoneQueryService;
-    private static int _saleServiceId = 1;
-    private static int _afterSaleServiceId = 2;
+    private static int _saleServiceId = ReportLiterals.SaleRequestTypeId;
+    private static int _afterSaleServiceId = ReportLiterals.AfterSaleRequestTypeId;
     private static int _kartTypeId = 2;
     private static int _intervalDueDate = 30;
-    private static string _insertBy = "Aban";
+    private static string _insertBy = ReportLiterals.RayabPersian;
     private static int _operator = ReportLiterals.RayabOperator;
     public async Task<ReportOutput<SaleAndAfterSaleHeaderOutputDto, SaleAndAfterSaleDataOutputDto>> CalculationRequestAsync(int trackNumber, int userCode, CancellationToken cancellationToken)
     {
         //validation ->todo: whitch status enable?  
         TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(trackNumber);
         MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, trackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
-        await SewageStateValdiate(moshtrakInfo);
+        await SewageStateValdiate(moshtrakInfo, trackingInfo.ServiceGroupId);
 
         if (trackingInfo.ServiceGroupId == _saleServiceId)
         {
@@ -86,12 +86,15 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
         throw new InvalidTrackingException(ExceptionLiterals.InvalidCalculation);
     }
 
-    private async Task SewageStateValdiate(MoshtrakOutputDto moshtrakInfo)
+    private async Task SewageStateValdiate(MoshtrakOutputDto moshtrakInfo, int requestTypeId)
     {
         SewageStateEnum sewageState = await _zoneQueryService.GetSewageState(moshtrakInfo.ZoneId, true);
-        if (sewageState == SewageStateEnum.Must && !moshtrakInfo.HasEnsheabFazelab)
+        if (requestTypeId == _saleServiceId)
         {
-            throw new AfterSaleException(ExceptionLiterals.MustSelectSewageOffering);
+            if (sewageState == SewageStateEnum.Must && !moshtrakInfo.HasEnsheabFazelab)
+            {
+                throw new AfterSaleException(ExceptionLiterals.MustSelectSewageOffering);
+            }
         }
         if (sewageState == SewageStateEnum.None && moshtrakInfo.HasEnsheabFazelab)
         {
@@ -144,6 +147,10 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             DomesticUnit = previousMoshtrakInfo.DomesticUnit,
             CommertialUnit = previousMoshtrakInfo.CommercialUnit,
             OtherUnit = previousMoshtrakInfo.OtherUnit,
+            SewageContractualCapacity = 0,
+            SewageDomesticUnit = 0,
+            SewageCommertialUnit = 0,
+            SewageOtherUnit = 0,
             IsSewageDiscount = moshtrakInfo.HasAdamTakhfifFazelab,
             IsWaterDiscount = moshtrakInfo.HasAdamTakhfifAb,
             DiscountCount = 0, //todo,
@@ -159,6 +166,10 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             DomesticUnit = moshtrakInfo.DomesticUnit,
             CommertialUnit = moshtrakInfo.CommercialUnit,
             OtherUnit = moshtrakInfo.OtherUnit,
+            SewageContractualCapacity = moshtrakInfo.SewageContractualCapacity,
+            SewageDomesticUnit = moshtrakInfo.SewageDomesticUnit,
+            SewageCommertialUnit = moshtrakInfo.SewageCommercialUnit,
+            SewageOtherUnit = moshtrakInfo.SewageOtherUnit,
             IsSewageDiscount = moshtrakInfo.HasAdamTakhfifFazelab,
             IsWaterDiscount = moshtrakInfo.HasAdamTakhfifAb,
             DiscountCount = moshtrakInfo.DiscountCount,
@@ -352,7 +363,7 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             DueDateJalali = DateTime.Now.AddDays(_intervalDueDate).ToShortPersianDateString(),
             InsertBy = _insertBy,
             BillId = billId ?? string.Empty, //todo:remove
-            PaymentId = TransactionIdGenerator.GeneratePaymentId(header.FinalAmount, billId, $"{CommonLiterals.BranchPayIdUniqueCode}00")
+            PaymentId = header.FinalAmount < 0 ? string.Empty : TransactionIdGenerator.GeneratePaymentId(header.FinalAmount, billId, $"{CommonLiterals.BranchPayIdUniqueCode}00")
         };
     }
 }

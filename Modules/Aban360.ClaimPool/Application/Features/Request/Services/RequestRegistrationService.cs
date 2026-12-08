@@ -5,6 +5,7 @@ using Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
+using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.ClaimPool.Persistence.Features.Request.Commands.Contracts;
 using Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementations;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
@@ -18,6 +19,7 @@ using Aban360.Common.Timing;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;
 using FluentValidation;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using System.Data;
@@ -26,8 +28,8 @@ using System.Threading.Tasks;
 namespace Aban360.ClaimPool.Application.Features.Request.Services;
 public interface IRequestRegistrationService
 {
-    Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto? , Guid)> CreateNewBranchAsync(RequestNewBranchInputDto inputDto, int userName, CancellationToken cancellationToken);
-    Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto? , Guid)> CreateAfterSaleAsync(RequestAfterSaleInputDto input, int userName, CancellationToken cancellationToken);
+    Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto?, Guid)> CreateNewBranchAsync(RequestNewBranchInputDto inputDto, int userName, CancellationToken cancellationToken);
+    Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto?, Guid)> CreateAfterSaleAsync(RequestAfterSaleInputDto input, int userName, CancellationToken cancellationToken);
     Task<TrackingDuplicateValidationOutputDto> ValidateDuplicateAsync(TrackingDuplicateValidationInputDto inputDto, CancellationToken cancellationToken);
 }
 
@@ -39,20 +41,21 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
     private readonly IExaminationScheduleQueryService _examinationScheduleQueryService;
     private readonly IExaminationQueryService _examinationQueryService;
     private readonly IMoshtrakService _moshtrakService;
+    private readonly IT51QueryService _zoneQueryService;
     private readonly IValidator<RequestNewBranchInputDto> _validator;
     static string _insertWayTitle = ReportLiterals.RayabPersian;
     static int _setAssessmentTimeStatusId = (int)TrackingStatusEnum.SetAssessmentTime;
     static int _firstStepStatusId = (int)TrackingStatusEnum.RequestRegistered;
-    static int saleRequestTypeId = ReportLiterals.SaleRequestTypeId;
+    static int _saleRequestTypeId = ReportLiterals.SaleRequestTypeId;
+    static int _afterSaleRequesTypeId = ReportLiterals.AfterSaleRequestTypeId;
     static int _requestOrigin = 12;
     private readonly IValidator<RequestAfterSaleInputDto> _createAfterSaleValidator;
     static string _createAfterSaleInsertWayTitle = ReportLiterals.RayabPersian;
-    static int _afterSaleRequestServiceId = ReportLiterals.AfterSaleRequestTypeId;
     static int _createAfterSaleSetAssessmentTimeStatusId = (int)TrackingStatusEnum.SetAssessmentTime;
     static int _createAfterSaleFirstStepStatusId = (int)TrackingStatusEnum.RequestRegistered;
     static int _createAfterSaleRequestOrigin = 12;
     private readonly ITrackingQueryService _trackingQueryService;
-    public RequestRegistrationService(IHttpContextAccessor contextAccessor, ICommonMemberQueryService commonMemberQueryService, IMoshtrakQueryService moshtrakQueryService, IExaminationScheduleQueryService examinationScheduleQueryService, IExaminationQueryService examinationQueryService, IMoshtrakService moshtrakService, IValidator<RequestNewBranchInputDto> validator, IConfiguration configuration, IValidator<RequestAfterSaleInputDto> createAfterSaleValidator, ITrackingQueryService trackingQueryService) : base(configuration)
+    public RequestRegistrationService(IHttpContextAccessor contextAccessor, ICommonMemberQueryService commonMemberQueryService, IMoshtrakQueryService moshtrakQueryService, IExaminationScheduleQueryService examinationScheduleQueryService, IExaminationQueryService examinationQueryService, IMoshtrakService moshtrakService, IValidator<RequestNewBranchInputDto> validator, IConfiguration configuration, IValidator<RequestAfterSaleInputDto> createAfterSaleValidator, IT51QueryService zoneQueryService, ITrackingQueryService trackingQueryService) : base(configuration)
     {
         _contextAccessor = contextAccessor;
         _contextAccessor.NotNull(nameof(contextAccessor));
@@ -72,9 +75,11 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
         _createAfterSaleValidator.NotNull(nameof(createAfterSaleValidator));
         _trackingQueryService = trackingQueryService;
         _trackingQueryService.NotNull(nameof(trackingQueryService));
+        _zoneQueryService = zoneQueryService;
+        _zoneQueryService.NotNull(nameof(zoneQueryService));
     }
 
-    public async Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto? , Guid)> CreateNewBranchAsync(RequestNewBranchInputDto inputDto, int userName, CancellationToken cancellationToken)
+    public async Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto?, Guid)> CreateNewBranchAsync(RequestNewBranchInputDto inputDto, int userName, CancellationToken cancellationToken)
     {
         await CreateNewBranchValidate(inputDto, cancellationToken);
         MemberInfoGetDto? neighbourMemeberInfo = null;
@@ -88,8 +93,9 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
             }
         }
 
-        var(assessmentCode, assessmentDateJalali) = await CreateNewBranchGetAssessmentDateTime(neighbourMemeberInfo);
-        var(moshtrakCreateDto, assessmentInsertDto, trackId) = await CreateNewBranchExecSql(inputDto, userName, assessmentDateJalali, assessmentCode);
+        await SelectedServiceValidate(inputDto.SelectedServices, inputDto.ZoneId, _saleRequestTypeId);
+        var (assessmentCode, assessmentDateJalali) = await CreateNewBranchGetAssessmentDateTime(neighbourMemeberInfo);
+        var (moshtrakCreateDto, assessmentInsertDto, trackId) = await CreateNewBranchExecSql(inputDto, userName, assessmentDateJalali, assessmentCode);
         SetAssessmentTimeDataOutputDto? assessmentTimeDto = assessmentInsertDto is not null ? await CreateNewBranchGetAssessmentTimeOutputDto(moshtrakCreateDto, neighbourMemeberInfo, assessmentInsertDto, trackId) : null;
         return (moshtrakCreateDto, assessmentTimeDto, trackId);
     }
@@ -111,7 +117,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
         return new MoshtrakCreateDto()
         {
             TrackNumber = trackNumber,
-            ServiceGroupId = saleRequestTypeId,
+            ServiceGroupId = _saleRequestTypeId,
             StringTrackNumber = trackNumber.ToString().PadLeft(11, '0'),
             BillId = string.Empty,
             CustomerNumber = 0,
@@ -208,7 +214,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
 
     private async Task CreateNewBranchSelectedServiceValidate(MoshtrakServiceDto serviceSelected)
     {
-        ICollection<int> selectedItems = await _moshtrakService.GetServicesSelected(serviceSelected, saleRequestTypeId);
+        ICollection<int> selectedItems = await _moshtrakService.GetServicesSelected(serviceSelected, _saleRequestTypeId);
         if (!selectedItems.Any())
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidZeroServiceSelected);
@@ -222,7 +228,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
             TrackNumber = trackNumber,
             ZoneId = zoneId,
             BillId = null,
-            ServiceGroupId = saleRequestTypeId,
+            ServiceGroupId = _saleRequestTypeId,
             StatusId = _firstStepStatusId,
             InsertByUserId = userName,
             Description = inputDto.Description,
@@ -232,7 +238,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
         };
     }
 
-    private async Task<(MoshtrakCreateDto, AssessmentInsertDto? , Guid)> CreateNewBranchExecSql(RequestNewBranchInputDto inputDto, int userName, string assessmentDateJalali, int assessmentCode)
+    private async Task<(MoshtrakCreateDto, AssessmentInsertDto?, Guid)> CreateNewBranchExecSql(RequestNewBranchInputDto inputDto, int userName, string assessmentDateJalali, int assessmentCode)
     {
         MoshtrakCreateDto moshtrakInsertDto;
         AssessmentInsertDto? assessmentInsert = null;
@@ -373,12 +379,13 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
         };
     }
 
-    public async Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto? , Guid)> CreateAfterSaleAsync(RequestAfterSaleInputDto input, int userName, CancellationToken cancellationToken)
+    public async Task<(MoshtrakCreateDto, SetAssessmentTimeDataOutputDto?, Guid)> CreateAfterSaleAsync(RequestAfterSaleInputDto input, int userName, CancellationToken cancellationToken)
     {
         await CreateAfterSaleInputValidate(input, cancellationToken);
         MemberInfoGetDto memberInfo = await CreateAfterSaleOpenRequestValidate(input);
-        var(assessmentCode, assessmentDateJalali) = await CreateAfterSaleGetAssessmentDateTime(memberInfo);
-        var(moshtrakCreateDto, assessmentTimeInsertDto, trackId) = await CreateAfterSaleExecSql(input, memberInfo, userName, assessmentCode, assessmentDateJalali);
+        await SelectedServiceValidate(input.SelectedServices, memberInfo.ZoneId, _afterSaleRequesTypeId);
+        var (assessmentCode, assessmentDateJalali) = await CreateAfterSaleGetAssessmentDateTime(memberInfo);
+        var (moshtrakCreateDto, assessmentTimeInsertDto, trackId) = await CreateAfterSaleExecSql(input, memberInfo, userName, assessmentCode, assessmentDateJalali);
         SetAssessmentTimeDataOutputDto? assessmentTimeDto = assessmentTimeInsertDto is not null ? await CreateAfterSaleGetAssessmentTimeOutputDto(moshtrakCreateDto, assessmentTimeInsertDto, trackId) : null;
         return (moshtrakCreateDto, assessmentTimeDto, trackId);
     }
@@ -401,7 +408,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
         return memberInfo;
     }
 
-    private async Task<(MoshtrakCreateDto, AssessmentInsertDto? , Guid)> CreateAfterSaleExecSql(RequestAfterSaleInputDto input, MemberInfoGetDto memberInfo, int userName, int assessmentCode, string assessmentDateJalali)
+    private async Task<(MoshtrakCreateDto, AssessmentInsertDto?, Guid)> CreateAfterSaleExecSql(RequestAfterSaleInputDto input, MemberInfoGetDto memberInfo, int userName, int assessmentCode, string assessmentDateJalali)
     {
         MoshtrakCreateDto moshtrakInsertDto;
         AssessmentInsertDto? assessmentInsert = null;
@@ -480,7 +487,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
         return new MoshtrakCreateDto()
         {
             TrackNumber = trackNumber,
-            ServiceGroupId = _afterSaleRequestServiceId,
+            ServiceGroupId = _afterSaleRequesTypeId,
             StringTrackNumber = trackNumber.ToString().PadLeft(11, '0'),
             BillId = memberInfo.BillId,
             CustomerNumber = memberInfo.CustomerNumber,
@@ -577,7 +584,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
 
     private async Task CreateAfterSaleSelectedServiceValidate(MoshtrakServiceDto serviceSelected)
     {
-        ICollection<int> selectedItems = await _moshtrakService.GetServicesSelected(serviceSelected, _afterSaleRequestServiceId);
+        ICollection<int> selectedItems = await _moshtrakService.GetServicesSelected(serviceSelected, _afterSaleRequesTypeId);
         if (!selectedItems.Any())
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidZeroServiceSelected);
@@ -591,7 +598,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
             TrackNumber = trackNumber,
             ZoneId = memberInfo.ZoneId,
             BillId = memberInfo.BillId,
-            ServiceGroupId = _afterSaleRequestServiceId,
+            ServiceGroupId = _afterSaleRequesTypeId,
             StatusId = _createAfterSaleFirstStepStatusId,
             InsertByUserId = userName,
             Description = inputDto.Description,
@@ -666,7 +673,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
 
     public async Task<TrackingDuplicateValidationOutputDto> ValidateDuplicateAsync(TrackingDuplicateValidationInputDto inputDto, CancellationToken cancellationToken)
     {
-        var(moshtrakSearch, moshtrakSearchType, regionAndZoneInfo) = await ValidateDuplicateGetMoshtrakDto(inputDto);
+        var (moshtrakSearch, moshtrakSearchType, regionAndZoneInfo) = await ValidateDuplicateGetMoshtrakDto(inputDto);
         MoshtrakOutputDto? moshtrakInfo = moshtrakSearch is not null ? (await _moshtrakQueryService.GetValid(moshtrakSearch, moshtrakSearchType, false)).OrderBy(m => m.IsRegistered).ThenByDescending(m => m.RequestDateJalali).FirstOrDefault() : null;
         TrackingOutputDto? latestTrackingInfo = await _trackingQueryService.GetLatest(moshtrakInfo?.TrackNumber ?? 0, false);
         TrackingOutputDto? firstTrackingInfo = await _trackingQueryService.GetFirstStep(moshtrakInfo?.TrackNumber ?? 0, false);
@@ -681,7 +688,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
         return ValidateDuplicateGetResultDto(inputDto, serviceSelected, moshtrakInfo, latestTrackingInfo, firstTrackingInfo, requestOrigin, regionAndZoneInfo);
     }
 
-    private async Task<(MoshtrakGetDto? , MoshtrakSearchTypeEnum, RegionAndZoneGetDto? )> ValidateDuplicateGetMoshtrakDto(TrackingDuplicateValidationInputDto inputDto)
+    private async Task<(MoshtrakGetDto?, MoshtrakSearchTypeEnum, RegionAndZoneGetDto?)> ValidateDuplicateGetMoshtrakDto(TrackingDuplicateValidationInputDto inputDto)
     {
         RegionAndZoneGetDto? regionAndZoneInfo = null;
         MoshtrakGetDto? moshtrakSearch = null;
@@ -797,5 +804,23 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
             RequestOrigin = requestOrigin?.Title ?? string.Empty,
             ServiceSelected = serviceSelected
         };
+    }
+
+    private async Task SelectedServiceValidate(ICollection<int> selectedServices, int zoneId, int requestTypeId)
+    {
+        MoshtrakServiceDto serviceSelected = _moshtrakService.GetServicesSelected(selectedServices);
+        SewageStateEnum sewageState = await _zoneQueryService.GetSewageState(zoneId, true);
+
+        if (requestTypeId == _saleRequestTypeId)
+        {
+            if (sewageState == SewageStateEnum.Must && !serviceSelected.HasEnsheabFazelab)
+            {
+                throw new AfterSaleException(ExceptionLiterals.MustSelectSewageOffering);
+            }
+        }
+        if (sewageState == SewageStateEnum.None && serviceSelected.HasEnsheabFazelab)
+        {
+            throw new AfterSaleException(ExceptionLiterals.NoSelectSewageOffering);
+        }
     }
 }
