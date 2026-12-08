@@ -75,7 +75,7 @@ app.UseAuthorization();
 
 
 app.AddHangfireDashboard(configuration);
-configuration.AddCronjobs();
+//configuration.AddCronjobs();
 app.MapHub<NotifyHub>("/v1/notify-hub", options =>
     options.CloseOnAuthenticationExpiration = configuration.GetValue<bool>("SignalR:CloseOnAuthenticationExpiration"));
 

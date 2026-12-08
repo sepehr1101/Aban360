@@ -63,13 +63,9 @@ public sealed class DiscountRepairController(IDiscountRepairService repair, IBac
         {
             return NotFound();
         }
-        if (run.Status == "Applied")
-        {
-            return Ok(new { runId, run.Status });
-        }
         if (!await repair.Approve(runId, CurrentUser.UserId, token))
         {
-            return Conflict(new { runId, run.Status });
+            return run.Status == "Applied" ? Ok(new { runId, run.Status }) : Conflict(new { runId, run.Status });
         }
         jobs.Enqueue<IDiscountRepairService>(job => job.Apply(runId, CancellationToken.None));
         return Accepted(new { runId });
