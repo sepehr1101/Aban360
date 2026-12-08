@@ -10,6 +10,7 @@ namespace BeforeServiceOperations19.Aban360.ClaimPool.Application.Features.Reque
         {
             var kitCodeDictionary = new List<NumericDictionary>()
             {
+                new NumericDictionary(0, "ندارد"),
                 new NumericDictionary(1, "بسته لوازم انشعاب قطر 1/2 اینچ دارای کنتور مولتی جت خشک (محفظه زمینی)"),
                 new NumericDictionary(2, "بسته لوازم انشعاب قطر 3/4 اینچ دارای کنتور مولتی جت خشک (محفظه زمینی)"),
                 new NumericDictionary(3, "بسته لوازم انشعاب قطر 1 اینچ دارای کنتور مولتی جت خشک (محفظه زمینی)"),

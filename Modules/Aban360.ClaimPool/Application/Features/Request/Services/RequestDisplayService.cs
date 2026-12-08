@@ -541,6 +541,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         {
             var kitCodeDictionary = new List<NumericDictionary>()
             {
+                new NumericDictionary(0, "ندارد"),
                 new NumericDictionary(1, "بسته لوازم انشعاب قطر 1/2 اینچ دارای کنتور مولتی جت خشک (محفظه زمینی)"),
                 new NumericDictionary(2, "بسته لوازم انشعاب قطر 3/4 اینچ دارای کنتور مولتی جت خشک (محفظه زمینی)"),
                 new NumericDictionary(3, "بسته لوازم انشعاب قطر 1 اینچ دارای کنتور مولتی جت خشک (محفظه زمینی)"),
@@ -564,7 +565,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
 
         public IEnumerable<StringDictionary> ReadingBlockListGetAsync(CancellationToken cancellationToken)
         {
-            return[new StringDictionary("ندارد", "ندارد"), new StringDictionary("A", "A"), new StringDictionary("B", "B"), new StringDictionary("C", "C"), new StringDictionary("D", "D"), new StringDictionary("E", "E"), new StringDictionary("F", "F"), new StringDictionary("G", "G"), new StringDictionary("H", "H"), new StringDictionary("I", "I"), new StringDictionary("J", "J"), new StringDictionary("K", "K"), new StringDictionary("L", "L"), new StringDictionary("M", "M"), new StringDictionary("N", "N")];
+            return [new StringDictionary("ندارد", "ندارد"), new StringDictionary("A", "A"), new StringDictionary("B", "B"), new StringDictionary("C", "C"), new StringDictionary("D", "D"), new StringDictionary("E", "E"), new StringDictionary("F", "F"), new StringDictionary("G", "G"), new StringDictionary("H", "H"), new StringDictionary("I", "I"), new StringDictionary("J", "J"), new StringDictionary("K", "K"), new StringDictionary("L", "L"), new StringDictionary("M", "M"), new StringDictionary("N", "N")];
         }
 
         public async Task<ToCalculationConfirmGetDto> ToCalulationConfirmAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
@@ -634,6 +635,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                 IsNonPermanent = moshtrakInfo.IsNonPermanent,
                 BlockId = moshtrakInfo.BlockId,
                 BrokerId = moshtrakInfo.BrokerId,
+                KitId = moshtrakInfo.KitId,
                 ServiceGroupTitle = trackingInfo.ServiceGroupTitle,
                 ServiceGroupId = trackingInfo.ServiceGroupId,
                 AssessmentCode = assessmentInfo?.AssessmentCode ?? null,
