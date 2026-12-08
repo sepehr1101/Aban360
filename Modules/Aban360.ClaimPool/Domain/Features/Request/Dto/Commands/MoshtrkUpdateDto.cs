@@ -40,6 +40,10 @@ namespace Aban360.ClaimPool.Domain.Features.Request.Dto.Commands
         public int CommertialUnit { get; set; }
         public int DomesticUnit { get; set; }
         public int OtherUnit { get; set; }
+        public int SewageOtherUnit { get; set; }
+        public int SewageDomesticUnit { get; set; }
+        public int SewageCommercialUnit { get; set; }
+        public int SewageContractualCapacity { get; set; }
         public int DiscountCount { get; set; }
         public string NationalCode { get; set; }
         public string FatherName { get; set; }

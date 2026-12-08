@@ -14,6 +14,10 @@
         public int DomesticUnit { get; set; }
         public int CommertialUnit { get; set; }
         public int OtherUnit { get; set; }
+        public int SewageContractualCapacity { get; set; }
+        public int SewageDomesticUnit { get; set; }
+        public int SewageCommertialUnit { get; set; }
+        public int SewageOtherUnit { get; set; }
 
         public int? DiscountTypeId { get; set; }
         public int? DiscountCount { get; set; }

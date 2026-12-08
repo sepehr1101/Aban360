@@ -322,6 +322,8 @@
         public static string InvalidTwoDiscount => "قابلیت اعمال تخفیف همزمان برای اطلاعات قبلی و فعلی وجود ندارد. ";
         public static string InvalidDiscountCount => "تعداد تخفیف را وارد کنید";
         public static string NotFoundOfferingId => "شناسه خدمت یافت نشد.";
+        public static string NoSelectSewageOffering => "ناحیه جاری زیرساخت فاضلاب ندارد(خدمت فاضلاب را حذف کنید.)";
+        public static string MustSelectSewageOffering => "انتخاب خدمت فاضلاب برای ناحیه جاری اجباری است.";
 
         //Tracking
         public static string NotFoundMoshtrak => "اطلاعات مشترک یافت نشد.";
