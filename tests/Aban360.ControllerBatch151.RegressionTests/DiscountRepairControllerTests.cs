@@ -53,7 +53,8 @@ public sealed class DiscountRepairControllerTests
     [Theory]
     [InlineData(null, false, 404, 0)]
     [InlineData("Pending", false, 409, 1)]
-    [InlineData("Applied", false, 200, 0)]
+    [InlineData("Applied", false, 200, 1)]
+    [InlineData("Applied", true, 202, 1)]
     [InlineData("Ready", true, 202, 1)]
     public async Task ApplyEnqueuesOnlyAfterApproval(string? status, bool approved, int statusCode, int approvalCalls)
     {

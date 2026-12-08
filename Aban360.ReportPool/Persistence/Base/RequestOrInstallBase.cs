@@ -49,7 +49,7 @@ namespace Aban360.ReportPool.Persistence.Base
                     	c.BillId,
                     	c.BranchType AS UseStateTitle,
                     	c.ContractCapacity AS ContractualCapacity,
-                        c.Mobile,
+                        c.MobileNo Mobile,
                         c.PhoneNo,
                     	c.{queryParams.RequestField} AS RequestDate,
                     	c.{queryParams.InstallField} AS InstallationDate,

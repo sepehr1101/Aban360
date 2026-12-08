@@ -6,12 +6,16 @@ using Aban360.OldCalcPool.Persistence.Extensions;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementations;
 using Dapper;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 using static Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementations.DiscountRepairStore;
 
 internal static class DiscountRepairTests
 {
+    private static readonly long[] ExpectedWarehouseAmounts = [40, 25, 10, 5, 3, 0, 0, 0, 0, 5, 5, 0, 0, 0, 0, 5, 0, 2];
+
     internal static void Run()
     {
         ServiceCollection services = new();
@@ -32,6 +36,9 @@ internal static class DiscountRepairTests
         Assert.Equal("Eligible", eligible.Status);
         Assert.Equal(new DiscountRepairAmounts(40, 25, 10, 5, 3, 5, 5, 5, 2), eligible.Amounts);
         Assert.Equal(93m, eligible.Amounts!.RegionalTotal);
+        decimal[] warehouseAmounts = GetWarehouseDiscountItems(eligible.Amounts);
+        Assert.Equal(ExpectedWarehouseAmounts.Select(amount => (decimal)amount), warehouseAmounts);
+        Assert.Equal(eligible.OriginalTotal, warehouseAmounts.Sum());
         Assert.Equal("DiscountTotalMismatch", DiscountRepairService.MatchCalculation(item, original with { DiscountSum = 99 }, 12).Reason);
         Assert.Equal("ItemizedTotalMismatch", DiscountRepairService.MatchCalculation(item, original with { BoodjeDiscount = 4 }, 12).Reason);
         Assert.Equal("ConsumptionMismatch", DiscountRepairService.MatchCalculation(item, original, 11).Reason);
@@ -54,6 +61,20 @@ internal static class DiscountRepairTests
         await using SqlConnection connection = new(sandboxDatabase);
         await connection.OpenAsync();
         await connection.ExecuteAsync("CREATE DATABASE [131427];");
+        string[] discountColumns = Enumerable.Range(1, 18).Select(number => $"ItemOff{number}").ToArray();
+        string discountDefinitions = string.Join(", ", discountColumns.Select(column => $"{column} bigint NULL"));
+        string discountValues = string.Join(", ", discountColumns.Select((column, index) => $"({index + 1}, w.{column})"));
+        await connection.ExecuteAsync($"""
+            CREATE TABLE CustomerWarehouse.dbo.Bills (
+                Id bigint NOT NULL PRIMARY KEY, ZoneId int, CustomerNumber int, BillId varchar(15), PayId varchar(15),
+                RegisterDay char(10), TypeCode int, OldDbDel bit, SumItems bigint, Payable bigint, {discountDefinitions}
+            );
+            INSERT CustomerWarehouse.dbo.Bills (Id, ZoneId, CustomerNumber, BillId, PayId, RegisterDay, TypeCode, OldDbDel, SumItems, Payable, ItemOff1)
+            VALUES (1, 131427, 1, '111', '222', '1405/04/12', 1, 0, 900, 1100, 0),
+                   (2, 131427, 1, '111', '222', '1405/04/12', 5, 0, 900, 1100, 72),
+                   (3, 131427, 1, '111', '222', '1405/04/13', 1, 0, 900, 1100, 73);
+            UPDATE CustomerWarehouse.dbo.Bills SET ItemOff16 = 5 WHERE Id = 1;
+            """);
         await connection.ExecuteAsync("""
             CREATE TABLE [131427].dbo.bed_bes (
                 town int, radif int, sh_ghabs1 varchar(15), sh_pard1 varchar(15), date_bed char(10), kasr_ha decimal(18,2),
@@ -84,6 +105,9 @@ internal static class DiscountRepairTests
         Assert.Equal(run, await GetRun(connection, run.Id, token));
 
         const string databaseName = "131427";
+        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["ConnectionStrings:ReportConnection"] = sandboxDatabase }).Build();
+        DiscountRepairService repair = new(new DiscountRepairStore(configuration), null!, NullLogger<DiscountRepairService>.Instance);
         Candidate[] candidates = (await GetCandidates(connection, databaseName, run, null, null, token)).OrderBy(c => c.CustomerNumber).ToArray();
         Assert.Equal(new[] { 1, 3, 4 }, candidates.Select(c => c.CustomerNumber));
         Assert.True(candidates[0].IsUnique);
@@ -120,12 +144,29 @@ internal static class DiscountRepairTests
         await using (SqlTransaction transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable))
         {
             Assert.True(await WriteAmounts(connection, run.Id, item, amounts, transaction, token));
+            Assert.True(await WriteWarehouseAmounts(connection, item, 900, amounts, transaction, token));
             await SetItemStatus(connection, item.Id, "Applied", null, transaction, token);
             await transaction.RollbackAsync();
         }
         Assert.Equal(0m, await connection.QuerySingleAsync<decimal>(
             "SELECT ab_baha FROM [131427].dbo.kasr_ha WHERE radif = 1;"));
         Assert.Equal(item, Assert.Single(await GetItems(connection, run.Id, 0, 100, databaseName, true, token)).ToDto());
+        Assert.Equal(0L, await connection.QuerySingleAsync<long>("SELECT ItemOff1 FROM CustomerWarehouse.dbo.Bills WHERE Id = 1;"));
+        Assert.Equal(0, await connection.QuerySingleAsync<int>("SELECT COUNT(*) FROM Atlas.dbo.DiscountRepairWarehouseBackup;"));
+
+        await connection.ExecuteAsync("""
+            INSERT CustomerWarehouse.dbo.Bills (Id, ZoneId, CustomerNumber, BillId, PayId, RegisterDay, TypeCode, OldDbDel, SumItems, Payable)
+            VALUES (4, 131427, 1, '111', '222', '1405/04/12', 1, 0, 901, 1100);
+            """);
+        await using (SqlTransaction transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable))
+        {
+            Assert.True(await WriteAmounts(connection, run.Id, item, amounts, transaction, token));
+            Assert.False(await WriteWarehouseAmounts(connection, item, 900, amounts, transaction, token));
+            await transaction.RollbackAsync();
+        }
+        Assert.Equal(0m, await connection.QuerySingleAsync<decimal>(
+            "SELECT ab_baha FROM [131427].dbo.kasr_ha WHERE radif = 1;"));
+        await connection.ExecuteAsync("DELETE CustomerWarehouse.dbo.Bills WHERE Id = 4;");
 
         await using (SqlTransaction transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable))
         {
@@ -134,7 +175,10 @@ internal static class DiscountRepairTests
             await SetItemStatus(connection, item.Id, "Applied", null, transaction, token);
             await transaction.CommitAsync();
         }
-        Assert.Empty(await GetItems(connection, run.Id, 0, 100, databaseName, true, token));
+        // A run approved before the warehouse change is eligible for a warehouse-only retry.
+        await SetStatus(connection, run.Id, "Applied", token);
+        Assert.Equal(1, await Approve(connection, run.Id, run.RequestedBy, token));
+        Assert.Equal("Applied", Assert.Single(await GetItems(connection, run.Id, 0, 100, databaseName, true, token)).Status);
         Assert.Empty(await GetCandidates(connection, databaseName, run, item, null, token));
         decimal[] amountsAfter = (await connection.QueryAsync<decimal>("""
             SELECT v.amount FROM [131427].dbo.kasr_ha k
@@ -143,6 +187,26 @@ internal static class DiscountRepairTests
             WHERE k.radif = 1 ORDER BY v.id;
             """)).ToArray();
         Assert.Equal(new decimal[] { 100, 40, 25, 100, 0, 900 }, amountsAfter);
+        await connection.ExecuteAsync("UPDATE CustomerWarehouse.dbo.Bills SET ItemOff9 = 99 WHERE Id = 1;");
+        await repair.Apply(run.Id, token);
+        Assert.Equal("ApplyIncomplete", (await GetRun(connection, run.Id, token))?.Status);
+        Assert.Equal("WarehouseBillConflict", Assert.Single(await GetItems(connection, run.Id, 0, 100, databaseName, true, token)).Reason);
+        await connection.ExecuteAsync("UPDATE CustomerWarehouse.dbo.Bills SET ItemOff9 = NULL WHERE Id = 1;");
+        Assert.Equal(1, await Approve(connection, run.Id, run.RequestedBy, token));
+        await repair.Apply(run.Id, token);
+        Assert.Empty(await GetItems(connection, run.Id, 0, 100, databaseName, true, token));
+        Assert.Equal("Applied", (await GetRun(connection, run.Id, token))?.Status);
+        Assert.Equal(0, await Approve(connection, run.Id, run.RequestedBy, token));
+        IEnumerable<long> warehouseAmounts = await connection.QueryAsync<long>($"""
+            SELECT d.Amount FROM CustomerWarehouse.dbo.Bills w
+            CROSS APPLY (VALUES {discountValues}) d(Item, Amount)
+            WHERE w.Id = 1 ORDER BY d.Item;
+            """);
+        Assert.Equal(ExpectedWarehouseAmounts, warehouseAmounts);
+        Assert.Equal((900L, 1100L), await connection.QuerySingleAsync<(long SumItems, long Payable)>(
+            "SELECT SumItems, Payable FROM CustomerWarehouse.dbo.Bills WHERE Id = 1;"));
+        Assert.Equal(new long[] { 72, 73 }, await connection.QueryAsync<long>(
+            "SELECT ItemOff1 FROM CustomerWarehouse.dbo.Bills WHERE Id IN (2, 3) ORDER BY Id;"));
         await CreateBackup(connection, run.Id, databaseName, token);
         Assert.Equal(0m, await connection.QuerySingleAsync<decimal>($"SELECT ab_baha FROM {backup};"));
 
@@ -157,14 +221,22 @@ internal static class DiscountRepairTests
         Assert.Equal(41m, await connection.QuerySingleAsync<decimal>("SELECT ab_baha FROM [131427].dbo.kasr_ha WHERE radif = 1;"));
 
         await connection.ExecuteAsync("UPDATE [131427].dbo.kasr_ha SET ab_baha = 40 WHERE radif = 1;");
+        await connection.ExecuteAsync("UPDATE CustomerWarehouse.dbo.Bills SET ItemOff18 = 4 WHERE Id = 1;");
         await using (SqlTransaction transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable))
         {
             Assert.True(await RestoreAmounts(connection, run.Id, item, amounts, transaction, token));
-            await SetItemStatus(connection, item.Id, "Restored", null, transaction, token);
-            await transaction.CommitAsync();
+            Assert.False(await RestoreWarehouseAmounts(connection, item, amounts, transaction, token));
+            await transaction.RollbackAsync();
         }
+        Assert.Equal(40m, await connection.QuerySingleAsync<decimal>("SELECT ab_baha FROM [131427].dbo.kasr_ha WHERE radif = 1;"));
+        await connection.ExecuteAsync("UPDATE CustomerWarehouse.dbo.Bills SET ItemOff18 = 2 WHERE Id = 1;");
+        await repair.Restore(run.Id, databaseName, token);
+        Assert.Equal("Restored", (await GetRun(connection, run.Id, token))?.Status);
         Assert.Empty(await GetItems(connection, run.Id, 0, 100, databaseName, false, token, forRestore: true));
         Assert.Single(await GetCandidates(connection, databaseName, run, item, null, token));
-        Console.WriteLine("PASS: SQL discount repair candidate identity, guarded update, backup reuse and conflict-safe restore.");
+        Assert.Equal(0L, await connection.QuerySingleAsync<long>("SELECT ItemOff1 FROM CustomerWarehouse.dbo.Bills WHERE Id = 1;"));
+        Assert.Equal(5L, await connection.QuerySingleAsync<long>("SELECT ItemOff16 FROM CustomerWarehouse.dbo.Bills WHERE Id = 1;"));
+        Assert.Null(await connection.QuerySingleAsync<long?>("SELECT ItemOff18 FROM CustomerWarehouse.dbo.Bills WHERE Id = 1;"));
+        Console.WriteLine("PASS: SQL discount repair updates and restores regional and warehouse rows together, with legacy retry and conflict checks.");
     }
 }

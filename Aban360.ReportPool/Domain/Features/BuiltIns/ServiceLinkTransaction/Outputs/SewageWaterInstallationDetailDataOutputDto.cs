@@ -22,5 +22,7 @@
         public string RequestDate { get; set; }
         public string InstallationDate { get; set; }
         public string RegisterDate { get; set; }
+        public string? Mobile { get; set; }
+        public string? PhoneNo { get; set; }
     }
 }
