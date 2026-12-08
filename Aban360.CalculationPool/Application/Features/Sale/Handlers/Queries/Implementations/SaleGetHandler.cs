@@ -5,10 +5,12 @@ using Aban360.CalculationPool.Domain.Features.Sale.Dto.Input;
 using Aban360.CalculationPool.Domain.Features.Sale.Dto.Output;
 using Aban360.CalculationPool.Persistence.Features.Sale.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
+using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
+using Aban360.LocationPool.Persistence.Features.MainHierarchy.Queries.Contracts;
 using Aban360.OldCalcPool.Domain.Features.Rules.Dto.Queries;
 using Aban360.OldCalcPool.Persistence.Features.Rules.Queries.Contracts;
 using Aban360.ReportPool.GatewayAdhoc.Features.ConsumersInfo.Contracts;
@@ -25,6 +27,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
         private readonly IOfferingQueryService _offeringQueryService;
         private readonly IAdjustmentFactorQueryService _adjustmentFactorQueryService;
         private readonly IZoneAddHoc _zoneAddHoc;
+        private readonly IT51QueryService _zoneQueryService;
         private readonly IValidator<SaleInputDto> _validator;
         private static string _reportTitle = "فروش انشعاب";
         private static string _article2Title = "تبصره 2";
@@ -43,6 +46,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
             IOfferingQueryService offeringQueryService,
             IAdjustmentFactorQueryService adjustmentFactorQueryService,
             IZoneAddHoc zoneAddHoc,
+            IT51QueryService zoneQueryService,
             IValidator<SaleInputDto> validator)
         {
             _installationAndEquipmentService = installationAndEquipmentService;
@@ -62,6 +66,9 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
 
             _zoneAddHoc = zoneAddHoc;
             _zoneAddHoc.NotNull(nameof(zoneAddHoc));
+
+            _zoneQueryService = zoneQueryService;
+            _zoneQueryService.NotNull(nameof(zoneQueryService));
 
             _validator = validator;
             _validator.NotNull(nameof(validator));
@@ -158,7 +165,8 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
             }
 
             bool isDomestic = SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId);
-            int usageMultiplier = GetUsageMultiplierForArticle11(inputDto, isDomestic);
+            int usageWaterMultiplier = isDomestic ? inputDto.DomesticUnit : inputDto.ContractualCapacity; 
+            int usageSewageMultiplier = isDomestic ? inputDto.SewageDomesticUnit : inputDto.SewageContractualCapacity; 
             Article11OutputDto article11Data = await GetArticle11Data(inputDto);
 
             SaleDataOutputDto waterArticle11 = await GetSaleData(OfferingEnum.WaterArticle11, inputDto.HasWaterArticle11 ? GetAmount(true) : 0, null);
@@ -176,11 +184,11 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
                 {
                     return isWater ?
                         (article11Data.DomesticWaterAmount * inputDto.DomesticUnit) + (article11Data.NonDomesticWaterAmount * inputDto.ContractualCapacity) :
-                        (article11Data.DomesticSewageAmount * inputDto.DomesticUnit) + (article11Data.NonDomesticSewageAmount * inputDto.ContractualCapacity);
+                        (article11Data.DomesticSewageAmount * inputDto.SewageDomesticUnit) + (article11Data.NonDomesticSewageAmount * inputDto.SewageContractualCapacity);
                 }
                 return isWater ?
-                        (isDomestic ? article11Data.DomesticWaterAmount : article11Data.NonDomesticWaterAmount) * usageMultiplier :
-                        (isDomestic ? article11Data.DomesticSewageAmount : article11Data.NonDomesticSewageAmount) * usageMultiplier;
+                        (isDomestic ? article11Data.DomesticWaterAmount : article11Data.NonDomesticWaterAmount) * usageWaterMultiplier :
+                        (isDomestic ? article11Data.DomesticSewageAmount : article11Data.NonDomesticSewageAmount) * usageSewageMultiplier;
             }
         }
         private async Task<ICollection<SaleDataOutputDto>> GetSubscription(SaleInputDto inputDto)
@@ -188,26 +196,30 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
             bool isDomestic = SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId);
             AdjustmentFactorGetDto adjustmentfactor = await _adjustmentFactorQueryService.Get(inputDto.ZoneId);
 
-            long domesticAdjustmentFactor = adjustmentfactor.Price * inputDto.DomesticUnit;
-            long constNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.ContractualCapacity);
-            long nonDomesticSubscription = constNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.CommertialUnit);
+            long waterDomesticAdjustmentFactor = adjustmentfactor.Price * inputDto.DomesticUnit;
+            long waterConstNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.ContractualCapacity);
+            long waterNonDomesticSubscription = waterConstNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.CommertialUnit);
+            
+            long sewageDomesticAdjustmentFactor = adjustmentfactor.Price * inputDto.SewageDomesticUnit;
+            long sewageConstNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.SewageContractualCapacity);
+            long sewageNonDomesticSubscription = sewageConstNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.SewageCommertialUnit);
 
             long adjustmentWaterAmount = 0;
             long adjustmentSewageAmount = 0;
             if (SaleRuleChecker.IsDomestic(inputDto.UsageId))
             {
-                adjustmentWaterAmount = domesticAdjustmentFactor;
-                adjustmentSewageAmount = (long)(domesticAdjustmentFactor * _domesticSewageMultiplier);
+                adjustmentWaterAmount = waterDomesticAdjustmentFactor;
+                adjustmentSewageAmount = (long)(sewageDomesticAdjustmentFactor * _domesticSewageMultiplier);
             }
             else if (SaleRuleChecker.IsCommercial(inputDto.UsageId))
             {
-                adjustmentWaterAmount = domesticAdjustmentFactor + nonDomesticSubscription;
-                adjustmentSewageAmount = (long)((domesticAdjustmentFactor * _domesticSewageMultiplier) + nonDomesticSubscription);
+                adjustmentWaterAmount = waterDomesticAdjustmentFactor + waterNonDomesticSubscription    ;
+                adjustmentSewageAmount = (long)((sewageDomesticAdjustmentFactor * _domesticSewageMultiplier) + sewageNonDomesticSubscription);
             }
             else
             {
-                adjustmentWaterAmount = nonDomesticSubscription;
-                adjustmentSewageAmount = (long)(nonDomesticSubscription * _nonDomesticSewageMultiplier);
+                adjustmentWaterAmount = waterNonDomesticSubscription;
+                adjustmentSewageAmount = (long)(sewageNonDomesticSubscription * _nonDomesticSewageMultiplier);
             }
 
             if (HasSiphon(inputDto))
@@ -298,7 +310,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
                 }
                 if (sewageDiscountOffering.Contains(item.Id) && inputDto.IsSewageDiscount)
                 {
-                    long discountPerUnit = item.Amount / inputDto.DomesticUnit;
+                    long discountPerUnit = item.Amount / inputDto.SewageDomesticUnit;
                     item.Discount = (long)(discountPerUnit * inputDto.DiscountCount.Value * discountPercent);
                     item.FinalAmount = item.Amount - (item.Discount ?? 0);
                     item.DiscountTypeId = inputDto.DiscountTypeId.Value;
@@ -309,8 +321,9 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
         }
         private async Task<SaleDataOutputDto> GetSewageArticle2(int zoneId, long amount)
         {
-            bool hasArticle11 = await _zoneAddHoc.GetArticle2(zoneId);
-            long article2Amount = hasArticle11 ? (long)(amount * 0.1f) : 0;
+            SewageStateEnum sewageStateInfo = await _zoneQueryService.GetSewageState(zoneId, true);
+            bool hasSewage = sewageStateInfo == SewageStateEnum.None ? false : true;
+            long article2Amount = hasSewage ? (long)(amount * 0.1f) : 0;
 
             //79  -> Which Db??
             SaleDataOutputDto article2 = new(79, _article2Title, article2Amount, 0, article2Amount);

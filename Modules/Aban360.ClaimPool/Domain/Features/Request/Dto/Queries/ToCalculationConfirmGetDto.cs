@@ -53,6 +53,7 @@ namespace Aban360.ClaimPool.Domain.Features.Request.Dto.Queries
         public int HouseValue { get; set; }
         public bool IsNonPermanent { get; set; }
         public string? BlockId { get; set; }
+        public int KitId { get; set; }
         public int BrokerId { get; set; }//has=1,2 hasnt=0
         public bool HasBroker { get { return BrokerId >= 1; } }
         public int? ServiceGroupId { get; set; }
