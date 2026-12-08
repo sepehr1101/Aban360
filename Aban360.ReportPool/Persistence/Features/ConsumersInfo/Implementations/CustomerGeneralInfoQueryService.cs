@@ -144,7 +144,7 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Contracts
 
         private string GetPersonalQuery()
         {
-            return @"SELECT
+            return @"SELECT TOP 1
                         c.CustomerNumber,
                         c.ZoneId,
                         TRIM(c.FirstName) AS FirstName,
@@ -186,10 +186,11 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Contracts
 
                         TRIM(c.MeterSerialBody) AS BodySerial,
                         c.HasCommonSiphon AS CommonSiphon,
-                        CAST(0 AS bigint) AS WaterDebtAmount
+                        CAST(IIF(wb.id IS NULL, 0, wb.Debt) AS bigint) AS WaterDebtAmount
                     FROM [CustomerWarehouse].dbo.Clients c
                     LEFT JOIN [Db70].dbo.T51 t51 ON c.ZoneId = t51.C0
                     LEFT JOIN [Db70].dbo.t46 t46 ON t51.C1 = t46.C0
+                    LEFT JOIN CustomerWarehouse.dbo.WaterDebt wb ON c.BillId COLLATE SQL_Latin1_General_CP1_CI_AS = wb.BillId COLLATE SQL_Latin1_General_CP1_CI_AS
                     WHERE c.ZoneId = @zoneId
                       AND c.CustomerNumber = @customerNumber
                       AND c.ToDayJalali IS NULL";
