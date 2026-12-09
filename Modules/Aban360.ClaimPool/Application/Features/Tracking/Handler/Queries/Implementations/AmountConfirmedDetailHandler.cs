@@ -65,7 +65,7 @@ namespace Aban360.ClaimPool.Application.Features.Tracking.Handler.Queries.Implem
             MoshtrakServiceDto sData = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
             IEnumerable<NumericDictionary> s = await _moshtrakService.GetServicesSelectedDto(sData, trackingInfo.ServiceGroupId);
 
-            IEnumerable<InstallmentRequestDataOutputDto> installmentsInfo = await _ghestQueryService.Get(trackingInfo.TrackNumber.ToString(), trackingInfo.ZoneId);
+            IEnumerable<InstallmentRequestDataOutputDto> installmentsInfo = await _ghestQueryService.Get(trackingInfo.StringTrackNumber.ToString(), trackingInfo.ZoneId);
             IEnumerable<OfferingAmountOutputDto> offeringsInfo = await _kartQueryService.GetByTrackNumber(ReportLiterals.Karten75, trackingInfo.TrackNumber.ToString(), trackingInfo.ZoneId);
             if (!offeringsInfo.Any())
             {
