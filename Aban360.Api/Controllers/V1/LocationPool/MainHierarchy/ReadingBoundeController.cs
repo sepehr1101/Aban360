@@ -9,6 +9,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using System.Data;
 using Aban360.Common.Exceptions;
+using Aban360.MeterPool.Application.Features.Reading.Handlers.Queries.Contracts;
+using Aban360.MeterPool.Domain.Features.Reading.Dtos.Queries;
+using Aban360.Common.BaseEntities;
 
 namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
 {
@@ -17,12 +20,15 @@ namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
     {
         private readonly IUnitOfWork _uow;
         private readonly IReadingBoundService _service;
-        public ReadingBoundeController(IUnitOfWork uow, IReadingBoundService service)
+        private readonly IReadingCartableGetHandler _cartableGetHandler;
+        public ReadingBoundeController(IUnitOfWork uow, IReadingBoundService service, IReadingCartableGetHandler cartableGetHandler)
         {
             uow.NotNull(nameof(uow));
             _uow = uow;
             service.NotNull(nameof(service));
             _service = service;
+            _cartableGetHandler = cartableGetHandler;
+            cartableGetHandler.NotNull(nameof(cartableGetHandler));
         }
 
         [HttpPost]
@@ -108,6 +114,15 @@ namespace Aban360.Api.Controllers.V1.LocationPool.MainHierarchy
         public async Task<IActionResult> GetByZoneId(int zoneId, CancellationToken cancellationToken)
         {
             ICollection<ReadingBoundGetDto> readingBound = await _service.GetByZoneIdAsync(zoneId, cancellationToken);
+            return Ok(readingBound);
+        }
+
+        [HttpGet, HttpPost]
+        [Route("get-to-generate")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<BoundByConditionGetDto, ReadingBoundGetDto>>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetToGenerate([FromQuery] BoundByConditionGetDto inputDto, CancellationToken cancellationToken)
+        {
+            ReportOutput<BoundByConditionGetDto, ReadingBoundGetDto> readingBound = await _cartableGetHandler.ReadingBoundByZoneIdAsync(inputDto, cancellationToken);
             return Ok(readingBound);
         }
     }

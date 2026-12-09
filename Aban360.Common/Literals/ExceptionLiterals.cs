@@ -250,6 +250,7 @@
         public static string InvalidReadingBoundIsValid => "محدوده صحت سنجی نشده.";
         public static string InvalidReadingBoundWithReaderZoneId => "مامور قرائت انتخاب شده متعلق به ناحیه جاری نیست. ";
         public static string InvalidReadingBoundWithReadingBlock => "بلوک انتخابی مطعلق به محدوده جاری نیست.";
+        public static string InvalidDuplicateGenerateList => "لیست قرائت جاری قبلا ایجاد شده.";
         public static string InvalidReadigBlockCount => "تعداد بلوک های انتخاب شده ناصحیح است.";
         public static string NotfoundReadingBlocksInfo => "خطا در اطلاعات بلوک های انتخاب شده ";
         public static string NotFoundCurrentUserByReaderRole => "نقش مامور قرائت ندارید.";
