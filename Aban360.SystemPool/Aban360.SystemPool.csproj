@@ -24,6 +24,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Aban360.LogViewing.SmokeTests" />
+    <EmbeddedResource Include="Persistence\Scripts\1405_09_18_BillIssuanceSettings.sql" />
     <None Update="Persistence\DbSeeder\DataScript\Faq.sql">
       <Link>DbSeeder\DataScript\Faq.sql</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

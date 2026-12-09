@@ -20,6 +20,7 @@
     <ProjectReference Include="..\Aban360.Common.Db\Aban360.Common.Db.csproj" />
     <ProjectReference Include="..\Aban360.NotificationPool\Aban360.NotificationPool.csproj" />
     <ProjectReference Include="..\Aban360.ReportPool\Aban360.ReportPool.csproj" />
+    <ProjectReference Include="..\Aban360.SystemPool\Aban360.SystemPool.csproj" />
     <ProjectReference Include="..\Aban360.UserPool\Aban360.UserPool.csproj" />
   </ItemGroup>
   <ItemGroup>

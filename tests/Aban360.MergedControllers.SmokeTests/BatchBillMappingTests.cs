@@ -1,6 +1,8 @@
 using System.Data;
 using System.Reflection;
 using System.Text.Json;
+using Aban360.SystemPool.Application.Features.Settings.Services;
+using Aban360.SystemPool.Domain.Features.Settings.Exceptions;
 using Aban360.CalculationPool.Application.Features.MeterReading.Services;
 using Aban360.CalculationPool.Domain.Constants;
 using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
@@ -157,7 +159,17 @@ public sealed class BatchBillMappingTests
             await Assert.ThrowsAsync<IdempotentOperationInProgressException>(() => service.CalculationConfirmationAsync(19, Guid.NewGuid(), CancellationToken.None));
     }
 
-    private static IMeterFlowService CreateService(IdempotentOperationResultDto? operation = null)
+    [Fact]
+    public async Task DisabledBatchIssuanceStopsConfirmationBeforeAnyOtherDependency()
+    {
+        IMeterFlowService service = CreateService(batchEnabled: false);
+        await Assert.ThrowsAsync<BillIssuanceDisabledException>(
+            () => service.CalculationConfirmationAsync(19, Guid.NewGuid(), CancellationToken.None));
+        await Assert.ThrowsAsync<BillIssuanceDisabledException>(
+            () => service.MeterReadingCalculationConfirmThenSendSmsAsync(19, Guid.NewGuid(), CancellationToken.None));
+    }
+
+    private static IMeterFlowService CreateService(IdempotentOperationResultDto? operation = null, bool batchEnabled = true)
     {
         Type type = typeof(IMeterFlowService).Assembly.GetTypes().Single(candidate =>
             candidate is { IsClass: true, IsAbstract: false } && typeof(IMeterFlowService).IsAssignableFrom(candidate));
@@ -169,6 +181,10 @@ public sealed class BatchBillMappingTests
             Type contract = parameter.ParameterType;
             if (contract == typeof(IHttpContextAccessor)) return new HttpContextAccessor();
             if (contract == typeof(IConfiguration)) return new ConfigurationBuilder().Build();
+            if (contract == typeof(IBillIssuanceSettingsService))
+                return BillingQueryStub.For(contract, _ => batchEnabled
+                    ? Task.CompletedTask
+                    : Task.FromException(new BillIssuanceDisabledException("Disabled")));
             return BillingQueryStub.For(contract, method =>
             {
                 if (operation is not null)

@@ -64,6 +64,7 @@ internal static class DockerSqlTests
 
         connection.InitialCatalog = "Aban360";
         string database = connection.ConnectionString;
+        await BillIssuanceSettingsDockerSqlTests.SeedLegacyAsync(database);
         ServiceCollection services = Program.CreateServices(database);
         services.AddFluentMigratorCore().ConfigureRunner(runner => runner
             .AddSqlServer()
@@ -148,6 +149,7 @@ internal static class DockerSqlTests
         await PreviousReadingDockerSqlTests.RunAsync(database);
         await ClaimPoolDockerSqlTests.RunAsync(database);
         await MeterReadingDiscountDockerSqlTests.RunAsync(database);
+        await BillIssuanceSettingsDockerSqlTests.RunAsync(database);
         await RunSqlScriptAsync(database, Path.Combine(AppContext.BaseDirectory, "Atlas", "003_DiscountRepair.sql"));
         await DiscountRepairTests.RunSqlAsync(database);
     }

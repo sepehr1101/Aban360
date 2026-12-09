@@ -72,6 +72,7 @@ public sealed class BillingPoolRegistrationTests
             typeof(IBillGenerationService), typeof(IBillRemovalService),
             typeof(IReturnBillSetConfirmHandler), typeof(IReturnedBillRemoveHandler),
             typeof(IMeterFlowService), typeof(ITankerInsertHandler), typeof(IServiceLinkPaymentService),
+            typeof(Aban360.SystemPool.Application.Features.Settings.Services.IBillIssuanceSettingsService),
             typeof(IRequestRegistrationService), typeof(ICalculationRequestWorkflowService),
             typeof(IManualCalculationRequestService),
         ];

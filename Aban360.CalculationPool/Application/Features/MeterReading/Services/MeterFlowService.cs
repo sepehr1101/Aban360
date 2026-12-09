@@ -13,6 +13,7 @@ using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
+using Aban360.SystemPool.Application.Features.Settings.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Enums;
@@ -81,8 +82,10 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
         const string _CalculationConfirmationreadingStateTitle = "دارای کد مامور";
         private readonly IOldTariffEngine _tariffEngine;
         private readonly IMeterReadingSmsService _detailSendSmsHandler;
-        public MeterFlowService(IHttpContextAccessor contextAccessor, IMeterReadingDetailQueryService meterReadingDetailService, ICommonMemberQueryService commonMemberQueryService, ICommonZoneService commonZoneService, IMeterFlowQueryService meterFlowQueryService, IBedBesQueryService bedBesQueryService, IVariabService variabService, ICounterStateQueryService counterStateQueryService, IUserQueryService userQueryService, IT51QueryService t51QueryService, IT7QueryService t7QueryService, IT5QueryService t5QueryService, IT41QueryService t41QueryService, IIdempotentOperationService idempotentOperationService, IConfiguration configuration, IOldTariffEngine tariffEngine, IMeterReadingSmsService detailSendSmsHandler) : base(configuration)
+        private readonly IBillIssuanceSettingsService _billIssuanceSettings;
+        public MeterFlowService(IHttpContextAccessor contextAccessor, IMeterReadingDetailQueryService meterReadingDetailService, ICommonMemberQueryService commonMemberQueryService, ICommonZoneService commonZoneService, IMeterFlowQueryService meterFlowQueryService, IBedBesQueryService bedBesQueryService, IVariabService variabService, ICounterStateQueryService counterStateQueryService, IUserQueryService userQueryService, IT51QueryService t51QueryService, IT7QueryService t7QueryService, IT5QueryService t5QueryService, IT41QueryService t41QueryService, IIdempotentOperationService idempotentOperationService, IConfiguration configuration, IOldTariffEngine tariffEngine, IMeterReadingSmsService detailSendSmsHandler, IBillIssuanceSettingsService billIssuanceSettings) : base(configuration)
         {
+            _billIssuanceSettings = billIssuanceSettings;
             _contextAccessor = contextAccessor;
             _contextAccessor.NotNull(nameof(contextAccessor));
             _meterReadingDetailService = meterReadingDetailService;
@@ -119,6 +122,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
 
         public async Task<MeterReadingCheckedOutputDto> CalculationConfirmationAsync(int latestFlowId, Guid userId, CancellationToken cancellationToken)
         {
+            await _billIssuanceSettings.EnsureEnabledAsync(isBatch: true, cancellationToken);
             string operationKey = $"MeterFlowAmountConfirmed:{latestFlowId}";
             Guid lockToken = Guid.NewGuid();
             IdempotentOperationResultDto operation = await _idempotentOperationService.TryBegin(operationKey, lockToken);

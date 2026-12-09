@@ -4,6 +4,7 @@ using Aban360.Common.ApplicationUser;
 using Aban360.Common.Categories.ApiResponse;
 using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Services;
+using Aban360.SystemPool.Domain.Features.Settings.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
 using Aban360.NotificationPool.Application.Features.Sms;
@@ -117,6 +118,10 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
                 }
 
                 return CustomeStatus(handleResult, statusResult, handleResult.Message);
+            }
+            catch (BillIssuanceDisabledException)
+            {
+                throw;
             }
             catch
             {

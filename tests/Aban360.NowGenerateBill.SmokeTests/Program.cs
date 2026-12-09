@@ -9,6 +9,8 @@ using Aban360.Common.BaseEntities;
 using Aban360.Common.Categories.ApiResponse;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Db.Services;
+using Aban360.SystemPool.Application.Features.Settings.Services;
+using Aban360.SystemPool.Domain.Features.Settings.Exceptions;
 using Aban360.Common.Literals;
 using Aban360.NotificationPool.Application.Features.Sms;
 using Aban360.CalculationPool.Application.Features.Bill.Services;
@@ -87,7 +89,14 @@ public sealed class ExistingScenariosTests
         var requestService = new Requests();
         var handlerType = typeof(IBillGenerationService).Assembly.GetType(
             "Aban360.OldCalcPool.Application.Features.Processing.Services.BillGenerationService", true)!;
+        bool issuanceEnabled = true;
+        object issuanceSettings = Stub.For(typeof(IBillIssuanceSettingsService), (_, values) =>
+        {
+            Check(values[0] is false, "Single issuance checks the single flag");
+            return issuanceEnabled ? Task.CompletedTask : Task.FromException(new BillIssuanceDisabledException("Disabled"));
+        });
         var arguments = handlerType.GetConstructors().Single().GetParameters().Select(parameter =>
+            parameter.ParameterType == typeof(IBillIssuanceSettingsService) ? issuanceSettings :
             parameter.ParameterType == typeof(INowGenerateBillRequestService) ? (object)requestService :
             parameter.ParameterType == typeof(IConfiguration) ? configuration :
             parameter.ParameterType == typeof(IHttpContextAccessor) ? new HttpContextAccessor { HttpContext = new DefaultHttpContext() } :
@@ -98,6 +107,12 @@ public sealed class ExistingScenariosTests
         var invalid = new NowGenerateBillInputDto { BillId = "", MobileNumber = "", CurrentMeterNumber = 0 };
         using var cancellation = new CancellationTokenSource();
         var valid = new NowGenerateBillInputDto { BillId = "1234567890123", MobileNumber = "09123456789", CurrentMeterNumber = 100 };
+        issuanceEnabled = false;
+        await Xunit.Assert.ThrowsAsync<BillIssuanceDisabledException>(() => handler.NowGenerateBillAsync(valid, new AppUserManual(), cancellation.Token));
+        await Xunit.Assert.ThrowsAsync<BillIssuanceDisabledException>(() => handler.FreeGenerateBillAsync(null!, string.Empty, new AppUserManual(), cancellation.Token));
+        await Xunit.Assert.ThrowsAsync<BillIssuanceDisabledException>(() => handler.GenerateBillAsync(null!, new AppUserManual(), cancellation.Token));
+        Check(requestService.Calls == 0, "Disabled issuance does not register a request");
+        issuanceEnabled = true;
 
         foreach (var code in new[] { NowGenerateBillErrorCodeEnum.MobileDailyLimitReached, NowGenerateBillErrorCodeEnum.BillDailyLimitReached })
         {
@@ -206,6 +221,7 @@ public sealed class ExistingScenariosTests
                             "History check receives customer identity and the handler period limit");
                         return Task.FromResult(limitReached);
                     }
+                    if (parameter.ParameterType == typeof(IBillIssuanceSettingsService)) return Task.CompletedTask;
                     if (parameter.ParameterType == typeof(FluentValidation.IValidator<FreeGenerateBillInputDto>))
                     {
                         calculationCalls++;

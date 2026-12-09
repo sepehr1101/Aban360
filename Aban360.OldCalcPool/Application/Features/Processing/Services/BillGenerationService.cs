@@ -5,6 +5,7 @@ using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
+using Aban360.SystemPool.Application.Features.Settings.Services;
 using Aban360.Common.Db.Services.Dtos;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
@@ -111,8 +112,10 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private static int _NowGenerateBillinvalidLTConsumption = 1;
         private static int _NowGenerateBillinvalidLTDistanceDay = 10;
         private static int _ExpireCurrentMothToGenerateBill = 8;
-        public BillGenerationService(IHttpContextAccessor contextAccessor, IBillGenerationBalanceQueryService customerInfoService, IOldTariffEngine tariffEngine, ICommonMemberQueryService commonMemberQueryService, IBedBesQueryService bedBesQueryService, IConfiguration configuration, IValidator<FreeGenerateBillInputDto> validator, IVariabService variabService, IValidator<GenerateBillInputDto> generateBillvalidator, ICommonZoneService commonZoneService, ISubscriptionEventQueryService subscriptionEventQueryService, IOpLogCommandService opLogCommandService, IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, INowGenerateBillRequestService requestService) : base(configuration)
+        private readonly IBillIssuanceSettingsService _billIssuanceSettings;
+        public BillGenerationService(IHttpContextAccessor contextAccessor, IBillGenerationBalanceQueryService customerInfoService, IOldTariffEngine tariffEngine, ICommonMemberQueryService commonMemberQueryService, IBedBesQueryService bedBesQueryService, IConfiguration configuration, IValidator<FreeGenerateBillInputDto> validator, IVariabService variabService, IValidator<GenerateBillInputDto> generateBillvalidator, ICommonZoneService commonZoneService, ISubscriptionEventQueryService subscriptionEventQueryService, IOpLogCommandService opLogCommandService, IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, INowGenerateBillRequestService requestService, IBillIssuanceSettingsService billIssuanceSettings) : base(configuration)
         {
+            _billIssuanceSettings = billIssuanceSettings;
             _contextAccessor = contextAccessor;
             _contextAccessor.NotNull(nameof(contextAccessor));
             _customerInfoService = customerInfoService;
@@ -144,6 +147,12 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         }
 
         public async Task<NewBillOutputDto> FreeGenerateBillAsync(FreeGenerateBillInputDto inputDto, string detailLogText, IAppUser appUser, CancellationToken cancellationToken)
+        {
+            await _billIssuanceSettings.EnsureEnabledAsync(isBatch: false, cancellationToken);
+            return await FreeGenerateBillCoreAsync(inputDto, detailLogText, appUser, cancellationToken);
+        }
+
+        private async Task<NewBillOutputDto> FreeGenerateBillCoreAsync(FreeGenerateBillInputDto inputDto, string detailLogText, IAppUser appUser, CancellationToken cancellationToken)
         {
             await FreeGenerateBillInputValidate(inputDto, cancellationToken);
             ZoneIdAndCustomerNumber zoneIdAndCustomerNumber = await FreeGenerateBillGetZoneIdANdCustomerNumber(inputDto.BillId);
@@ -718,6 +727,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
 
         public async Task<NewBillOutputDto> GenerateBillAsync(GenerateBillInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
         {
+            await _billIssuanceSettings.EnsureEnabledAsync(isBatch: false, cancellationToken);
             await GenerateBillInputValidate(inputDto, cancellationToken);
             ZoneIdAndCustomerNumber zoneIdAndCustomerNumber = await GenerateBillGetZoneIdANdCustomerNumber(inputDto.BillId);
             CustomerLastInfoGetDto customerInfo = await _commonMemberQueryService.GetMembersBedBesTavizFlatInfo(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, true);
@@ -1291,6 +1301,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
 
         public async Task<NowGenerateBillOutputDto> NowGenerateBillAsync(NowGenerateBillInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
         {
+            await _billIssuanceSettings.EnsureEnabledAsync(isBatch: false, cancellationToken);
             var limitResult = await _requestService.Register(inputDto, cancellationToken);
             if (limitResult == NowGenerateBillErrorCodeEnum.MobileDailyLimitReached)
             {
@@ -1453,7 +1464,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 OperatorCode = FreeGenerateBillOperatorCodeEnum.SelfClaimRemote,
                 IsConfirm = isConfirm,
             };
-            NewBillOutputDto freeResult = await this.FreeGenerateBillAsync(freeGenerateBillDto, detailLogText, appUser, cancellationToken);
+            NewBillOutputDto freeResult = await FreeGenerateBillCoreAsync(freeGenerateBillDto, detailLogText, appUser, cancellationToken);
             return freeResult;
         }
     }
