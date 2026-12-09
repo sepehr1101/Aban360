@@ -1,5 +1,6 @@
 ﻿using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
+using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Queries;
 using Aban360.MeterPool.Domain.Features.Reading.Dtos.Queries;
 
 namespace Aban360.MeterPool.Application.Features.Reading.Handlers.Queries.Contracts
@@ -7,5 +8,6 @@ namespace Aban360.MeterPool.Application.Features.Reading.Handlers.Queries.Contra
     public interface IReadingCartableGetHandler
     {
         Task<ReportOutput<MeterReadingCartableHeaderOutputDto, MeterReadingCartableDataOutputDto>> Handle(MeterReadingCartableInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken);
+        Task<ReportOutput<BoundByConditionGetDto, ReadingBoundGetDto>> ReadingBoundByZoneIdAsync(BoundByConditionGetDto inputDto, CancellationToken cancellationToken);
     }
 }
