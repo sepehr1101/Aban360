@@ -45,6 +45,7 @@ public interface IReadingListService
 internal sealed class ReadingListService : AbstractBaseConnection, IReadingListService
 {
     private readonly IBlockQueryService _blockQueryService;
+    private readonly IBoundQueryService _boundQueryService;
     private readonly ITrackingQueryService _trackingQueryService;
     private readonly IDetailQueryService _detailQueryService;
     private readonly IUserQueryService _userQueryService;
@@ -54,18 +55,8 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
     private readonly IReadingCounterStateQueryService _counterStateQueryService;
     private readonly IMapDictionaryGetHandler _mapDictionaryGetHandler;
     private readonly Guild.IGuildQueryService _guildQueryService;
-    private static int _createPathFlowStepId = (int)ReadingFlowStepEnum.CreatePath;
-    private static int _downloadByReadigFlowStepId = (int)ReadingFlowStepEnum.DownloadByReader;
-    private static int _readerRoleId = ReportLiterals.ReaderRoleId;
     private readonly ICommonZoneService _commonZoneService;
     private readonly ICounterStateQueryService _offloadCounterStateQueryService;
-    private static int[] _validStepFlowIds =
-    {
-        (int)ReadingFlowStepEnum.DownloadByReader,
-        (int)ReadingFlowStepEnum.StartReading
-    };
-    private static DateTime _currentDateTime = DateTime.Now;
-    private string _currentDateJalali = _currentDateTime.ToShortPersianDateString();
     private readonly IHttpContextAccessor _contextAccessor;
     private readonly IReadingBoundQueryService _readingBoundQueryService;
     private readonly IReadingBlockQueryService _readingBlockQeryService;
@@ -79,8 +70,20 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
     private static DateTime _generateCurrentDateTime = DateTime.Now;
     private static string _generateCurrentDateJalali = _generateCurrentDateTime.ToShortPersianDateString();
     private static int _createPathStepId = (int)ReadingFlowStepEnum.CreatePath;
-    public ReadingListService(IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, IReadingCustomerDetailInfoQueryService readingCustomerDetailInfoQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
+    private static int _createPathFlowStepId = (int)ReadingFlowStepEnum.CreatePath;
+    private static int _downloadByReadigFlowStepId = (int)ReadingFlowStepEnum.DownloadByReader;
+    private static int _readerRoleId = ReportLiterals.ReaderRoleId;
+    private static int[] _validStepFlowIds =
     {
+        (int)ReadingFlowStepEnum.DownloadByReader,
+        (int)ReadingFlowStepEnum.StartReading
+    };
+    private static DateTime _currentDateTime = DateTime.Now;
+    private string _currentDateJalali = _currentDateTime.ToShortPersianDateString();
+    public ReadingListService(IBoundQueryService boundQueryService, IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, IReadingCustomerDetailInfoQueryService readingCustomerDetailInfoQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
+    {
+        _boundQueryService = boundQueryService;
+        _boundQueryService.NotNull(nameof(boundQueryService));
         _blockQueryService = blockQueryService;
         _blockQueryService.NotNull(nameof(blockQueryService));
         _trackingQueryService = trackingQueryService;
@@ -389,9 +392,9 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
             throw new ReadingException(string.Format(ExceptionLiterals.InvalidFinishTrackingByUncompleteDetail, uncompleteDetailList?.Count() ?? 0));
         }
 
-        TrackingListSeenUpdateDto trackingUpdateSeenDto = new(new List<Guid> { trackingsInfo.BlockId}, true);
+        TrackingListSeenUpdateDto trackingUpdateSeenDto = new(new List<Guid> { trackingsInfo.BlockId }, true);
         TrackingDuplicateInsertDto newTrackingDto = new(new List<Guid>() { trackingsInfo.Id }.ToList(), (int)ReadingFlowStepEnum.FinishByReader, appUser.UserId);
-        await FinishExecSql(trackingUpdateSeenDto,newTrackingDto);
+        await FinishExecSql(trackingUpdateSeenDto, newTrackingDto);
     }
 
     private async Task FinishExecSql(TrackingListSeenUpdateDto trackingUpdateSeenDto, TrackingDuplicateInsertDto newTrackingDto)
@@ -592,10 +595,23 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
     private async Task GenerateZoneValidate(GenerateReadingListInputDto inputDto, IAppUser appUser)
     {
         ReadingBound readingBoundInfo = await _readingBoundQueryService.Get(inputDto.ReadingBoundId);
-        ICollection<ReadingBlock> readingBlocksInfo = await _readingBlockQeryService.Get(inputDto.ReadingBlockInfo.Select(r => r.ReadingBlockId));
-        if (readingBlocksInfo.Where(b => b.ReadingBoundId != readingBoundInfo.Id).Any() && (readingBlocksInfo?.Count() ?? 0) != (inputDto?.ReadingBlockInfo?.Count() ?? 0))
+        ICollection<ReadingBlock> readingBlockInfo = await _readingBlockQeryService.GetByBoundId(inputDto.ReadingBoundId);
+        if (inputDto.ReadingBlockInfo.Count() != readingBlockInfo.Count())
         {
-            throw new ReadingException(ExceptionLiterals.InvalidReadingBoundWithReadingBlock);
+            throw new ReadingException(ExceptionLiterals.InvalidReadigBlockCount);
+        }
+        foreach (var block in inputDto.ReadingBlockInfo)
+        {
+            if (!readingBlockInfo.Select(b => (int)b.Id).Contains(block.ReadingBlockId))
+            {
+                throw new ReadingException(ExceptionLiterals.InvalidReadingBoundWithReadingBlock);
+            }
+        }
+
+        IEnumerable<BoundGetDto> generatedBoundInfo = await _boundQueryService.Get(new BoundByConditionGetDto(readingBoundInfo.ZoneId, inputDto.Year, inputDto.ReadingPeriodTypeId, inputDto.ReadingPeriodId));
+        if (generatedBoundInfo.Select(gb => gb.ReadingBoundId).Contains(inputDto.ReadingBoundId))
+        {
+            throw new ReadingException(ExceptionLiterals.InvalidDuplicateGenerateList);
         }
     }
 

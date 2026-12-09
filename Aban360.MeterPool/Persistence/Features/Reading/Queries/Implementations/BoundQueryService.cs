@@ -25,6 +25,12 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
             IEnumerable<BoundGetDto> result = await _sqlReportConnection.QueryAsync<BoundGetDto>(query, new { id });
             return result;
         }
+        public async Task<IEnumerable<BoundGetDto>> Get(BoundByConditionGetDto inputDto)
+        {
+            string query = GetByPeriodTypeIdQuery();
+            IEnumerable<BoundGetDto> result = await _sqlReportConnection.QueryAsync<BoundGetDto>(query, inputDto);
+            return result;
+        }
 
         private string GetQuery()
         {
@@ -69,6 +75,32 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
                     Where 
                     	RemoveBy IS NULL AND
                     	Id = @Id";
+        }
+        private string GetByPeriodTypeIdQuery()
+        {
+            return $@"Select 
+                    	Id,
+                    	ReadingBoundId ,
+                    	ReadingBoundTitle ,
+                    	ZoneId ,
+                    	ZoneTitle ,
+                    	FromReadingNumber ,
+                    	ToReadingNumber ,
+                    	IsValidated ,
+                    	BlockCount ,
+                    	CustomerCount ,
+                    	Year ,
+                    	ReadingPeriodTypeId ,
+                    	ReadingPeriodId ,
+                    	InsertBy ,
+                    	InsertDateTime 
+                    From [Atlas].Reading.Bound
+                    Where 
+                        ZoneId = @zoneId AND
+                    	ReadingPeriodTypeId = @readingPeriodTypeId AND
+	                    ReadingPeriodId = @readingPeriodId AND
+                        Year = @year AND
+	                    RemoveBy IS NULL";
         }
     }
 }
