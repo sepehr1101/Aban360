@@ -44,7 +44,8 @@ internal sealed class CalculationRequestWorkflowService : AbstractBaseConnection
     static int[] _allowedStatus =
     {
         _reCalculateRequired,
-        _setAssessmentResult
+        _setAssessmentResult,
+        _calculationConfirmedStatus 
     };
     public async Task CalculationRequestConfirmAsync(SetCalculationRequestInputDto inputDto, int userCode, CancellationToken cancellationToken)
     {

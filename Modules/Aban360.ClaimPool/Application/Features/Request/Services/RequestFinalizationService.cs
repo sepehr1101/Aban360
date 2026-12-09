@@ -67,6 +67,7 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
     private readonly ICommonZoneService _commonZoneService;
     private readonly IValidator<RequestConfirmInputDto> _validator;
     private string _currentDateJalali = DateTime.Now.ToShortPersianDateString();
+    private int _amountConfirmedStatusId = (int)TrackingStatusEnum.AmountIsConfirmed;
     private int _requestConfirmStatusId = (int)TrackingStatusEnum.Registered;
     private int _validCounterStateCode = (int)CounterStateCodeEnum.Common;
     private int _saleGroupServiceId = ReportLiterals.SaleRequestTypeId;
@@ -357,7 +358,7 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
             throw new InvalidTrackingException(ExceptionLiterals.NotFoundAnyOpenTrack);
         }
 
-        if (trackingInfo.StatusId != _requestConfirmStatusId)
+        if (trackingInfo.StatusId != _amountConfirmedStatusId)
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
         }
