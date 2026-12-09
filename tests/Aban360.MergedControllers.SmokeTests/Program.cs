@@ -20,6 +20,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
+[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
+
 public sealed class ExistingScenariosTests
 {
     [Xunit.Fact]
@@ -181,6 +183,27 @@ public sealed class ExistingScenariosTests
             const string sortShape = "sort:List<T><TicketSortCriterion{direction:String:Nullable:;field:String:Nullable:}>:Nullable:;";
             return contract.Route switch
             {
+                "v1/assessment/set-light-result" or "v1/assessment/set-pre-result" => contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape.Replace(";siphon100:",
+                        ";sewageCommercialUnit:Int32:NotNull:;sewageContractualCapacity:Int32:NotNull:;sewageDomesticUnit:Int32:NotNull:;sewageOtherUnit:Int32:NotNull:;siphon100:",
+                        StringComparison.Ordinal)).ToArray()
+                },
+                "v1/bill-return-cause/all" or "v1/bill-return-cause/get/{id}" or "v1/bill-return-cause/create" or "v1/bill-return-cause/update" => contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape
+                        .Replace("BillReturnCauseGetDto{code:Int32:NotNull:;", "BillReturnCauseGetDto{code:Int32:NotNull:;hasConsumption:Boolean:NotNull:;", StringComparison.Ordinal)
+                        .Replace("BillReturnCauseCreateDto{code:Int32:NotNull:;", "BillReturnCauseCreateDto{code:Int32:NotNull:;hasConsumption:Boolean:NotNull:;", StringComparison.Ordinal)
+                        .Replace("BillReturnCauseUpdateDto{code:Int32:NotNull:;", "BillReturnCauseUpdateDto{code:Int32:NotNull:;hasConsumption:Boolean?:Nullable:;", StringComparison.Ordinal)).ToArray()
+                },
+                "v1/customer-info/update/level2" => contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape
+                        .Replace("meterInstallationDateJalali:String:NotNull:", "meterInstallationDateJalali:String:Nullable:", StringComparison.Ordinal)
+                        .Replace("siphonInstallationDateJalali:String:NotNull:", "siphonInstallationDateJalali:String:Nullable:", StringComparison.Ordinal)
+                        .Replace("waterInstalltionRegistareDate:String:NotNull:", "waterInstalltionRegistareDate:String:Nullable:", StringComparison.Ordinal)
+                        .Replace("sewageInstalltionRegistareDate:String:NotNull:", "sewageInstalltionRegistareDate:String:Nullable:", StringComparison.Ordinal)).ToArray()
+                },
                 "v1/ticket-message/list" => contract with { Shapes = contract.Shapes.Select(shape =>
                     shape.StartsWith("input:", StringComparison.Ordinal)
                         ? shape.Replace(";ticketId:", ";" + sortShape + "ticketId:", StringComparison.Ordinal)

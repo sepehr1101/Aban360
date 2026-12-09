@@ -77,8 +77,15 @@ public sealed class ExistingScenariosTests
                         }, new AppUserManual(), CancellationToken.None), expected =>
                     {
                         JsonNode returned = expected["ReportData"]!["ReturnValues"]!;
-                        decimal originalConsumption = returned["Consumption"]!.GetValue<decimal>();
-                        returned["Consumption"] = cause is 3 or 5 or 6 ? Math.Abs(originalConsumption) : 0;
+                        if (cause is 3 or 5 or 6)
+                        {
+                            returned["Consumption"] = Math.Abs(returned["Consumption"]!.GetValue<decimal>());
+                        }
+                        else
+                        {
+                            returned["Consumption"] = 0;
+                            returned["ConsumptionAverage"] = 0;
+                        }
                     });
             }
 

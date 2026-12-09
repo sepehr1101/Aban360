@@ -42,7 +42,9 @@ public sealed class ExistingScenariosTests
         void Check(bool condition,string message){if(!condition) throw new Exception(message);checks++;}
         // Compare this consolidation at its recorded revision. The separate later-wave
         // and runtime tests exercise the current implementations and endpoint contracts.
-        CompilationUnitSyntax Read(string path) => Path.GetFileName(path) is "ReadingListService.cs" or "RequestRegistrationService.cs"
+        CompilationUnitSyntax Read(string path) => Path.GetFileName(path) == "RequestRegistrationService.cs"
+            ? ConsolidationRevision.ReadAt(ConsolidationRevision.LayerMerge, path)
+            : Path.GetFileName(path) == "ReadingListService.cs"
             ? CSharpSyntaxTree.ParseText(File.ReadAllText(Next28Checks.PriorSource(path))
                 .Replace("\r\n", "\n", StringComparison.Ordinal)).GetCompilationUnitRoot()
             : ConsolidationRevision.Read(path);

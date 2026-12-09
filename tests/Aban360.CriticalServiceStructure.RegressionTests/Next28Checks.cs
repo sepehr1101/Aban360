@@ -39,8 +39,15 @@ internal static class Next28Checks
         var consumers = JsonSerializer.Deserialize<Consumer[]>(File.ReadAllText(Folder + "consumers.json"))!;
         int checks = 0;
         void Check(bool condition, string message) { if (!condition) throw new Exception(message); checks++; }
-        CompilationUnitSyntax Read(string path) => CSharpSyntaxTree.ParseText(
-            File.ReadAllText(CompactChecks.CurrentSource(CompactChecks.PriorSource(path)))).GetCompilationUnitRoot();
+        CompilationUnitSyntax Read(string path)
+        {
+            string source = CompactChecks.CurrentSource(CompactChecks.PriorSource(path));
+            // Pricing and workflow subsequently acquired sewage validation and revised status rules.
+            // Keep the original operation-equivalence comparison at the layer merge.
+            return Path.GetFileName(source) is "CalculationRequestPricingService.cs" or "CalculationRequestWorkflowService.cs" or "RequestDisplayService.cs"
+                ? ConsolidationRevision.ReadAt(ConsolidationRevision.LayerMerge, source)
+                : CSharpSyntaxTree.ParseText(File.ReadAllText(source)).GetCompilationUnitRoot();
+        }
         string Tokens(SyntaxNode node) => string.Join("|", node.DescendantTokens().Select(t => t.RawKind + ":" + t.Text));
         string ReadBaselineRevision(string path)
         {
@@ -65,6 +72,13 @@ internal static class Next28Checks
                 foreach (var method in original.Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected = (MethodDeclarationSyntax)rename.Visit(method)!;
+                    if (op.Name == "RequestCofirmeHandler" && method.Identifier.ValueText == "Validate")
+                    {
+                        expected = (MethodDeclarationSyntax)new Rename(new Dictionary<string, string>
+                        {
+                            ["_requestConfirmStatusId"] = "_amountConfirmedStatusId"
+                        }).Visit(expected)!;
+                    }
                     if (op.Name == "CalculationRequestDisplayHandler" && method.Identifier.ValueText == "Handle")
                     {
                         // 88a495370 added the tracking ID to the report header.

@@ -58,7 +58,8 @@ public sealed class CustomerGeneralInfoTests
         Assert.Contains("t46.C2 AS RegionTitle", sql);
         Assert.Contains("LEFT JOIN [Db70].dbo.T51 t51 ON c.ZoneId = t51.C0", sql);
         Assert.Contains("LEFT JOIN [Db70].dbo.t46 t46 ON t51.C1 = t46.C0", sql);
-        Assert.Contains("CAST(0 AS bigint) AS WaterDebtAmount", sql);
+        Assert.Contains("LEFT JOIN CustomerWarehouse.dbo.WaterDebt wb ON c.BillId", sql);
+        Assert.Contains("CAST(IIF(wb.id IS NULL, 0, wb.Debt) AS bigint) AS WaterDebtAmount", sql);
     }
 
     [Fact]

@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Aban360.Common.ApplicationUser;
+using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
 using AutoMapper;
 using Microsoft.Extensions.DependencyInjection;
@@ -204,7 +205,19 @@ static class Operations19Checks
             if(type.IsGenericType&&type.GetGenericTypeDefinition()==typeof(Microsoft.Extensions.Logging.ILogger<>))return Activator.CreateInstance(typeof(Microsoft.Extensions.Logging.Abstractions.NullLogger<>).MakeGenericType(type.GetGenericArguments()[0]));
             return null;
         };
-        probe.ResultSnapshotTransform=value=>value is ITuple tuple?Enumerable.Range(0,tuple.Length).Select(i=>tuple[i]).ToArray():value;
+        MoshtrakOutputDto? request = null;
+        probe.ResultSnapshotTransform = value =>
+        {
+            if (old && value is ToCalculationConfirmGetDto display && request is not null)
+            {
+                display.KitId = request.KitId;
+                display.SewageCommercialUnit = request.SewageCommercialUnit;
+                display.SewageContractualCapacity = request.SewageContractualCapacity;
+                display.SewageDomesticUnit = request.SewageDomesticUnit;
+                display.SewageOtherUnit = request.SewageOtherUnit;
+            }
+            return value is ITuple tuple ? Enumerable.Range(0, tuple.Length).Select(i => tuple[i]).ToArray() : value;
+        };
         probe.ArgumentFactory=p=>
         {
             if(p.ParameterType==typeof(Stream))return new MemoryStream(new byte[]{1,2,3,4,5});
@@ -224,6 +237,8 @@ static class Operations19Checks
                 flow.MeterFlowStepId=op.Original.EndsWith("CalculationConfirmationHandler")||op.Original.EndsWith("MeterReadingCalculationConfirmThenSendSmsHandler")?Aban360.CalculationPool.Domain.Constants.MeterFlowStepEnum.ConsumptionChecked:Aban360.CalculationPool.Domain.Constants.MeterFlowStepEnum.Calculated;
             }
             if(op.Original.EndsWith("SwapRequestTypeHandler")&&result is Aban360.ClaimPool.Domain.Features.Request.Dto.Queries.TrackingOutputDto tracking)tracking.StatusId=(int)Aban360.ClaimPool.Domain.Constants.TrackingStatusEnum.RequestRegistered;
+            if (result is IEnumerable<MoshtrakOutputDto> requests)
+                request = requests.FirstOrDefault();
             Seed(result);return result;
         };
         probe.CallObserver=(contract,mi,args)=>
