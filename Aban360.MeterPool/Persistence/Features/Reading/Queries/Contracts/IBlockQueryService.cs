@@ -6,5 +6,6 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Contracts
     {
         Task<IEnumerable<BlockGetDto>> Get();
         Task<IEnumerable<BlockGetDto>> Get(Guid id);
+        Task<IEnumerable<BlockByLastStepGetDataOutputDto>> GetByBoundId(Guid id);
     }
 }

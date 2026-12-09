@@ -37,6 +37,24 @@ namespace Aban360.Api.Controllers.V1.MeterPool.Reading
             return Ok(result);
         }
         
+        [Route("to-be-generated/{zoneId}")]
+        [HttpPost, HttpGet]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<MeterReadingToBeGeneratedHeaderOutputDto, MeterReadingToBeGeneratedDataOutputDto>>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetToBeGenerated(int zoneId, CancellationToken cancellationToken)
+        {
+            ReportOutput<MeterReadingToBeGeneratedHeaderOutputDto, MeterReadingToBeGeneratedDataOutputDto> result = await _readingCartableHandler.GetToBeGeneratedAsync(zoneId,  cancellationToken);
+            return Ok(result);
+        }
+        
+        [Route("to-be-generated-detail/{boundId}")]
+        [HttpPost, HttpGet]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<BlockByLastStepGetHeaderOutputDto, BlockByLastStepGetDataOutputDto>>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetToBeGeneratedDetail(Guid boundId, CancellationToken cancellationToken)
+        {
+            ReportOutput<BlockByLastStepGetHeaderOutputDto, BlockByLastStepGetDataOutputDto> result = await _readingCartableHandler.GetBlockCartableAsync(boundId,  cancellationToken);
+            return Ok(result);
+        }
+        
         [Route("detail/{trackingId}")]
         [HttpPost, HttpGet]
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<DetailHeaderDto, DetailDataDto>>), StatusCodes.Status200OK)]

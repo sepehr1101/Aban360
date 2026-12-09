@@ -2,6 +2,7 @@
 using Aban360.MeterPool.Domain.Features.Reading.Dtos.Queries;
 using Aban360.MeterPool.Persistence.Features.Reading.Queries.Contracts;
 using Dapper;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.Configuration;
 
 namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
@@ -29,6 +30,12 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
         {
             string query = GetByPeriodTypeIdQuery();
             IEnumerable<BoundGetDto> result = await _sqlReportConnection.QueryAsync<BoundGetDto>(query, inputDto);
+            return result;
+        }
+        public async Task<IEnumerable<MeterReadingToBeGeneratedDataOutputDto>> GetCartable(int zoneId)
+        {
+            string query = GetCartableByZoneIdQuery();
+            IEnumerable<MeterReadingToBeGeneratedDataOutputDto> result = await _sqlReportConnection.QueryAsync<MeterReadingToBeGeneratedDataOutputDto>(query, new{ zoneId });
             return result;
         }
 
@@ -101,6 +108,39 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
 	                    ReadingPeriodId = @readingPeriodId AND
                         Year = @year AND
 	                    RemoveBy IS NULL";
+        }
+        private string GetCartableByZoneIdQuery()
+        {
+            return $@"SELECT
+                        bn.Id AS BoundId,
+                        bn.ReadingBoundId,
+                        bn.ReadingBoundTitle,
+                        bn.FromReadingNumber,
+                        bn.ToReadingNumber,
+                        bn.ReadingPeriodTypeId,
+                    	bn.ReadingPeriodId,
+                        COUNT(1) AS BlockCount,
+                        COUNT(CASE WHEN t.FlowStepId = 4 THEN 1 END) AS FinishedCount,
+                        COUNT(CASE WHEN t.FlowStepId NOT IN (4,5,10) THEN 1 END) AS NotFinishedCount,
+                    	IIF(COUNT(CASE WHEN t.FlowStepId NOT IN (4,5,10) THEN 1 END) > 0 ,0 ,1  ) IsFinished
+                    FROM Atlas.reading.Bound bn
+                    JOIN Atlas.reading.Block bl
+                        ON bn.Id = bl.BoundId
+                    JOIN Atlas.reading.Tracking t
+                        ON bl.Id = t.BlockId AND t.Seen = 0
+                    WHERE 
+                        bn.ZoneId = @ZoneId AND
+						bn.RemoveBy IS NULL AND
+						bl.RemoveBy Is NULL
+                    GROUP BY
+                        bn.Id,
+                        bn.ReadingBoundId,
+                        bn.ReadingBoundTitle,
+                        bn.FromReadingNumber,
+                        bn.ToReadingNumber,
+                        bn.ReadingPeriodTypeId,
+                    	bn.ReadingPeriodId
+                    ORDER BY bn.ReadingBoundId";
         }
     }
 }
