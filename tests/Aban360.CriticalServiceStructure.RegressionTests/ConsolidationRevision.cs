@@ -8,6 +8,7 @@ internal static class ConsolidationRevision
 {
     internal const string Revision = "ab1d78d3395ba69e174b18f98b0f59d07dd64cdf";
     internal const string Parent = "9dd9b6c375b7e8a096c0e9b08f8c73a4c5d22d35";
+    internal const string LayerMerge = "7a9ef66d81dd841972a4977839daed44e5ee5e86";
     private static readonly ConcurrentDictionary<string, CompilationUnitSyntax> Sources = new();
 
     internal static CompilationUnitSyntax Read(string path)
@@ -29,6 +30,10 @@ internal static class ConsolidationRevision
             ? "Aban360.ClaimPool." + path[prefix.Length..]
             : path;
     }
+
+    internal static CompilationUnitSyntax ReadAt(string revision, string path) =>
+        CSharpSyntaxTree.ParseText(Git("show", revision + ":" + path.Replace('\\', '/').TrimStart('.', '/'))
+            .Replace("\r\n", "\n", StringComparison.Ordinal)).GetCompilationUnitRoot();
 
     internal static string Git(params string[] arguments)
     {
