@@ -6,6 +6,7 @@ using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Services;
 using Aban360.SystemPool.Domain.Features.Settings.Exceptions;
 using Aban360.Common.Extensions;
+using Aban360.Common.Exceptions;
 using Aban360.Common.Literals;
 using Aban360.NotificationPool.Application.Features.Sms;
 using Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.Contracts;
@@ -74,6 +75,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
         [AllowAnonymous]
         [HttpPost]
         [Route("now")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<NowGenerateBillOutputDto>), StatusCodes.Status409Conflict)]
         [ProducesResponseType(typeof(ApiResponseEnvelope<NowGenerateBillOutputDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponseEnvelope<NowGenerateBillOutputDto>), StatusCodes.Status429TooManyRequests)]
         public async Task<IActionResult> GetInstantly(NowGenerateBillInputDto inputDto, CancellationToken cancellationToken)
@@ -122,6 +124,11 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
             catch (BillIssuanceDisabledException)
             {
                 throw;
+            }
+            catch (IdempotentOperationInProgressException exception)
+            {
+                return Conflict(new ApiResponseEnvelope<NowGenerateBillOutputDto>(
+                    StatusCodes.Status409Conflict, null, errors: [new ApiError(exception.Message, StatusCodes.Status409Conflict)]));
             }
             catch
             {

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Data;
 using System.Reflection;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
@@ -26,6 +27,16 @@ public sealed class BillBalanceTransactionTests
     private const int Customer = 42;
     private const string BillId = "1234567890123";
     private const int Amount = 123450;
+
+    [Fact]
+    public async Task InstantBillWritesUseTheLockTransactionWithoutOpeningOrCommittingAnother()
+    {
+        AuxiliarySqlState state = CreateState();
+        await Execute(state, "issue-now");
+        AssertCommittedBalances(state, Amount);
+        Assert.Equal(0, state.Report.FactoryCalls);
+        Assert.Single(state.Report.Events, item => item == "Commit");
+    }
 
     [Theory]
     [InlineData("issue-bill")]
@@ -371,8 +382,9 @@ public sealed class BillBalanceTransactionTests
                     break;
                 case "issue-bill":
                 case "issue-free":
+                case "issue-now":
                     ReturnTransactionFixture.BillGenerationService service = Handler<ReturnTransactionFixture.BillGenerationService>();
-                    bool isFree = operation == "issue-free";
+                    bool isFree = operation is "issue-free" or "issue-now";
                     string methodName = isFree ? "FreeGenerateBillExecSql" : "GenerateBillSqlCommands";
                     MethodInfo write = service.GetType().GetMethod(methodName, BindingFlags.Instance | BindingFlags.NonPublic)!;
                     BedBesCreateDto bedBes = new()
@@ -395,7 +407,7 @@ public sealed class BillBalanceTransactionTests
                             BindingFlags.Instance | BindingFlags.NonPublic)!;
                         kasrHa = (KasrHaDto)buildDiscount.Invoke(service, [customer, discount, issueInput, bedBes])!;
                     }
-                    await (Task)write.Invoke(service,
+                    List<object?> arguments =
                     [
                         new ZoneIdAndCustomerNumber(Zone, Customer),
                         bedBes,
@@ -403,7 +415,28 @@ public sealed class BillBalanceTransactionTests
                         new ContorUpdateDto { ZoneId = Zone, CustomerNumber = Customer, CurrentDateJalali = repair.TodayDate },
                         discount ?? new AbBahaCalculationDetails(),
                         user, 0, "Test bill",
-                    ])!;
+                    ];
+                    if (operation == "issue-now")
+                    {
+                        IDbConnection connection = state.Report.Connection;
+                        if (connection.State != ConnectionState.Open)
+                        {
+                            connection.Open();
+                        }
+                        using IDbTransaction lockTransaction = connection.BeginTransaction(IsolationLevel.ReadUncommitted);
+                        arguments.Add(lockTransaction);
+                        await (Task)write.Invoke(service, arguments.ToArray())!;
+                        Assert.False(state.Report.Committed);
+                        lockTransaction.Commit();
+                    }
+                    else
+                    {
+                        if (isFree)
+                        {
+                            arguments.Add(null);
+                        }
+                        await (Task)write.Invoke(service, arguments.ToArray())!;
+                    }
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(operation));

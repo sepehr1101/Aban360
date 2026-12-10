@@ -42,6 +42,9 @@ using Aban360.WorkflowPool.Persistence.DbSeeder.Implementations;
 using Aban360.WorkflowPool.Persistence.Extensions;
 using AutoMapper;
 using FluentMigrator;
+using FluentMigrator.Expressions;
+using FluentMigrator.Infrastructure;
+using Aban360.SystemPool.Persistence.Migrations;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -62,6 +65,14 @@ internal static class Program
         CheckModule("InstallationPool", 14030130, typeof(InstallationMigration), typeof(EquipmentBroker), typeof(IEquipmentBrokerService), typeof(InstallationPoolContext));
         CheckModule("WorkflowPool", 14040103, typeof(WorkflowMigration), typeof(WorkflowStatus), typeof(IWorkflowStatusService), typeof(WorkflowPoolContext));
         CheckModule("SystemPool", 14040712, typeof(SystemMigration), typeof(Faq), typeof(IFaqApplicationService), typeof(IFaqService));
+        using (ServiceProvider migrationServices = new ServiceCollection().BuildServiceProvider())
+        {
+            MigrationContext context = new(null!, migrationServices, null!);
+            new _1405_09_18_BillIssuanceSettings().GetUpExpressions(context);
+            Check(context.Expressions.Single() is ExecuteSqlStatementExpression sql
+                && sql.SqlStatement.Contains("CREATE TABLE [SystemPool].BillIssuanceSettings", StringComparison.Ordinal),
+                "The SystemPool migration must load the bill issuance SQL from its own assembly.");
+        }
         CheckModule("MeterPool", 14031218, typeof(MeterMigration), typeof(CounterState), typeof(ICounterStateService), typeof(MeterPoolContext));
         CheckModule("PaymentPool", 14040202, typeof(PaymentMigration), typeof(Bank), typeof(IBankReceiptService), typeof(PaymentPoolContext));
 

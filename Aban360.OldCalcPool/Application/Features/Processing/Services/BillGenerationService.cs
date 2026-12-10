@@ -98,6 +98,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private const int _NowGenerateBillMaxConsecutiveSelfClaimPeriods = 3;
         private readonly IValidator<NowGenerateBillInputDto> _billGenerationNowGenerateBillvalidator;
         private readonly INowGenerateBillRequestService _requestService;
+        private readonly INowGenerateBillLockService _nowGenerateBillLock;
         private static string _NowGenerateBillxApiKey = ReportLiterals.XApiKey;
         private static string _NowGenerateBillnowGenerateBillXApiKey = ReportLiterals.NowGenerateBillXApiKey;
         private static float _NowGenerateBillinvalidGTConsumptionPercent = 1.3f;
@@ -113,7 +114,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private static int _NowGenerateBillinvalidLTDistanceDay = 10;
         private static int _ExpireCurrentMothToGenerateBill = 8;
         private readonly IBillIssuanceSettingsService _billIssuanceSettings;
-        public BillGenerationService(IHttpContextAccessor contextAccessor, IBillGenerationBalanceQueryService customerInfoService, IOldTariffEngine tariffEngine, ICommonMemberQueryService commonMemberQueryService, IBedBesQueryService bedBesQueryService, IConfiguration configuration, IValidator<FreeGenerateBillInputDto> validator, IVariabService variabService, IValidator<GenerateBillInputDto> generateBillvalidator, ICommonZoneService commonZoneService, ISubscriptionEventQueryService subscriptionEventQueryService, IOpLogCommandService opLogCommandService, IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, INowGenerateBillRequestService requestService, IBillIssuanceSettingsService billIssuanceSettings) : base(configuration)
+        public BillGenerationService(IHttpContextAccessor contextAccessor, IBillGenerationBalanceQueryService customerInfoService, IOldTariffEngine tariffEngine, ICommonMemberQueryService commonMemberQueryService, IBedBesQueryService bedBesQueryService, IConfiguration configuration, IValidator<FreeGenerateBillInputDto> validator, IVariabService variabService, IValidator<GenerateBillInputDto> generateBillvalidator, ICommonZoneService commonZoneService, ISubscriptionEventQueryService subscriptionEventQueryService, IOpLogCommandService opLogCommandService, IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, INowGenerateBillRequestService requestService, IBillIssuanceSettingsService billIssuanceSettings, INowGenerateBillLockService nowGenerateBillLock) : base(configuration)
         {
             _billIssuanceSettings = billIssuanceSettings;
             _contextAccessor = contextAccessor;
@@ -144,6 +145,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             _billGenerationNowGenerateBillvalidator.NotNull(nameof(nowGenerateBillvalidator));
             _requestService = requestService;
             _requestService.NotNull(nameof(requestService));
+            _nowGenerateBillLock = nowGenerateBillLock;
         }
 
         public async Task<NewBillOutputDto> FreeGenerateBillAsync(FreeGenerateBillInputDto inputDto, string detailLogText, IAppUser appUser, CancellationToken cancellationToken)
@@ -152,7 +154,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             return await FreeGenerateBillCoreAsync(inputDto, detailLogText, appUser, cancellationToken);
         }
 
-        private async Task<NewBillOutputDto> FreeGenerateBillCoreAsync(FreeGenerateBillInputDto inputDto, string detailLogText, IAppUser appUser, CancellationToken cancellationToken)
+        private async Task<NewBillOutputDto> FreeGenerateBillCoreAsync(FreeGenerateBillInputDto inputDto, string detailLogText, IAppUser appUser, CancellationToken cancellationToken, IDbTransaction? issuanceTransaction = null)
         {
             await FreeGenerateBillInputValidate(inputDto, cancellationToken);
             ZoneIdAndCustomerNumber zoneIdAndCustomerNumber = await FreeGenerateBillGetZoneIdANdCustomerNumber(inputDto.BillId);
@@ -179,7 +181,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             KasrHaDto kasrHa = FreeGenerateBillGerKasrHa(customerInfo, abBahaCalcResult, inputDto, bedBes);
             ContorUpdateDto contorUpdate = FreeGenerateBillGetControUpdateDto(customerInfo, bedBes, inputDto.CounterStateCode ?? 0, previousInfo);
             string logtext = string.IsNullOrWhiteSpace(detailLogText) ? string.Format(OpLogLiterals.GenerateFreeBillOpLog, bedBes.ShGhabs1, bedBes.ShPard1, bedBes.Pard) : string.Join(" - ", detailLogText, string.Format(OpLogLiterals.GenerateFreeBillOpLog, bedBes.ShGhabs1, bedBes.ShPard1, bedBes.Pard));
-            await FreeGenerateBillExecSql(zoneIdAndCustomerNumber, bedBes, kasrHa, contorUpdate, abBahaCalcResult, appUser, inputDto.CounterStateCode, logtext);
+            await FreeGenerateBillExecSql(zoneIdAndCustomerNumber, bedBes, kasrHa, contorUpdate, abBahaCalcResult, appUser, inputDto.CounterStateCode, logtext, issuanceTransaction);
             return result;
         }
 
@@ -378,58 +380,69 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             return householdUnit;
         }
 
-        private async Task FreeGenerateBillExecSql(ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, BedBesCreateDto bedBes, KasrHaDto kasrHa, ContorUpdateDto contorUpdate, AbBahaCalculationDetails abBahaCalcResult, IAppUser appUser, int? counterStateCode, string logText)
+        private async Task FreeGenerateBillExecSql(ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, BedBesCreateDto bedBes, KasrHaDto kasrHa, ContorUpdateDto contorUpdate, AbBahaCalculationDetails abBahaCalcResult, IAppUser appUser, int? counterStateCode, string logText, IDbTransaction? issuanceTransaction)
+        {
+            if (issuanceTransaction is not null)
+            {
+                IDbConnection issuanceConnection = issuanceTransaction.Connection
+                    ?? throw new InvalidOperationException("The bill issuance transaction is no longer active.");
+                await FreeGenerateBillWriteAsync(issuanceConnection, issuanceTransaction, zoneIdAndCustomerNumber,
+                    bedBes, kasrHa, contorUpdate, abBahaCalcResult, counterStateCode);
+                return;
+            }
+
+            using IDbConnection connection = _sqlReportConnection;
+            if (connection.State != ConnectionState.Open)
+            {
+                connection.Open();
+            }
+
+            using IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.ReadUncommitted);
+            try
+            {
+                await FreeGenerateBillWriteAsync(connection, transaction, zoneIdAndCustomerNumber,
+                    bedBes, kasrHa, contorUpdate, abBahaCalcResult, counterStateCode);
+                transaction.Commit();
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
+            }
+        }
+
+        private async Task FreeGenerateBillWriteAsync(IDbConnection connection, IDbTransaction transaction,
+            ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, BedBesCreateDto bedBes, KasrHaDto kasrHa,
+            ContorUpdateDto contorUpdate, AbBahaCalculationDetails abBahaCalcResult, int? counterStateCode)
         {
             string dbName = GetDbName(zoneIdAndCustomerNumber.ZoneId);
-            using (IDbConnection connection = _sqlReportConnection)
+            BedBesCommandService bedBedCommandService = new(connection, transaction);
+            KasrHaCommandService kasrHasCommandService = new(connection, transaction);
+            MembersCommandService membersCommandService = new(connection, transaction);
+            WaterDebtCommandService waterDebtCommandService = new(connection, transaction);
+            BillCommandService billCommandService = new(connection, transaction);
+            ContorCommandService controCommandService = new(connection, transaction);
+            int bedBesRecordId = await bedBedCommandService.Insert(bedBes, dbName);
+            bool hasDiscount = abBahaCalcResult.DiscountSum > 0;
+            if (hasDiscount)
             {
-                if (connection.State != ConnectionState.Open)
-                {
-                    connection.Open();
-                }
+                kasrHa.IdBedbes = bedBesRecordId;
+                await kasrHasCommandService.Insert(kasrHa, dbName);
+            }
 
-                using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.ReadUncommitted))
-                {
-                    try
-                    {
-                        BedBesCommandService bedBedCommandService = new(connection, transaction);
-                        KasrHaCommandService kasrHasCommandService = new(connection, transaction);
-                        MembersCommandService membersCommandService = new(connection, transaction);
-                        WaterDebtCommandService waterDebtCommandService = new(connection, transaction);
-                        BillCommandService billCommandService = new(connection, transaction);
-                        ContorCommandService controCommandService = new(connection, transaction);
-                        OpLogWithTransactionCommandService opLogcommandService = new(_contextAccessor, connection, transaction);
-                        int bedBesRecordId = await bedBedCommandService.Insert(bedBes, dbName);
-                        bool hasDiscount = abBahaCalcResult.DiscountSum > 0;
-                        if (hasDiscount)
-                        {
-                            kasrHa.IdBedbes = bedBesRecordId;
-                            await kasrHasCommandService.Insert(kasrHa, dbName);
-                        }
+            BillByBedBedIdInsertDto billInsertByBedBesIdDto = new(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, FreeGenerateBillGetTypeId(counterStateCode), bedBesRecordId)
+            {
+                IsNewBillIssue = true,
+                JavaniDiscount = hasDiscount ? (decimal)abBahaCalcResult.JavaniDiscount : 0,
+                AvarezDiscount = hasDiscount ? (decimal)abBahaCalcResult.AvarezDiscount : 0,
+            };
+            await billCommandService.InsertByBedBesId(billInsertByBedBesIdDto, dbName);
 
-                        BillByBedBedIdInsertDto billInsertByBedBesIdDto = new(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, FreeGenerateBillGetTypeId(counterStateCode), bedBesRecordId)
-                        {
-                            IsNewBillIssue = true,
-                            JavaniDiscount = hasDiscount ? (decimal)abBahaCalcResult.JavaniDiscount : 0,
-                            AvarezDiscount = hasDiscount ? (decimal)abBahaCalcResult.AvarezDiscount : 0,
-                        };
-                        await billCommandService.InsertByBedBesId(billInsertByBedBesIdDto, dbName);
-
-                        if (!FreeGenerateBillIsAllowedZeroMeterNumber(counterStateCode))
-                        {
-                            await waterDebtCommandService.UpdateAmount(bedBes.ShGhabs1, (long)bedBes.Baha);
-                            await membersCommandService.UpdateBedbes(zoneIdAndCustomerNumber, (long)bedBes.Baha, bedBes.TodayDate, dbName);
-                            await controCommandService.Update(contorUpdate, dbName, true); //update contro
-                        }
-
-                        transaction.Commit();
-                    }
-                    catch (Exception es)
-                    {
-                        transaction.Rollback();
-                        throw es;
-                    }
-                }
+            if (!FreeGenerateBillIsAllowedZeroMeterNumber(counterStateCode))
+            {
+                await waterDebtCommandService.UpdateAmount(bedBes.ShGhabs1, (long)bedBes.Baha);
+                await membersCommandService.UpdateBedbes(zoneIdAndCustomerNumber, (long)bedBes.Baha, bedBes.TodayDate, dbName);
+                await controCommandService.Update(contorUpdate, dbName, true); //update contro
             }
         }
 
@@ -1301,8 +1314,26 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
 
         public async Task<NowGenerateBillOutputDto> NowGenerateBillAsync(NowGenerateBillInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
         {
+            IHeaderDictionary requestHeader = _contextAccessor.HttpContext.Request.Headers;
+            if (!requestHeader.TryGetValue(_NowGenerateBillxApiKey, out Microsoft.Extensions.Primitives.StringValues apiKey)
+                || apiKey != _NowGenerateBillnowGenerateBillXApiKey)
+            {
+                return new NowGenerateBillOutputDto("احراز هویت با خطا روبرو شد.", (int)NowGenerateBillErrorCodeEnum.BadRequest)
+                {
+                    SmsCategory = NowGenerateBillSmsCategoryEnum.System
+                };
+            }
+
             await _billIssuanceSettings.EnsureEnabledAsync(isBatch: false, cancellationToken);
-            var limitResult = await _requestService.Register(inputDto, cancellationToken);
+            return await _nowGenerateBillLock.ExecuteAsync(inputDto.BillId,
+                transaction => NowGenerateBillUnderLockAsync(inputDto, appUser, transaction, cancellationToken),
+                cancellationToken);
+        }
+
+        private async Task<NowGenerateBillOutputDto> NowGenerateBillUnderLockAsync(
+            NowGenerateBillInputDto inputDto, IAppUser appUser, IDbTransaction transaction, CancellationToken cancellationToken)
+        {
+            NowGenerateBillErrorCodeEnum limitResult = await _requestService.Register(inputDto, cancellationToken);
             if (limitResult == NowGenerateBillErrorCodeEnum.MobileDailyLimitReached)
             {
                 return new NowGenerateBillOutputDto("به حداکثر تعداد درخواست در روز رسیده‌اید.", (int)limitResult);
@@ -1332,11 +1363,11 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 return new NowGenerateBillOutputDto($"به سقف {_NowGenerateBillMaxConsecutiveSelfClaimPeriods} دوره متوالی صدور قبض خوداظهاری رسیده‌اید.", (int)NowGenerateBillErrorCodeEnum.NotAvailableNow);
             }
 
-            NewBillOutputDto freeBillResultTemp = await NowGenerateBillCalcFreeBill(inputDto, customerInfo, false, appUser, cancellationToken);
+            NewBillOutputDto freeBillResultTemp = await NowGenerateBillCalcFreeBill(inputDto, customerInfo, false, appUser, cancellationToken, transaction);
             NowGenerateBillOutputDto? result = NowGenerateBillBillValidate(freeBillResultTemp, customerInfo);
             if (result is null)
             {
-                NewBillOutputDto freeBillResult = await NowGenerateBillCalcFreeBill(inputDto, customerInfo, true, appUser, cancellationToken);
+                NewBillOutputDto freeBillResult = await NowGenerateBillCalcFreeBill(inputDto, customerInfo, true, appUser, cancellationToken, transaction);
                 return new NowGenerateBillOutputDto("موفق", (int)NowGenerateBillErrorCodeEnum.Success);
             }
 
@@ -1356,17 +1387,6 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private async Task<(ZoneIdAndCustomerNumber? , CustomerLastInfoGetDto? , NowGenerateBillOutputDto? )> NowGenerateBillCustomerValidate(NowGenerateBillInputDto inputDto)
         {
             string returnMessage = string.Empty;
-            IHeaderDictionary requestHeader = _contextAccessor.HttpContext.Request.Headers;
-            if (!requestHeader.Where(r => r.Key == _NowGenerateBillxApiKey && r.Value == _NowGenerateBillnowGenerateBillXApiKey).Any())
-            {
-                returnMessage = "احراز هویت با خطا روبرو شد.";
-                NowGenerateBillOutputDto result = new(returnMessage, (int)NowGenerateBillErrorCodeEnum.BadRequest)
-                {
-                    SmsCategory = NowGenerateBillSmsCategoryEnum.System
-                };
-                return (null, null, result);
-            }
-
             ZoneIdAndCustomerNumber? zoneIdAndCustomerNumber = await _commonMemberQueryService.Get(inputDto.BillId);
             if (zoneIdAndCustomerNumber == null)
             {
@@ -1449,7 +1469,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             return null;
         }
 
-        private async Task<NewBillOutputDto> NowGenerateBillCalcFreeBill(NowGenerateBillInputDto inputDto, CustomerLastInfoGetDto customerInfo, bool isConfirm, IAppUser appUser, CancellationToken cancellationToken)
+        private async Task<NewBillOutputDto> NowGenerateBillCalcFreeBill(NowGenerateBillInputDto inputDto, CustomerLastInfoGetDto customerInfo, bool isConfirm, IAppUser appUser, CancellationToken cancellationToken, IDbTransaction transaction)
         {
             string detailLogText = OpLogLiterals.NowGenerateBillOpLog;
             FreeGenerateBillInputDto freeGenerateBillDto = new()
@@ -1464,7 +1484,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 OperatorCode = FreeGenerateBillOperatorCodeEnum.SelfClaimRemote,
                 IsConfirm = isConfirm,
             };
-            NewBillOutputDto freeResult = await FreeGenerateBillCoreAsync(freeGenerateBillDto, detailLogText, appUser, cancellationToken);
+            NewBillOutputDto freeResult = await FreeGenerateBillCoreAsync(freeGenerateBillDto, detailLogText, appUser, cancellationToken, transaction);
             return freeResult;
         }
     }

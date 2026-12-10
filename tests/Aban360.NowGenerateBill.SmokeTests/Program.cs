@@ -1,5 +1,6 @@
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using System.Reflection;
+using System.Data;
 using System.Text.Json;
 using Aban360.Common.Db.Services.Dtos;
 using DNTPersianUtils.Core;
@@ -29,6 +30,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Aban360.ReportPool.Domain.Base;
 
 public sealed class ExistingScenariosTests
 {
@@ -87,6 +89,18 @@ public sealed class ExistingScenariosTests
             "Request service resolves through existing persistence registration");
 
         var requestService = new Requests();
+        DefaultHttpContext authorizedContext = new();
+        authorizedContext.Request.Headers[ReportLiterals.XApiKey] = ReportLiterals.NowGenerateBillXApiKey;
+        bool issuanceBusy = false;
+        object issueLock = Stub.For(typeof(INowGenerateBillLockService), (_, values) =>
+        {
+            if (issuanceBusy)
+            {
+                throw new IdempotentOperationInProgressException("Busy");
+            }
+
+            return ((Func<IDbTransaction, Task<NowGenerateBillOutputDto>>)values[1]!)(null!);
+        });
         var handlerType = typeof(IBillGenerationService).Assembly.GetType(
             "Aban360.OldCalcPool.Application.Features.Processing.Services.BillGenerationService", true)!;
         bool issuanceEnabled = true;
@@ -97,9 +111,10 @@ public sealed class ExistingScenariosTests
         });
         var arguments = handlerType.GetConstructors().Single().GetParameters().Select(parameter =>
             parameter.ParameterType == typeof(IBillIssuanceSettingsService) ? issuanceSettings :
+            parameter.ParameterType == typeof(INowGenerateBillLockService) ? issueLock :
             parameter.ParameterType == typeof(INowGenerateBillRequestService) ? (object)requestService :
             parameter.ParameterType == typeof(IConfiguration) ? configuration :
-            parameter.ParameterType == typeof(IHttpContextAccessor) ? new HttpContextAccessor { HttpContext = new DefaultHttpContext() } :
+            parameter.ParameterType == typeof(IHttpContextAccessor) ? new HttpContextAccessor { HttpContext = authorizedContext } :
             parameter.ParameterType.IsInstanceOfType(new NowGenerateBillValidator()) ? new NowGenerateBillValidator() :
             Stub.For(parameter.ParameterType, (_, _) => throw new Exception("Bill processing must not run"))).ToArray();
         var handler = (IBillGenerationService)Activator.CreateInstance(handlerType, arguments)!;
@@ -113,6 +128,11 @@ public sealed class ExistingScenariosTests
         await Xunit.Assert.ThrowsAsync<BillIssuanceDisabledException>(() => handler.GenerateBillAsync(null!, new AppUserManual(), cancellation.Token));
         Check(requestService.Calls == 0, "Disabled issuance does not register a request");
         issuanceEnabled = true;
+        issuanceBusy = true;
+        await Xunit.Assert.ThrowsAsync<IdempotentOperationInProgressException>(
+            () => handler.NowGenerateBillAsync(valid, new AppUserManual(), cancellation.Token));
+        Check(requestService.Calls == 0, "A concurrent bill request is rejected before recording quota");
+        issuanceBusy = false;
 
         foreach (var code in new[] { NowGenerateBillErrorCodeEnum.MobileDailyLimitReached, NowGenerateBillErrorCodeEnum.BillDailyLimitReached })
         {
@@ -173,7 +193,9 @@ public sealed class ExistingScenariosTests
         {
             Check(requestService.Calls == previousCalls + 1, "Invalid input is registered before existing validation rejects it");
         }
+        authorizedContext.Request.Headers.Remove(ReportLiterals.XApiKey);
         var unauthorized = await handler.NowGenerateBillAsync(valid, new AppUserManual(), CancellationToken.None);
+        Check(requestService.Calls == previousCalls + 1, "Unauthorized requests do not reserve quota");
         Check(unauthorized.ErrorCode == (int)NowGenerateBillErrorCodeEnum.BadRequest,
             "Requests below the limit still follow existing API key validation");
         Check(unauthorized.SmsCategory == NowGenerateBillSmsCategoryEnum.System,
@@ -196,6 +218,7 @@ public sealed class ExistingScenariosTests
             context.Request.Headers[Aban360.ReportPool.Domain.Base.ReportLiterals.XApiKey] =
                 Aban360.ReportPool.Domain.Base.ReportLiterals.NowGenerateBillXApiKey;
             var limitArguments = handlerType.GetConstructors().Single().GetParameters().Select(parameter =>
+                parameter.ParameterType == typeof(INowGenerateBillLockService) ? issueLock :
                 parameter.ParameterType == typeof(INowGenerateBillRequestService) ? (object)requestService :
                 parameter.ParameterType == typeof(IConfiguration) ? configuration :
                 parameter.ParameterType == typeof(IHttpContextAccessor) ? new HttpContextAccessor { HttpContext = context } :
@@ -285,6 +308,9 @@ public sealed class ExistingScenariosTests
         Check(!JsonDocument.Parse(JsonSerializer.Serialize(recentBill)).RootElement.TryGetProperty("SmsCategory", out _),
             "SMS category metadata is excluded from API JSON");
 
+        var duplicate = await InvokeController(() => throw new IdempotentOperationInProgressException("Busy"), valid);
+        Check(duplicate.Response.StatusCode == 409 && duplicate.Jobs.Count == 0 && duplicate.SuccessSmsCalls == 0,
+            "A concurrent duplicate receives HTTP 409 without a failure or success SMS");
         var unexpectedFailure = await InvokeController(() => throw new Exception("Private database error"), valid);
         Check(unexpectedFailure.Jobs.Count == 1 && ((string)unexpectedFailure.Jobs[0].Args[1]).Contains(SmsTemplates.NowGenerateBillSystemReason)
             && !((string)unexpectedFailure.Jobs[0].Args[1]).Contains("Private database error"),
