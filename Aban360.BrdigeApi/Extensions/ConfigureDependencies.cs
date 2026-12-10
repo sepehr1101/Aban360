@@ -18,6 +18,7 @@ using Aban360.UserPool.Persistence.Extensions;
 using Aban360.NotificationPool.Application.Extensions;
 using Aban360.CalculationPool.Infrastructure.Extensions;
 using Aban360.CommunicationPool.Persistence.Extensions;
+using Aban360.SystemPool.Application.Extenstions;
 
 namespace Aban360.BrdigeApi.Extensions
 {
@@ -26,6 +27,7 @@ namespace Aban360.BrdigeApi.Extensions
         public static void AddDI(this IServiceCollection services)
         {
             services.AddCommonDbDI();
+            services.AddBillIssuanceSettingsInjections();
             services.AddUserPoolDI();
             services.AddReportPoolDI();
             services.AddLocationPoolDI();
