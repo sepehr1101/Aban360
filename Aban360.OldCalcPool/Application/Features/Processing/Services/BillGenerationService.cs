@@ -26,7 +26,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using System.Data;
 using System.Diagnostics;
-using Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.Implementations;
 using Aban360.ReportPool.Domain.Features.Transactions;
 using Aban360.ReportPool.Persistence.Features.Transactions.Contracts;
 using Aban360.OldCalcPool.Domain.Constants;
@@ -114,7 +113,23 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private static int _NowGenerateBillinvalidLTDistanceDay = 10;
         private static int _ExpireCurrentMothToGenerateBill = 8;
         private readonly IBillIssuanceSettingsService _billIssuanceSettings;
-        public BillGenerationService(IHttpContextAccessor contextAccessor, IBillGenerationBalanceQueryService customerInfoService, IOldTariffEngine tariffEngine, ICommonMemberQueryService commonMemberQueryService, IBedBesQueryService bedBesQueryService, IConfiguration configuration, IValidator<FreeGenerateBillInputDto> validator, IVariabService variabService, IValidator<GenerateBillInputDto> generateBillvalidator, ICommonZoneService commonZoneService, ISubscriptionEventQueryService subscriptionEventQueryService, IOpLogCommandService opLogCommandService, IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, INowGenerateBillRequestService requestService, IBillIssuanceSettingsService billIssuanceSettings, INowGenerateBillLockService nowGenerateBillLock) : base(configuration)
+        public BillGenerationService(
+            IHttpContextAccessor contextAccessor, 
+            IBillGenerationBalanceQueryService customerInfoService, 
+            IOldTariffEngine tariffEngine,
+            ICommonMemberQueryService commonMemberQueryService, 
+            IBedBesQueryService bedBesQueryService, 
+            IConfiguration configuration,
+            IValidator<FreeGenerateBillInputDto> validator, 
+            IVariabService variabService,
+            IValidator<GenerateBillInputDto> generateBillvalidator, 
+            ICommonZoneService commonZoneService, 
+            ISubscriptionEventQueryService subscriptionEventQueryService,
+            IOpLogCommandService opLogCommandService,
+            IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, 
+            INowGenerateBillRequestService requestService, 
+            IBillIssuanceSettingsService billIssuanceSettings,
+            INowGenerateBillLockService nowGenerateBillLock) : base(configuration)
         {
             _billIssuanceSettings = billIssuanceSettings;
             _contextAccessor = contextAccessor;
