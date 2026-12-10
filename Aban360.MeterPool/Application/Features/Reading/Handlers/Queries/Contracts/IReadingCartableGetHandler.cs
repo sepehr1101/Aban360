@@ -9,5 +9,7 @@ namespace Aban360.MeterPool.Application.Features.Reading.Handlers.Queries.Contra
     {
         Task<ReportOutput<MeterReadingCartableHeaderOutputDto, MeterReadingCartableDataOutputDto>> Handle(MeterReadingCartableInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken);
         Task<ReportOutput<BoundByConditionGetDto, ReadingBoundGetDto>> ReadingBoundByZoneIdAsync(BoundByConditionGetDto inputDto, CancellationToken cancellationToken);
+        Task<ReportOutput<MeterReadingToBeGeneratedHeaderOutputDto, MeterReadingToBeGeneratedDataOutputDto>> GetToBeGeneratedAsync(int zoneId, CancellationToken cancellationToken);
+        Task<ReportOutput<BlockByLastStepGetHeaderOutputDto, BlockByLastStepGetDataOutputDto>> GetBlockCartableAsync(Guid boundId, CancellationToken cancellationToken);
     }
 }
