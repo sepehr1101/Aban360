@@ -25,6 +25,12 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
             IEnumerable<BlockGetDto> result = await _sqlReportConnection.QueryAsync<BlockGetDto>(query, new { id });
             return result;
         }
+        public async Task<IEnumerable<BlockByLastStepGetDataOutputDto>> GetByBoundId(Guid id)
+        {
+            string query = GetByBoundIdQuery();
+            IEnumerable<BlockByLastStepGetDataOutputDto> result = await _sqlReportConnection.QueryAsync<BlockByLastStepGetDataOutputDto>(query, new { id });
+            return result;
+        }
 
         private string GetQuery()
         {
@@ -57,6 +63,33 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
                     Where
                     	RemoveBy IS NULL AND
                     	Id = @Id ";
+        }
+        private string GetByBoundIdQuery()
+        {
+            return $@"Select 
+                    	b.Id,
+                    	b.BoundId ,
+                    	b.ReadingBlockId ,
+                    	b.ReadingBlockTitle ,
+                    	b.FromReadingNumber ,
+                    	b.ToReadingNumber ,
+                    	b.CustomerCount ,
+                    	b.OrderDigit ,
+                    	b.OrderPersian ,
+						t.FlowStepId LatestFlowStepId,
+						f.Title LatestFlowStepTitle,
+						t.CounterReaderCode,
+						t.CounterReaderId,
+						t.CounterReaderName,
+						t.CounterReaderMobile
+                    From [Atlas].reading.Block b
+					Join [Atlas].reading.Tracking t
+						ON b.Id = t.BlockId AND t.Seen = 0
+					Join [Atlas].reading.FlowStep f
+						ON t.FlowStepId = f.Id
+                    Where
+                    	b.RemoveBy IS NULL AND
+						b.BoundId = @id ";
         }
     }
 }

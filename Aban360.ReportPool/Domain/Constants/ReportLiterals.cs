@@ -371,6 +371,8 @@
 
         public static string BillReadingList { get { return $" لیست قرائت "; } }
         public static string ReadingCartable { get { return $" کارتابل قرائت"; } }
+        public static string BoundCartable { get { return $" کارتابل لیست قرائت"; } }
+        public static string BlockCartable { get { return $" جزئیات کارتابل لیست قرائت"; } }
         public static string ReadingTreackingFlow { get { return $" روند قرائت"; } }
         public static string ReadingDetail { get { return $" جزئیات لیست قرائت"; } }
         public static string InvalidPaymentId { get { return $" شناسه پرداخت نامعتبر "; } }
