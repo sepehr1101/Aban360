@@ -140,7 +140,9 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
 	             RegisterDay RegisterDate,
 	             IIF(SumItems<0, 0, SumItems) DebtAmount,
                  IIF(SumItems<0, SumItems*-1, 0) CreditAmount,
-	             (Case When TypeCode=8 Then v.Title Else TypeId End) + N' ' + ISNULL(ReturnCauseTitle,'') as [Description],
+                 IIF(TypeCode=3, N'اصلاحات مثبت' + N' ' + ISNULL(ModifyCauseTitle COLLATE DATABASE_DEFAULT,''),
+                     (Case When TypeCode=8 Then v.Title COLLATE DATABASE_DEFAULT Else TypeId COLLATE DATABASE_DEFAULT End)
+                     + N' ' + ISNULL(ReturnCauseTitle COLLATE DATABASE_DEFAULT,'')) as [Description],
                  ROUND(ConsumptionAverage , 0) ConsumptionAverage, 
 	             Consumption,
 	             NULL BankTitle,

@@ -2,6 +2,7 @@
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Literals;
+using Aban360.OldCalcPool.Domain.Constants;
 using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries;
 using Aban360.OldCalcPool.Persistence.Features.WaterReturn.Queries.Contracts;
 using Dapper;
@@ -252,7 +253,9 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Queries.Implement
                     		a.fas_baha SewageAmount,
                     		a.operator Operator,
                     		a.elat ReturnCauseId,
-                    		r.Title ReturnCauseTitle,
+                            IIF(a.TransactionKind = {(int)WaterReturnTransactionKind.PositiveModification} OR (a.TransactionKind IS NULL AND a.type = 4 AND a.elat = 1),
+                                ISNULL(NULLIF(a.ModifyCauseTitle, N''), N'اصلاحات مثبت') COLLATE DATABASE_DEFAULT,
+                                r.Title COLLATE DATABASE_DEFAULT) ReturnCauseTitle,
 							a.jalase_no,
                             a.Description,
                     		Rn=Row_Number() Over(Partition By a.jalase_no Order by a.date_bed Desc, a.Id Desc)
@@ -311,7 +314,9 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Queries.Implement
                     		a.fas_baha SewageAmount,
                     		a.operator Operator,
                     		a.elat ReturnCauseId,
-                    		r.Title ReturnCauseTitle,
+                            IIF(a.TransactionKind = {(int)WaterReturnTransactionKind.PositiveModification} OR (a.TransactionKind IS NULL AND a.type = 4 AND a.elat = 1),
+                                ISNULL(NULLIF(a.ModifyCauseTitle, N''), N'اصلاحات مثبت') COLLATE DATABASE_DEFAULT,
+                                r.Title COLLATE DATABASE_DEFAULT) ReturnCauseTitle,
 							a.jalase_no,
                             a.Description,
                     		Rn=Row_Number() Over(Partition By a.jalase_no Order by a.date_bed Desc, a.Id Desc)

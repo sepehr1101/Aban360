@@ -54,7 +54,7 @@ try {
     }
     if (-not $ready) { throw 'SQL Server did not become ready.' }
 
-    dotnet test $project --filter 'FullyQualifiedName~BillWarehouseInsertColumnTests|FullyQualifiedName~BillBalanceTransactionTests|FullyQualifiedName~BatchBillMappingTests' --verbosity minimal
+    dotnet test $project --filter 'FullyQualifiedName~BillWarehouseInsertColumnTests|FullyQualifiedName~BillBalanceTransactionTests|FullyQualifiedName~BatchBillMappingTests|FullyQualifiedName~UnconfirmedReturnCauseTests|FullyQualifiedName~SubscriptionCardexDescriptionTests' --verbosity minimal
     if ($LASTEXITCODE -ne 0) { throw 'Bill warehouse insert regression tests failed.' }
 }
 finally {
