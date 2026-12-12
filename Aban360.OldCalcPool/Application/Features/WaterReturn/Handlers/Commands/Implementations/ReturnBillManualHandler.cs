@@ -109,8 +109,8 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             WaterReturnTransactionKind transactionKind = inputDto.ReturnType == ReturnBillManualTypeEnum.Returned
                 ? WaterReturnTransactionKind.ManualReturn
                 : WaterReturnTransactionKind.PositiveModification;
-            autoBackDto.TransactionKind = transactionKind;
-            zeroAutoBackDto.TransactionKind = transactionKind;
+            SetTransactionMetadata(autoBackDto, transactionKind, inputDto.ReturnCauseId, returnCauseTitle);
+            SetTransactionMetadata(zeroAutoBackDto, transactionKind, inputDto.ReturnCauseId, returnCauseTitle);
             ICollection<AutoBackCreateDto> autoBackCreateDto = new List<AutoBackCreateDto>() { zeroAutoBackDto, zeroAutoBackDto, autoBackDto };
            
             if (!inputDto.IsConfirm)
@@ -123,6 +123,13 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 
             return GetResult(repairCreateDto, customerInfo, returnCauseTitle);
         }
+        private static void SetTransactionMetadata(AutoBackCreateDto row, WaterReturnTransactionKind transactionKind, int causeId, string causeTitle)
+        {
+            row.TransactionKind = transactionKind;
+            row.ModifyCauseId = transactionKind == WaterReturnTransactionKind.PositiveModification ? causeId : null;
+            row.ModifyCauseTitle = transactionKind == WaterReturnTransactionKind.PositiveModification ? causeTitle : null;
+        }
+
         private async Task ExecSql(ICollection<AutoBackCreateDto> autoBackCreateDto, RepairCreateDto repairCreateDto, CustomerInfoOutputDto customerInfo, IAppUser appUser, string dbName)
         {
             using (IDbConnection connection = _sqlReportConnection)

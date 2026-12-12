@@ -213,6 +213,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Queries.Implement
                         tmp_taviz_date AS TmpTavizDate,
                         Description,
                         TransactionKind,
+                        ModifyCauseId,
+                        ModifyCauseTitle,
                         IsConfirmed,
                         IsDeleted
                     FROM [{dbName}].dbo.[autoback]

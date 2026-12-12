@@ -2,6 +2,7 @@
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
+using Aban360.OldCalcPool.Domain.Constants;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Input;
 using Aban360.OldCalcPool.Persistence.Constants;
@@ -36,10 +37,20 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                 throw new InvalidBillCommandException(Exceptionliterals.InvalidBillInsert);
             }
         }
-        public async Task InsertReturnByRepair(int repairId, string dbName)
+        public async Task InsertReturnByRepair(int repairId, string dbName, WaterReturnTransactionKind? transactionKind = null,
+            int? modifyCauseId = null, string? modifyCauseTitle = null)
         {
             string command = GetInsertReturnByRepairCommand(dbName);
-            int recordCount = await _connection.ExecuteAsync(command, new { id = repairId }, _transaction);
+            bool? isPositiveModification = transactionKind.HasValue
+                ? transactionKind == WaterReturnTransactionKind.PositiveModification
+                : null;
+            int recordCount = await _connection.ExecuteAsync(command, new
+            {
+                id = repairId,
+                IsPositiveModification = isPositiveModification,
+                ModifyCauseId = modifyCauseId,
+                ModifyCauseTitle = modifyCauseTitle
+            }, _transaction);
             if (recordCount <= 0)
             {
                 throw new ReturnedBillException(ExceptionLiterals.InvalidSaveReturn);
@@ -489,7 +500,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                         ItemOff10, ItemOff11, ItemOff12, ItemOff13, ItemOff14, ItemOff15, ItemOff16, ItemOff17, ItemOff18,
                         IsFree, VillageId, VillageName, ZoneId2, ReadingStateTitle, PayId,
                         CounterStateCode, TypeCode, TypeTitle, ReturnCauseId, ReturnCauseTitle,
-                        BranchTypeId, IsSettlement, OldDbDel, OldDbSerial, SewageV, HouseholdCount
+                        BranchTypeId, IsSettlement, OldDbDel, OldDbSerial, SewageV, HouseholdCount,
+                        ModifyCauseId, ModifyCauseTitle
                     )
                     select
                     	b.town ZoneId,
@@ -577,14 +589,16 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     	NULL CounterStateCode,
                     	IIF(type=4 and elat=1,3,IIF(type=4 and elat=2,4,5)) TypeCode,
                     	IIF(type=4 and elat=1,N'اصلاحات مثبت',IIF(type=4 and elat=2,N'اصلاحات منفی',N'برگشتی')) TypeTitle,
-                    	rc.Id,
-                    	rc.Title,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN NULL ELSE rc.Id END,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN NULL ELSE rc.Title END,
                     	b.noe_va,
                     	0 IsSettlement,
                         0 OldDbDel ,
                         0 OldDbSerial,
                         0 SewageV,
-                        0 HouseholdCount
+                        0 HouseholdCount,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseId ELSE NULL END,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseTitle ELSE NULL END
                     from [{dbName}].dbo.REPAIR b
                     join Db70.dbo.T51 z
                     	on b.town=z.C0
@@ -600,6 +614,9 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     	ON b.enshab=q.C0
                     LEFT OUTER JOIN [Db70].dbo.BillReturnCause rc
                     	ON b.elat=rc.Id
+                    CROSS APPLY (SELECT CASE
+                        WHEN @IsPositiveModification = 1 OR (@IsPositiveModification IS NULL AND b.type = 4 AND b.elat = 1)
+                        THEN 1 ELSE 0 END AS IsPositiveModification) cause
                     WHERE b.id=@id";
         }
         private string GetUpdateOldDbDelCommand()

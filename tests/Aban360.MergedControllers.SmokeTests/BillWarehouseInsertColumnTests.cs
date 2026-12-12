@@ -1,14 +1,54 @@
 using System.Data;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Contracts;
+using Aban360.OldCalcPool.Domain.Constants;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Output;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implementations;
+using Aban360.OldCalcPool.Persistence.Features.WaterReturn.Command.Implementations;
+using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Commands;
 using Dapper;
 using Microsoft.Data.SqlClient;
 using Xunit;
 
 public sealed class BillWarehouseInsertColumnTests
 {
+    [Theory]
+    [InlineData(WaterReturnTransactionKind.ManualReturn, false)]
+    [InlineData(WaterReturnTransactionKind.PositiveModification, true)]
+    public async Task ManualRegistrationPersistsCauseInAtlasOnly(WaterReturnTransactionKind kind, bool positive)
+    {
+        Type handler = typeof(IReturnBillManualHandler).Assembly.GetTypes().Single(type =>
+            type.Name == "ReturnBillManualHandler" && typeof(IReturnBillManualHandler).IsAssignableFrom(type));
+        MethodInfo metadata = handler.GetMethod("SetTransactionMetadata", BindingFlags.Static | BindingFlags.NonPublic)!;
+        AutoBackCreateDto row = new() { Elat = positive ? 1 : 19 };
+        AutoBackCreateDto zero = new() { Elat = row.Elat };
+        foreach (AutoBackCreateDto dto in new[] { row, zero })
+            metadata.Invoke(null, [dto, kind, 19, "Positive correction"]);
+        Assert.Equal(positive ? 1m : 19m, Convert.ToDecimal(row.Elat));
+        Assert.Equal(positive ? 19 : (int?)null, row.ModifyCauseId);
+        Assert.Equal(positive ? "Positive correction" : null, row.ModifyCauseTitle);
+        Assert.Equal(row.ModifyCauseId, zero.ModifyCauseId);
+        Assert.Equal(row.ModifyCauseTitle, zero.ModifyCauseTitle);
+
+        SqlRecording recording = new();
+        using RecordingConnection connection = recording.Connection;
+        connection.Open();
+        using IDbTransaction transaction = connection.BeginTransaction();
+        AutoBackCommandService service = new(connection, transaction);
+        await service.Create(new[] { zero, zero, row }, "Atlas", true);
+        await service.Create(new[] { zero, zero, row }, "131302", false);
+        Assert.Equal(6, recording.Commands.Count);
+        foreach (var captured in recording.Commands.Take(3))
+        {
+            Assert.Contains("ModifyCauseId, ModifyCauseTitle", captured.Sql);
+            Assert.Equal(positive ? 19 : (object)DBNull.Value, captured.Parameters["ModifyCauseId"]);
+            Assert.Equal(positive ? "Positive correction" : (object)DBNull.Value, captured.Parameters["ModifyCauseTitle"]);
+        }
+        Assert.All(recording.Commands.Skip(3), captured => Assert.DoesNotContain("ModifyCauseId", captured.Sql));
+    }
+
     [Theory]
     [InlineData("issue")]
     [InlineData("return")]
@@ -31,7 +71,7 @@ public sealed class BillWarehouseInsertColumnTests
         List<string> expected = GetExpectedColumns(operation);
 
         Assert.Equal(expected, columns);
-        Assert.Equal(operation == "restore" ? 89 : 93, columns.Length);
+        Assert.Equal(operation == "restore" ? 89 : operation == "return" ? 95 : 93, columns.Length);
         Assert.Equal(columns.Length, expressions.Length);
         Assert.Equal(columns.Length, columns.Distinct(StringComparer.OrdinalIgnoreCase).Count());
 
@@ -41,8 +81,10 @@ public sealed class BillWarehouseInsertColumnTests
         Assert.Equal("b.noe_va", mapping["BranchTypeId"]);
         if (operation == "return")
         {
-            Assert.Equal("rc.Id", mapping["ReturnCauseId"]);
-            Assert.Equal("rc.Title", mapping["ReturnCauseTitle"]);
+            Assert.Equal("CASE WHEN cause.IsPositiveModification = 1 THEN NULL ELSE rc.Id END", mapping["ReturnCauseId"]);
+            Assert.Equal("CASE WHEN cause.IsPositiveModification = 1 THEN NULL ELSE rc.Title END", mapping["ReturnCauseTitle"]);
+            Assert.Equal("CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseId ELSE NULL END", mapping["ModifyCauseId"]);
+            Assert.Equal("CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseTitle ELSE NULL END", mapping["ModifyCauseTitle"]);
             Assert.EndsWith("*baha SumItems", mapping["SumItems"]);
             Assert.All(Enumerable.Range(1, 18), index => Assert.Equal("0", mapping[$"ItemOff{index}"]));
         }
@@ -61,6 +103,9 @@ public sealed class BillWarehouseInsertColumnTests
     [InlineData("issue")]
     [InlineData("return")]
     [InlineData("restore")]
+    [InlineData("manual-return")]
+    [InlineData("positive")]
+    [InlineData("legacy-positive")]
     public async Task WarehouseInsertPreservesEveryValueAfterAddingAnOptionalColumn(string operation)
     {
         SqlConnectionStringBuilder server = new(Environment.GetEnvironmentVariable(OldCalcSqlTheoryAttribute.ConnectionVariable)!)
@@ -76,11 +121,16 @@ public sealed class BillWarehouseInsertColumnTests
             await db.ExecuteAsync($"CREATE DATABASE [{database}]");
             db.ChangeDatabase(database);
             await SeedSourcesAsync(db);
+            bool positive = operation is "positive" or "legacy-positive";
+            if (positive)
+                await db.ExecuteAsync("UPDATE dbo.REPAIR SET type = 4, elat = 1");
+            if (operation == "manual-return")
+                await db.ExecuteAsync("UPDATE dbo.REPAIR SET type = 3");
 
             List<string> columns = GetExpectedColumns(operation);
             using DataTable bulkMapping = GetBulkMapping();
             string definitions = string.Join(", ", columns.Select(column =>
-                $"[{column}] {GetSqlType(bulkMapping.Columns[column]?.DataType ?? typeof(int))} NULL"));
+                $"[{column}] {(column == "ModifyCauseTitle" ? "nvarchar(255)" : GetSqlType(bulkMapping.Columns[column]?.DataType ?? typeof(int)))} NULL"));
             await db.ExecuteAsync($"CREATE TABLE dbo.Bills (Id int IDENTITY PRIMARY KEY, {definitions})");
 
             (string sql, Dictionary<string, object> parameters, _) = await CaptureAsync(operation);
@@ -102,21 +152,29 @@ public sealed class BillWarehouseInsertColumnTests
             // New column exists only inside the disposable test database, never in production.
             if (operation == "restore")
                 await db.ExecuteAsync("ALTER TABLE dbo.Bills ADD OldDbDel bit NULL, OldDbSerial int NULL, SewageV int NULL, HouseholdCount int NULL");
+            if (!IsReturn(operation))
+                await db.ExecuteAsync("ALTER TABLE dbo.Bills ADD ModifyCauseId int NULL, ModifyCauseTitle nvarchar(255) NULL");
             await db.ExecuteAsync("ALTER TABLE dbo.Bills ADD FutureOptionalColumn int NULL");
             Assert.Equal(1, await db.ExecuteAsync(command, new DynamicParameters(parameters)));
 
             string projection = string.Join(", ", columns.Select(column => $"[{column}]"));
+            if (!IsReturn(operation))
+                projection += ", ModifyCauseId, ModifyCauseTitle";
             using DataTable result = new();
             using IDataReader reader = await db.ExecuteReaderAsync($"SELECT {projection}, FutureOptionalColumn FROM dbo.Bills ORDER BY Id");
             result.Load(reader);
             Assert.Equal(2, result.Rows.Count);
             Assert.Equal(result.Rows[0].ItemArray, result.Rows[1].ItemArray);
             Assert.Equal(42m, Convert.ToDecimal(result.Rows[1]["CustomerNumber"]));
-            Assert.Equal(operation == "return" ? -123450L : 123450L, Convert.ToInt64(result.Rows[1]["SumItems"]));
-            Assert.Equal(operation == "return" ? 5 : 1, Convert.ToInt32(result.Rows[1]["TypeCode"]));
-            Assert.Equal(operation == "return" ? 7 : (object)DBNull.Value, result.Rows[1]["ReturnCauseId"]);
-            if (operation == "return")
+            Assert.Equal(IsReturn(operation) && !positive ? -123450L : 123450L, Convert.ToInt64(result.Rows[1]["SumItems"]));
+            Assert.Equal(positive ? 3 : IsReturn(operation) ? 5 : 1, Convert.ToInt32(result.Rows[1]["TypeCode"]));
+            Assert.Equal(IsReturn(operation) && !positive ? 7 : (object)DBNull.Value, result.Rows[1]["ReturnCauseId"]);
+            if (IsReturn(operation) && !positive)
                 Assert.Equal("Return cause", result.Rows[1]["ReturnCauseTitle"]);
+            else
+                Assert.Equal(DBNull.Value, result.Rows[1]["ReturnCauseTitle"]);
+            Assert.Equal(operation == "positive" ? 19 : (object)DBNull.Value, result.Rows[1]["ModifyCauseId"]);
+            Assert.Equal(operation == "positive" ? "Positive correction" : (object)DBNull.Value, result.Rows[1]["ModifyCauseTitle"]);
             Assert.Equal(DBNull.Value, result.Rows[1]["FutureOptionalColumn"]);
         }
         finally
@@ -133,6 +191,49 @@ public sealed class BillWarehouseInsertColumnTests
         type == typeof(long) ? "bigint" :
         type == typeof(float) ? "real" :
         type == typeof(bool) ? "bit" : "int";
+
+    [OldCalcSqlTheory]
+    [InlineData(true)]
+    public async Task MigrationIsRepeatableAndDefaultsRemainNull(bool rerun)
+    {
+        SqlConnectionStringBuilder server = new(Environment.GetEnvironmentVariable(OldCalcSqlTheoryAttribute.ConnectionVariable)!)
+        {
+            InitialCatalog = "master", Pooling = false
+        };
+        await using SqlConnection db = new(server.ConnectionString);
+        await db.OpenAsync();
+        string database = "Aban360ModifyCauseTest_" + Guid.NewGuid().ToString("N");
+        try
+        {
+            await db.ExecuteAsync($"CREATE DATABASE [{database}]");
+            db.ChangeDatabase(database);
+            await db.ExecuteAsync("CREATE TABLE dbo.AutoBack (Id int PRIMARY KEY); CREATE TABLE dbo.Bills (Id int PRIMARY KEY); INSERT dbo.AutoBack VALUES (1); INSERT dbo.Bills VALUES (1);");
+            string script = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "004_PositiveModificationCause.sql")))
+                .Replace("Atlas.dbo.", $"{database}.dbo.", StringComparison.Ordinal)
+                .Replace("[Atlas]", $"[{database}]", StringComparison.Ordinal)
+                .Replace("CustomerWarehouse.dbo.", $"{database}.dbo.", StringComparison.Ordinal)
+                .Replace("[CustomerWarehouse]", $"[{database}]", StringComparison.Ordinal);
+            await db.ExecuteAsync(script);
+            if (rerun)
+                await db.ExecuteAsync(script);
+            foreach (string table in new[] { "AutoBack", "Bills" })
+            {
+                await db.ExecuteAsync($"INSERT dbo.{table}(Id) VALUES (2)");
+                Assert.Equal(2, await db.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM dbo.{table} WHERE ModifyCauseId IS NULL AND ModifyCauseTitle IS NULL"));
+                Assert.Equal(2, await db.ExecuteScalarAsync<int>($"""
+                    SELECT COUNT(*) FROM sys.columns c JOIN sys.default_constraints d ON d.object_id = c.default_object_id
+                    WHERE c.object_id = OBJECT_ID('dbo.{table}') AND c.is_nullable = 1
+                    AND ((c.name = 'ModifyCauseId' AND TYPE_NAME(c.user_type_id) = 'int') OR
+                         (c.name = 'ModifyCauseTitle' AND TYPE_NAME(c.user_type_id) = 'nvarchar' AND c.max_length = 510))
+                    """));
+            }
+        }
+        finally
+        {
+            db.ChangeDatabase("master");
+            await db.ExecuteAsync($"DROP DATABASE IF EXISTS [{database}]");
+        }
+    }
 
     private static DataTable GetBulkMapping()
     {
@@ -151,8 +252,12 @@ public sealed class BillWarehouseInsertColumnTests
             expected.RemoveRange(expected.IndexOf("SewageV"), 2);
         else
             expected.InsertRange(expected.IndexOf("SewageV"), ["OldDbDel", "OldDbSerial"]);
+        if (IsReturn(operation))
+            expected.AddRange(["ModifyCauseId", "ModifyCauseTitle"]);
         return expected;
     }
+
+    private static bool IsReturn(string operation) => operation is "return" or "manual-return" or "positive" or "legacy-positive";
 
     private static async Task<(string Sql, Dictionary<string, object> Parameters, bool SameTransaction)> CaptureAsync(string operation)
     {
@@ -170,6 +275,15 @@ public sealed class BillWarehouseInsertColumnTests
                 }, "131302");
                 break;
             case "return":
+                await bills.InsertReturnByRepair(17, "131302");
+                break;
+            case "manual-return":
+                await bills.InsertReturnByRepair(17, "131302", WaterReturnTransactionKind.ManualReturn);
+                break;
+            case "positive":
+                await bills.InsertReturnByRepair(17, "131302", WaterReturnTransactionKind.PositiveModification, 19, "Positive correction");
+                break;
+            case "legacy-positive":
                 await bills.InsertReturnByRepair(17, "131302");
                 break;
             case "restore":
@@ -212,6 +326,7 @@ public sealed class BillWarehouseInsertColumnTests
             SELECT 1 MoshtarakinId, 'Counter' Title INTO dbo.CounterVaziat;
             SELECT 1 Id, 'Bill' Title INTO dbo.BillType;
             SELECT 7 Id, 'Return cause' Title INTO dbo.BillReturnCause;
+            INSERT dbo.BillReturnCause VALUES (1, 'Wrong cause');
             """);
         await db.ExecuteAsync("CREATE FUNCTION dbo.PersianToMiladi (@date varchar(10)) RETURNS date AS BEGIN RETURN CONVERT(date, '2026-12-01'); END;");
     }

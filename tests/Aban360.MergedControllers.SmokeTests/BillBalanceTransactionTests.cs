@@ -264,6 +264,25 @@ public sealed class BillBalanceTransactionTests
         }
     }
 
+    [Theory]
+    [InlineData(WaterReturnTransactionKind.ManualReturn, false)]
+    [InlineData(WaterReturnTransactionKind.PositiveModification, true)]
+    public async Task FinalConfirmationCarriesTheSelectedCauseWithoutChangingBalanceWrites(WaterReturnTransactionKind kind, bool positive)
+    {
+        AuxiliarySqlState state = CreateState();
+        await Execute(state, "confirm", kind: kind, modifyCauseId: positive ? 19 : null,
+            modifyCauseTitle: positive ? "Positive correction" : null);
+        var warehouse = Assert.Single(state.Report.Commands, command =>
+            command.Sql.Contains("insert into [CustomerWarehouse].dbo.Bills", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(positive, warehouse.Parameters["IsPositiveModification"]);
+        Assert.Equal(positive ? 19 : (object)DBNull.Value, warehouse.Parameters["ModifyCauseId"]);
+        Assert.Equal(positive ? "Positive correction" : (object)DBNull.Value, warehouse.Parameters["ModifyCauseTitle"]);
+        Assert.DoesNotContain(state.Report.Commands, command =>
+            command.Sql.Contains("INSERT INTO [131302].dbo.[autoback]", StringComparison.OrdinalIgnoreCase) &&
+            command.Sql.Contains("ModifyCauseId", StringComparison.OrdinalIgnoreCase));
+        AssertCommittedBalances(state, -Amount);
+    }
+
     internal static AuxiliarySqlState CreateState()
     {
         AuxiliarySqlState state = new();
@@ -301,7 +320,7 @@ public sealed class BillBalanceTransactionTests
         AppUserManual? user = null, UserRole[]? roles = null, bool previouslyReturned = false,
         bool previouslyConfirmed = false, bool mismatch = false,
         WaterReturnTransactionKind kind = WaterReturnTransactionKind.SystemReturn, decimal returnConsumption = 0,
-        AbBahaCalculationDetails? discount = null)
+        AbBahaCalculationDetails? discount = null, int? modifyCauseId = null, string? modifyCauseTitle = null)
     {
         RepairGetDto repair = new()
         {
@@ -313,6 +332,7 @@ public sealed class BillBalanceTransactionTests
         {
             Id = index, Town = Zone, Radif = Customer, JalaseNo = repair.JalaseNo, Baha = Amount,
             IsConfirmed = previouslyConfirmed, TransactionKind = kind,
+            ModifyCauseId = modifyCauseId, ModifyCauseTitle = modifyCauseTitle,
         }).ToArray();
         MemberInfoGetDto member = new() { ZoneId = Zone, CustomerNumber = Customer, BillId = BillId, ZoneTitle = "Test zone" };
         HttpContextAccessor context = new() { HttpContext = new DefaultHttpContext() };
