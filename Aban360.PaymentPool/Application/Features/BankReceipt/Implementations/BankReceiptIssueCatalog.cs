@@ -13,6 +13,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 "UnknownBillId" => "شناسه قبض در اطلاعات مشترکین شناسایی نشد.",
                 "OutsideIsfahan" => "کد شهر مربوط به شهرهای آبفا اصفهان نیست.",
                 "InvoiceMismatch" => "اطلاعات پرداخت با صورتحساب یا قسط مطابقت ندارد.",
+                "AmbiguousInstallment" => "بیش از یک قسط با اطلاعات این پرداخت مطابقت دارد.",
                 "HistoricalDuplicate" => "این وصولی در اطلاعات تاریخی قبلاً ثبت شده است.",
                 _ => null
             };

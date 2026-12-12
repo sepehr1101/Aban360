@@ -116,6 +116,7 @@ public sealed class ExistingScenariosTests
             parameter.ParameterType == typeof(IConfiguration) ? configuration :
             parameter.ParameterType == typeof(IHttpContextAccessor) ? new HttpContextAccessor { HttpContext = authorizedContext } :
             parameter.ParameterType.IsInstanceOfType(new NowGenerateBillValidator()) ? new NowGenerateBillValidator() :
+            parameter.ParameterType == typeof(FluentValidation.IValidator<FreeGenerateBillInputDto>) ? new FreeGenerateBillValidator() :
             Stub.For(parameter.ParameterType, (_, _) => throw new Exception("Bill processing must not run"))).ToArray();
         var handler = (IBillGenerationService)Activator.CreateInstance(handlerType, arguments)!;
         await VerifyFreeBillPreviousReading(handler);
@@ -128,6 +129,8 @@ public sealed class ExistingScenariosTests
         await Xunit.Assert.ThrowsAsync<BillIssuanceDisabledException>(() => handler.GenerateBillAsync(null!, new AppUserManual(), cancellation.Token));
         Check(requestService.Calls == 0, "Disabled issuance does not register a request");
         issuanceEnabled = true;
+        await Xunit.Assert.ThrowsAsync<CustomValidationException>(() =>
+            handler.FreeGenerateBillAsync(new FreeGenerateBillInputDto(), string.Empty, new AppUserManual(), cancellation.Token));
         issuanceBusy = true;
         await Xunit.Assert.ThrowsAsync<IdempotentOperationInProgressException>(
             () => handler.NowGenerateBillAsync(valid, new AppUserManual(), cancellation.Token));

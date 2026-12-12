@@ -116,10 +116,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             await BankReceiptFlowParse(import);
             await BankReceiptFlowMarkDuplicates(import, cancellationToken);
             var candidates = import.Rows.Where(r => r.Issues.Count == 0).ToArray();
-            var services = _reconciliationServices.ToArray();
-            if (services.Length > 1)
-                throw new BaseException("بیش از یک سرویس مغایرت‌گیری ثبت شده است.");
-            var matches = services.Length == 1 ? await services[0].Reconcile(candidates, cancellationToken) : new Dictionary<int, BankReceiptMatch>();
+            IReadOnlyDictionary<int, BankReceiptMatch> matches = await ReconcileRows(candidates, cancellationToken);
             foreach (var row in candidates)
             {
                 if (!matches.TryGetValue(row.LineNumber, out var match))
@@ -129,7 +126,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
                     row.Issues.AddRange(match.Issues.Select(i => i with { LineNumber = row.LineNumber }));
                     row.InvoiceId = match.InvoiceId;
                     row.InvoiceInstallmentId = match.InvoiceInstallmentId;
-                    if (match.InvoiceId == null || match.InvoiceInstallmentId == null)
+                    if (row.Issues.Count == 0 && (match.InvoiceId == null || match.InvoiceInstallmentId == null))
                         row.Issues.Add(new("InvoiceNotFound", "صورتحساب یا قسط مربوط به پرداخت شناسایی نشد.", row.LineNumber));
                 }
             }
@@ -166,16 +163,43 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             BankReceiptFlowSetExclusionReasons(import);
             if (!BankReceiptFlowReady(import))
                 throw new BaseException("ردیف قابل ثبت وجود ندارد یا فایل خطای ساختاری دارد.");
-            int eligibleCount = import.Rows.Count(r => r.CanPost);
+            BankReceiptRow[] eligible = import.Rows.Where(row => row.CanPost).ToArray();
             await BankReceiptFlowMarkDuplicates(import, cancellationToken);
+            BankReceiptRow[] remaining = eligible.Where(row => row.CanPost).ToArray();
+            IReadOnlyDictionary<int, BankReceiptMatch> matches = await ReconcileRows(remaining, cancellationToken);
+            foreach (BankReceiptRow row in remaining)
+            {
+                if (!matches.TryGetValue(row.LineNumber, out BankReceiptMatch? match))
+                    row.Issues.Add(new("ReconciliationPending", "نتیجه مغایرت‌گیری در دسترس نیست.", row.LineNumber));
+                else if (match.Issues.Count > 0)
+                    row.Issues.AddRange(match.Issues);
+                else if (row.InvoiceId != match.InvoiceId || row.InvoiceInstallmentId != match.InvoiceInstallmentId)
+                    row.Issues.Add(new("MatchChanged", "صورتحساب یا قسط تطبیق داده‌شده تغییر کرده است.", row.LineNumber));
+            }
+
             BankReceiptFlowSetExclusionReasons(import);
-            if (eligibleCount != import.Rows.Count(r => r.CanPost))
+            if (eligible.Any(row => !row.CanPost))
             {
                 await _bankReceiptBankReceiptFlowrepository.Save(import, input.Version, cancellationToken);
-                throw new BaseException("پرداخت تکراری جدید شناسایی شد. نتیجه را دوباره بررسی کنید.");
+                throw new BaseException("نتیجه مغایرت‌گیری تغییر کرده است. نتیجه را دوباره بررسی کنید.");
             }
 
             return await _bankReceiptBankReceiptFlowrepository.Commit(import, input.Version, cancellationToken);
+        }
+
+        private async Task<IReadOnlyDictionary<int, BankReceiptMatch>> ReconcileRows(
+            BankReceiptRow[] rows, CancellationToken cancellationToken)
+        {
+            if (rows.Length == 0)
+                return new Dictionary<int, BankReceiptMatch>();
+
+            IBankReceiptReconciliationService[] services = _reconciliationServices.ToArray();
+            if (services.Length > 1)
+                throw new BaseException("بیش از یک سرویس مغایرت‌گیری ثبت شده است.");
+
+            return services.Length == 1
+                ? await services[0].Reconcile(rows, cancellationToken)
+                : new Dictionary<int, BankReceiptMatch>();
         }
 
         private async Task BankReceiptFlowParse(BankReceiptImport import)

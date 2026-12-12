@@ -23,7 +23,12 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 import.Issues.Add(new("Encoding", "فایل باید متن ANSI با فیلدهای عددی لاتین باشد."));
                 return;
             }
-            var name = Regex.Match(import.FileName, @"^([A-Z]{3})([0-9]{8})([A-Z]{2})([0-9]{3})\.([0-9]{3})$");
+            string normalizedBankCode = bankCode.Trim().PadLeft(2, '0');
+            bool isMellat = normalizedBankCode == "12";
+            string subsidiaryPattern = isMellat ? "0?[0-9]{3}" : "[0-9]{3}";
+            Match name = Regex.Match(import.FileName,
+                $@"\A([A-Z]{{3}})([0-9]{{8}})([A-Z]{{2}})([0-9]{{3}})\.({subsidiaryPattern})\z",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!name.Success)
                 import.Issues.Add(new("FileName", "نام فایل با الگوی بانک، تاریخ، شرکت، توالی و کد تابعه مطابقت ندارد."));
             using var reader = new StringReader(Encoding.ASCII.GetString(import.Content));
@@ -49,19 +54,21 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 };
                 if (!ValidDate(import.Header.SendDate))
                     import.Issues.Add(new("SendDate", "تاریخ ارسال معتبر نیست.", 1));
-                if (import.Header.BankCode != bankCode.PadLeft(2, '0'))
+                if (import.Header.BankCode != normalizedBankCode)
                     import.Issues.Add(new("Bank", "کد بانک Header با بانک انتخاب‌شده مطابقت ندارد.", 1));
                 if (import.Header.UtilityCode != "1")
                     import.Issues.Add(new("Utility", "فایل متعلق به آبفا نیست.", 1));
                 if (name.Success)
                 {
-                    if (name.Groups[1].Value != bankIdentifier)
+                    string prefix = name.Groups[1].Value;
+                    if (!prefix.Equals(bankIdentifier, StringComparison.OrdinalIgnoreCase) &&
+                        !(isMellat && prefix.Equals("CMP", StringComparison.OrdinalIgnoreCase)))
                         import.Issues.Add(new("BankIdentifier", "مشخصه بانک در نام فایل با بانک انتخاب‌شده مطابقت ندارد."));
                     if (name.Groups[2].Value != import.Header.SendDate)
                         import.Issues.Add(new("FileSendDate", "تاریخ نام فایل با تاریخ Header مطابقت ندارد."));
-                    if (name.Groups[3].Value != "WA")
+                    if (!name.Groups[3].Value.Equals("WA", StringComparison.OrdinalIgnoreCase))
                         import.Issues.Add(new("FileUtility", "نوع شرکت در نام فایل متعلق به آبفا نیست."));
-                    if (name.Groups[5].Value != import.Header.SubUtilityCode)
+                    if (name.Groups[5].Value[^3..] != import.Header.SubUtilityCode)
                         import.Issues.Add(new("SubUtilityCode", "کد شرکت تابعه در نام فایل با Header مطابقت ندارد."));
                 }
             }

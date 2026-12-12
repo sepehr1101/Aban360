@@ -117,7 +117,8 @@ namespace Aban360.Common.Db.Services
             };
 
             string command = GetInsertCommand();
-            int recordEffected = await _sqlReportConnection.ExecuteAsync(command, insertDto);
+            using Microsoft.Data.SqlClient.SqlConnection connection = _sqlReportConnection;
+            int recordEffected = await connection.ExecuteAsync(command, insertDto);
             if (recordEffected <= 0)
             {
                 throw new InvalidDateException(ExceptionLiterals.InvalidInsertOpLog);

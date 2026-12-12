@@ -1,8 +1,6 @@
-﻿using Aban360.Common.Db.Dapper;
 using Aban360.Common.Exceptions;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Dto;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
-using Aban360.PaymentPool.Persistence.Dapper;
 using Aban360.PaymentPool.Persistence.Features.BankReceipt.Contracts;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -14,17 +12,16 @@ using System.Text.Json;
 
 namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
 {
-    internal sealed class BankReceiptImportRepository : AbstractBaseConnection, IBankReceiptImportRepository
+    internal sealed class BankReceiptImportRepository : BankReceiptAtlasConnection, IBankReceiptImportRepository
     {
         public BankReceiptImportRepository(IConfiguration configuration) : base(configuration) { }
 
         public async Task Create(BankReceiptImport import, CancellationToken cancellationToken)
         {
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             try
             {
                 await connection.ExecuteAsync(new CommandDefinition(@"
-                    USE [Atlas];
                     INSERT INTO [PaymentPool].[BankReceiptImport]
                         (Id, UserId, FileHash, Status, Version, Payload, BankId, UploadedAt)
                     VALUES (@Id, @UserId, @FileHash, @Status, @Version, @Payload, @BankId, @UploadedAt)",
@@ -39,9 +36,8 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
 
         public async Task<BankReceiptImport> Get(Guid id, Guid userId, CancellationToken cancellationToken)
         {
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             var payload = await connection.QuerySingleOrDefaultAsync<string>(new CommandDefinition(@"
-                USE [Atlas];
                 SELECT Payload FROM [PaymentPool].[BankReceiptImport] WHERE Id=@id AND UserId=@userId AND IsDeleted=0",
                 new { id, userId }, cancellationToken: cancellationToken));
             return payload == null ? throw new BaseException("فایل یافت نشد یا دسترسی ندارید.")
@@ -50,9 +46,8 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
 
         public async Task<IReadOnlyList<BankReceiptFileListItemDto>> List(Guid userId, int page, int pageSize, CancellationToken cancellationToken)
         {
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             var files = await connection.QueryAsync<BankReceiptFileListItemDto>(new CommandDefinition(@"
-                USE [Atlas];
                 WITH FilePage AS (
                     SELECT Id, BankId, UploadedAt, Status, Payload
                     FROM [PaymentPool].[BankReceiptImport]
@@ -78,54 +73,65 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
 
         public async Task Save(BankReceiptImport import, int expectedVersion, CancellationToken cancellationToken)
         {
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             await connection.OpenAsync(cancellationToken);
             using var transaction = connection.BeginTransaction();
             import.Version = expectedVersion + 1;
             int count = await connection.ExecuteAsync(new CommandDefinition(@"
-                USE [Atlas];
                 UPDATE [PaymentPool].[BankReceiptImport] SET Payload=@Payload, Version=@Version, Status=@Status
                 WHERE Id=@Id AND UserId=@UserId AND Version=@expectedVersion AND Status IN (0, 1, 2) AND IsDeleted=0",
                 new { import.Id, import.UserId, import.Version, Status = (int)import.Status, Payload = JsonSerializer.Serialize(import), expectedVersion },
                 transaction, cancellationToken: cancellationToken));
             if (count != 1) throw new BaseException("وضعیت فایل تغییر کرده است. اطلاعات را دوباره دریافت کنید.");
             await connection.ExecuteAsync(new CommandDefinition(@"
-                USE [Atlas];
                 UPDATE [PaymentPool].[BankReceiptDiscrepancy] SET IsActive=0 WHERE ImportId=@Id",
                 new { import.Id }, transaction, cancellationToken: cancellationToken));
-            var discrepancies = import.Rows.Where(r => r.IsExcluded).Select(row => new
-            {
-                ImportId = import.Id, row.LineNumber, import.UserId, UploadedAt = import.CreatedAt,
-                Snapshot = JsonSerializer.Serialize(new BankReceiptDiscrepancy
+            BankReceiptDiscrepancy[] discrepancies = import.Rows.Where(row => row.IsExcluded).Select(row =>
+                new BankReceiptDiscrepancy
                 {
                     ImportId = import.Id, LineNumber = row.LineNumber, UploadedAt = import.CreatedAt,
                     BankName = import.BankName, FileName = import.FileName, BillId = row.BillId,
                     PaymentId = row.PaymentId, PayDate = row.PayDate, Amount = row.Amount,
                     RawData = row.RawData, IsActive = true, Reasons = row.ExclusionReasons
-                })
-            }).ToArray();
+                }).ToArray();
             if (discrepancies.Length != 0)
-                await connection.ExecuteAsync(new CommandDefinition(@"
-                    USE [Atlas];
-                    UPDATE [PaymentPool].[BankReceiptDiscrepancy] SET Snapshot=@Snapshot, IsActive=1
-                    WHERE ImportId=@ImportId AND LineNumber=@LineNumber;
-                    IF @@ROWCOUNT=0
-                        INSERT INTO [PaymentPool].[BankReceiptDiscrepancy]
-                            (ImportId, LineNumber, UserId, UploadedAt, IsActive, Snapshot)
-                        VALUES (@ImportId, @LineNumber, @UserId, @UploadedAt, 1, @Snapshot);",
-                    discrepancies, transaction, cancellationToken: cancellationToken));
+            {
+                await connection.ExecuteAsync(new CommandDefinition("""
+                    SELECT rowInfo.LineNumber, source.value AS Snapshot
+                    INTO #ReceiptDiscrepancies
+                    FROM OPENJSON(@snapshots) source
+                    CROSS APPLY OPENJSON(source.value) WITH (LineNumber int) rowInfo;
+
+                    UPDATE d SET Snapshot = s.Snapshot, IsActive = 1
+                    FROM [PaymentPool].[BankReceiptDiscrepancy] d
+                    INNER JOIN #ReceiptDiscrepancies s ON s.LineNumber = d.LineNumber
+                    WHERE d.ImportId = @Id;
+
+                    INSERT INTO [PaymentPool].[BankReceiptDiscrepancy]
+                        (ImportId, LineNumber, UserId, UploadedAt, IsActive, Snapshot)
+                    SELECT @Id, s.LineNumber, @UserId, @CreatedAt, 1, s.Snapshot
+                    FROM #ReceiptDiscrepancies s
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM [PaymentPool].[BankReceiptDiscrepancy] d
+                        WHERE d.ImportId = @Id AND d.LineNumber = s.LineNumber
+                    );
+                    """, new
+                {
+                    import.Id, import.UserId, import.CreatedAt,
+                    snapshots = JsonSerializer.Serialize(discrepancies)
+                }, transaction, cancellationToken: cancellationToken));
+            }
             transaction.Commit();
         }
 
         public async Task<IReadOnlySet<string>> FindCommittedPayments(IEnumerable<BankReceiptRow> rows, CancellationToken cancellationToken)
         {
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             var found = new HashSet<string>();
             var payments = rows.ToArray();
             foreach (var batch in payments.Select(r => r.Hash).Distinct().Chunk(1000))
             {
                 var items = await connection.QueryAsync<string>(new CommandDefinition(@"
-                    USE [Atlas];
                     SELECT Hash FROM [PaymentPool].[BankReceiptPaymentKey] WHERE Hash IN @batch",
                     new { batch }, cancellationToken: cancellationToken));
                 found.UnionWith(items);
@@ -134,7 +140,6 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
             foreach (var ids in payments.SelectMany(r => new[] { r.BillId, r.BillId.PadLeft(13, '0') }).Distinct().Chunk(1000))
             {
                 var existing = await connection.QueryAsync<BankReceiptRow>(new CommandDefinition(@"
-                    USE [Atlas];
                     SELECT BillId, PaymentId FROM [PaymentPool].[Credit]
                     WHERE BillId IN @ids AND ValidTo IS NULL", new { ids }, cancellationToken: cancellationToken));
                 foreach (var item in existing)
@@ -149,20 +154,18 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
             var payments = import.Rows.Where(r => r.CanPost).ToArray();
             if (import.Status != BankReceiptImportStatus.Reconciled || import.HasBlockingFileIssues || payments.Length == 0)
                 throw new BaseException("فایل آماده ثبت نیست.");
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             await connection.OpenAsync(cancellationToken);
             using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
             try
             {
                 // Claim this exact version before writing any payment. Rollback releases the claim.
                 int claimed = await connection.ExecuteAsync(new CommandDefinition(@"
-                    USE [Atlas];
                     UPDATE [PaymentPool].[BankReceiptImport] SET Status=3
                     WHERE Id=@Id AND UserId=@UserId AND Version=@expectedVersion AND Status=2 AND IsDeleted=0",
                     new { import.Id, import.UserId, expectedVersion }, transaction, cancellationToken: cancellationToken));
                 if (claimed != 1) throw new BaseException("فایل ثبت شده یا وضعیت آن تغییر کرده است.");
                 var uploaderId = await connection.QuerySingleAsync<int>(new CommandDefinition(@"
-                    USE [Atlas];
                     INSERT INTO [PaymentPool].[Uploader]
                         (UserId, Username, BankId, InsertDateTime, InsertRecordCount, Amount)
                     OUTPUT INSERTED.Id
@@ -171,7 +174,6 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                         Count = payments.Length, Amount = payments.Sum(r => r.Amount) },
                     transaction, cancellationToken: cancellationToken));
                 await connection.ExecuteAsync(new CommandDefinition(@"
-                    USE [Atlas];
                     CREATE TABLE #BankReceiptPayments (
                         Hash varchar(64) NOT NULL,
                         LineNumber int NOT NULL,
@@ -211,11 +213,10 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 }
 
                 await connection.ExecuteAsync(new CommandDefinition(@"
-                    USE [Atlas];
                     IF EXISTS (
                         SELECT 1
                         FROM #BankReceiptPayments p
-                        INNER JOIN [PaymentPool].[Credit] c
+                        INNER JOIN [PaymentPool].[Credit] c WITH (UPDLOCK, HOLDLOCK)
                             ON c.BillId IN (p.BillId, RIGHT(REPLICATE('0', 13) + p.BillId, 13))
                             AND c.PaymentId IN (p.PaymentId, RIGHT(REPLICATE('0', 13) + p.PaymentId, 13))
                         WHERE c.ValidTo IS NULL
@@ -237,7 +238,6 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 import.Status = BankReceiptImportStatus.Committed;
                 import.Version = expectedVersion + 1;
                 await connection.ExecuteAsync(new CommandDefinition(@"
-                    USE [Atlas];
                     UPDATE [PaymentPool].[BankReceiptImport] SET Payload=@payload, Version=@Version WHERE Id=@Id",
                     new { import.Id, import.Version, payload = JsonSerializer.Serialize(import) }, transaction, cancellationToken: cancellationToken));
                 transaction.Commit();

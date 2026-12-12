@@ -1,8 +1,6 @@
-﻿using Aban360.Common.Db.Dapper;
 using Aban360.Common.Exceptions;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Dto;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
-using Aban360.PaymentPool.Persistence.Dapper;
 using Aban360.PaymentPool.Persistence.Features.BankReceipt.Contracts;
 using Dapper;
 using Microsoft.Extensions.Configuration;
@@ -10,15 +8,14 @@ using System.Text.Json;
 
 namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
 {
-    internal sealed class BankReceiptDiscrepancyRepository : AbstractBaseConnection, IBankReceiptDiscrepancyRepository
+    internal sealed class BankReceiptDiscrepancyRepository : BankReceiptAtlasConnection, IBankReceiptDiscrepancyRepository
     {
         public BankReceiptDiscrepancyRepository(IConfiguration configuration) : base(configuration) { }
         public async Task<BankReceiptDiscrepancyReportDto> Report(DateTime fromUtc, DateTime toUtcExclusive,
             Guid userId, int pageNumber, int pageSize, bool? hasDescription, bool? isActive, CancellationToken cancellationToken)
         {
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             using var result = await connection.QueryMultipleAsync(new CommandDefinition(@"
-                USE [Atlas];
                 SELECT COUNT(*) FROM [PaymentPool].[BankReceiptDiscrepancy]
                 WHERE UserId=@userId AND UploadedAt>=@fromUtc AND UploadedAt<@toUtcExclusive
                     AND (@hasDescription IS NULL OR CASE WHEN Description IS NULL THEN 0 ELSE 1 END=@hasDescription)
@@ -47,9 +44,8 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
         }
         public async Task Describe(Guid importId, int lineNumber, string description, Guid userId, CancellationToken cancellationToken)
         {
-            using var connection = _sqlReportConnection;
+            using var connection = CreateAtlasConnection();
             int changed = await connection.ExecuteAsync(new CommandDefinition(@"
-                USE [Atlas];
                 UPDATE [PaymentPool].[BankReceiptDiscrepancy]
                 SET Description=@description, DescribedBy=@userId, DescribedAt=@now
                 WHERE ImportId=@importId AND LineNumber=@lineNumber AND UserId=@userId
