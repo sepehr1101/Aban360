@@ -16,7 +16,7 @@ public sealed class BillIssuanceSettingsController(IBillIssuanceSettingsService 
     {
         if (!CurrentUser.IsAdmin)
         {
-            return Forbid();
+            return Unauthorized();
         }
 
         return Ok(await settingsService.GetAsync(cancellationToken));
@@ -29,7 +29,7 @@ public sealed class BillIssuanceSettingsController(IBillIssuanceSettingsService 
         IAppUser user = CurrentUser;
         if (!user.IsAdmin)
         {
-            return Forbid();
+            return Unauthorized();
         }
 
         BillIssuanceSettings settings = new(input.EnableSingle!.Value, input.EnableBatch!.Value);
