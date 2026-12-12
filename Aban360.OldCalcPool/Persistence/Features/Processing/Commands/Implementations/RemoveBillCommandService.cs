@@ -44,7 +44,24 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
         }
         private string GetInsertByBedBesCommand(string dbName)//todo:check
         {
-            return $@"insert into [CustomerWarehouse].dbo.Bills 
+            return $@"insert into [CustomerWarehouse].dbo.Bills
+                    (
+                        ZoneId, ZoneTitle, CustomerNumber, BillId, ReadingNumber,
+                        PreviousNumber, NextNumber, PreviousDay, NextDay, RegisterDay, RegisterDayGregorian,
+                        CounterStateTitle, UsageId, UsageId2, UsageTitle, UsageTitle2, BranchType,
+                        WaterDiameterId, WaterDiameterTitle,
+                        Siphon100, Siphon125, Siphon150, Siphon200, Siphon5, Siphon6, Siphon7, Siphon8,
+                        ContractCapacity, DomesticCount, CommercialCount, OtherCount, EmptyCount,
+                        Consumption, Duration, ConsumptionAverage, Deadline, PreDebt,
+                        Item1, Item2, Item3, Item4, Item5, Item6, Item7, Item8, Item9,
+                        Item10, Item11, Item12, Item13, Item14, Item15, Item16, Item17, Item18,
+                        SumItems, Payable, TypeId,
+                        ItemOff1, ItemOff2, ItemOff3, ItemOff4, ItemOff5, ItemOff6, ItemOff7, ItemOff8, ItemOff9,
+                        ItemOff10, ItemOff11, ItemOff12, ItemOff13, ItemOff14, ItemOff15, ItemOff16, ItemOff17, ItemOff18,
+                        IsFree, VillageId, VillageName, ZoneId2, ReadingStateTitle, PayId,
+                        CounterStateCode, TypeCode, TypeTitle, ReturnCauseId, ReturnCauseTitle,
+                        BranchTypeId, IsSettlement
+                    )
                     select
                          b.town ZoneId,
                          z.C2 ZoneTitle,
