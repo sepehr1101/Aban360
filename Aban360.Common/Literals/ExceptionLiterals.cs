@@ -274,6 +274,7 @@
         public static string InvalidStartReadingNumber => "بین این بلوک و بلوک قبلی شکاف یا هم‌پوشانی وجود دارد. نام مسیر: {0}";
         public static string InvalidCounterStateId => "شناسه وضعیت کنتور نامعتبر است.";
         public static string InvalidPreviousStepId => "خطا در نوع آخرین وضعیت روند";
+        public static string InvalidFinishByReaderFlowSteps => "یک یا تعدادی از بلوک ها بارگذاری نشده اند.";
 
 
 

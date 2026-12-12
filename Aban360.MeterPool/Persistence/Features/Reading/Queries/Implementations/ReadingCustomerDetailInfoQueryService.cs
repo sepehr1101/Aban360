@@ -173,8 +173,19 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
 					From CustomersInfo m
 					Left Join LastInfo lf
 						ON m.town=lf.BillZoneId AND m.radif=lf.BillCustomerNumber
-					Left Join [{dbName}].dbo.taviz tv
-						ON tv.town=m.town AND tv.radif=m.radif
+					Outer apply 
+					(
+						Select Top 1
+							t.taviz_date ,
+							t.elat, 
+							t.date_sabt, 
+							t.taviz_no
+						From [{dbName}].dbo.taviz t
+						Where 
+							t.town=m.town AND
+							t.radif=m.radif
+						Order by t.taviz_date Desc,t.date_sabt Desc
+					)tv
 					Left Join [Db70].dbo.T51 t51
 						ON m.town=t51.C0
 					Left Join [Db70].dbo.T46 t46

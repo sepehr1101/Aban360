@@ -10,5 +10,6 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Contracts
         Task<IEnumerable<DetailGetDto>> GetByTrackIds(IEnumerable<Guid> ids);
         Task<IEnumerable<DetailGetDto>> GetByTrackId(Guid id);
         Task<IEnumerable<DetailGetDto>> GetUnComplete(long trackNumber);
+        Task<IEnumerable<DetailByCounterReaderGetDto>> GetByBoundId(Guid id);
     }
 }

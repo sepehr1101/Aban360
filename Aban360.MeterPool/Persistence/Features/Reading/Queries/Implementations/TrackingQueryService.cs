@@ -66,6 +66,12 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
             IEnumerable<MeterReadingCartableDataOutputDto> result = await _sqlReportConnection.QueryAsync<MeterReadingCartableDataOutputDto>(query, input);
             return result;
         }
+        public async Task<IEnumerable<TrackingGetDto>> GetLatests(IEnumerable<long> trackNumbers)
+        {
+            string query = GetLatestByTrackNumbersQuery();
+            IEnumerable<TrackingGetDto> result = await _sqlReportConnection.QueryAsync<TrackingGetDto>(query, new { trackNumbers });
+            return result;
+        }
 
         private string GetQuery()
         {
@@ -372,5 +378,66 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Implementations
 						@ToReadingNumber IS NULL OR
 						(@ToReadingNumber>t.FromReadingNumber AND @FromReadingNumber<t.ToReadingNumber)";
         }
+        private string GetLatestByTrackNumbersQuery()
+        {
+            return $@";WITH TrackingCTE AS
+					(
+					    SELECT
+					        t.Id,
+					        t.FirstId,
+					        t.BlockId,
+					        t.TrackNumber,
+					        t.TbReadingProgramId,
+					        t.ZoneId,
+					        t.ZoneTitle,
+					        t.FlowStepId,
+					        s.Title AS FlowStepTitle,
+					        t.FromReadingNumber,
+					        t.ToReadingNumber,
+					        t.ListNumber,
+					        t.InsertBy,
+					        t.InsertDateJalali,
+					        t.InsertDateTime,
+					        t.Seen,
+					        t.CounterReaderCode,
+					        t.CounterReaderId,
+					        t.CounterReaderName,
+					        t.CounterReaderMobile,
+					        t.IsBazdid,
+					        t.IsRoosta,
+					        t.FromDate,
+					        t.ToDate,
+					        t.OverallCustomerCount,
+					        t.ItemCustomerCount,
+					        t.ProvisionallyPercent,
+					        t.ImagePercent,
+					        t.HasPreNumber,
+					        t.DisplayBillId,
+					        t.DisplayCustomerNumber,
+					        t.Description,
+					        t.X,
+					        t.Y,
+					        t.DisplayPreDate,
+					        t.DisplayMobile,
+					        t.HasImage,
+					        t.DisplayDebt,
+					        t.DisplayIcons,
+					
+					        ROW_NUMBER() OVER (
+					            PARTITION BY t.TrackNumber
+					            ORDER BY t.InsertDateTime DESC, t.Id DESC
+					        ) AS RowNum
+					
+					    FROM [Atlas].reading.Tracking t
+					    JOIN [Atlas].reading.FlowStep s
+					        ON t.FlowStepId = s.Id
+					    WHERE t.TrackNumber IN @TrackNumbers
+					)
+					
+					SELECT *
+					FROM TrackingCTE
+					WHERE RowNum = 1;";
+        }
+
     }
 }

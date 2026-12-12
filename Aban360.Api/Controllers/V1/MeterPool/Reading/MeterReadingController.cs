@@ -3,10 +3,11 @@ using Aban360.Common.Extensions;
 using Aban360.MeterPool.Domain.Features.Reading.Dtos.Queries;
 using Microsoft.AspNetCore.Mvc;
 using Aban360.MeterPool.Domain.Features.Reading.Dtos.Commands;
-using Aban360.Api.Filters;
 using Aban360.MeterPool.Application.Features.Reading.Services;
 using System.IO.Compression;
-using Microsoft.AspNetCore.Authorization;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
+using Aban360.Common.BaseEntities;
 
 namespace Aban360.Api.Controllers.V1.MeterPool.Reading
 {
@@ -126,6 +127,15 @@ namespace Aban360.Api.Controllers.V1.MeterPool.Reading
         {
             await _readingListService.FinishAsync(trackNumber, CurrentUser, cancellationToken);
             return Ok(trackNumber);
+        }
+
+        [Route("generate-bill/{boundId}")]
+        [HttpGet]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<MeterReadingDetailHeaderOutputDto, MeterReadingDetailCreateDto>>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> GenerateBill(Guid boundId, CancellationToken cancellationToken)
+        {
+            ReportOutput<MeterReadingDetailHeaderOutputDto, MeterReadingDetailCreateDto> result = await _readingListService.GenerateBillAsync(boundId, CurrentUser, cancellationToken);
+            return Ok(result);
         }
     }
 }
