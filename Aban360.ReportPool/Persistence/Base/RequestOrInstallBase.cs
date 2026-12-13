@@ -50,6 +50,7 @@ namespace Aban360.ReportPool.Persistence.Base
                     	c.BranchType AS UseStateTitle,
                     	c.ContractCapacity AS ContractualCapacity,
                         c.MobileNo Mobile,
+                        c.MobileNo MobileNumber,
                         c.PhoneNo,
                     	c.{queryParams.RequestField} AS RequestDate,
                     	c.{queryParams.InstallField} AS InstallationDate,
@@ -212,7 +213,8 @@ namespace Aban360.ReportPool.Persistence.Base
 	                    SUM(CASE WHEN c.WaterDiameterId = 7 THEN 1 ELSE 0 END) AS Field3,
 	                    SUM(CASE WHEN c.WaterDiameterId = 8 THEN 1 ELSE 0 END) AS Field4,
 	                    SUM(CASE WHEN c.WaterDiameterId = 9 THEN 1 ELSE 0 END) AS Field5,
-	                    SUM(CASE WHEN c.WaterDiameterId In (10,11,12,13,15) THEN 1 ELSE 0 END) AS MoreThan6
+	                    SUM(CASE WHEN c.WaterDiameterId In (10,11,12,13,15) THEN 1 ELSE 0 END) AS MoreThan6,
+                        SUM(ISNULL(ContractCapacity,0)) ContractualCapcity
                     FROM CTE c
                     JOIN [Db70].dbo.T51 t51
 	                    On t51.C0=c.ZoneId
