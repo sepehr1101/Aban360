@@ -1,4 +1,5 @@
 using System.Net;
+using Aban360.Common.Db.Extensions;
 using Aban360.Common.ApplicationUser;
 using Aban360.SystemPool.Application.Extenstions;
 using Aban360.SystemPool.Application.Features.Settings.Services;
@@ -50,8 +51,14 @@ internal static class BillIssuanceSettingsDockerSqlTests
         httpContext.Request.Headers.UserAgent = "Aban360 test";
         ServiceCollection services = new();
         services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor { HttpContext = httpContext });
+        SqlConnectionStringBuilder reportConnection = new(database) { InitialCatalog = "CustomerWarehouse" };
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(
-            new Dictionary<string, string?> { ["ConnectionStrings:DefaultConnection"] = database }).Build());
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:DefaultConnection"] = database,
+                ["ConnectionStrings:ReportConnection"] = reportConnection.ConnectionString
+            }).Build());
+        services.AddCommonDbInjections();
         services.AddSystemPoolApplicationInjections();
         services.AddSystemPoolPersistenceInjections();
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -93,9 +100,13 @@ internal static class BillIssuanceSettingsDockerSqlTests
             ADD CONSTRAINT CK_OpLog_RejectTestInsert CHECK (UserId IS NULL);
             """);
         await Assert.ThrowsAsync<SqlException>(() => service.UpdateAsync(new(false, false), user, token));
-        Assert.Equal(combinations[^1], await service.GetAsync(token));
-        Assert.Equal(5, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM [SystemPool].BillIssuanceSettingsHistory"));
+        Assert.Equal(new BillIssuanceSettings(false, false), await service.GetAsync(token));
+        Assert.Equal(6, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM [SystemPool].BillIssuanceSettingsHistory"));
 
+        await connection.ExecuteAsync("ALTER TABLE [SystemPool].BillIssuanceSettingsHistory WITH NOCHECK ADD CONSTRAINT CK_History_RejectTestChange CHECK (EnableSingle = 0)");
+        await Assert.ThrowsAsync<SqlException>(() => service.UpdateAsync(new(true, false), user, token));
+        Assert.Equal(new BillIssuanceSettings(false, false), await service.GetAsync(token));
+        Assert.Equal(4, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM CustomerWarehouse.dbo.OpLog"));
         await connection.ExecuteAsync("DROP TABLE CustomerWarehouse.dbo.OpLog");
         Console.WriteLine("PASS: SystemPool bill issuance settings migration, four flag combinations, history, OpLog and rollback.");
     }

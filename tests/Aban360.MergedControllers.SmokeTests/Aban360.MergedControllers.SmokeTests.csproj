@@ -11,6 +11,8 @@
     <None Update="Contracts.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Db70/001_ReturnCause_IsPositiveConsumption.sql"
           Link="001_ReturnCause_IsPositiveConsumption.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/004_PositiveModificationCause.sql"
+          Link="004_PositiveModificationCause.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../Shared/ServiceConsolidation15/Contracts/**/*.cs" Link="LegacyContracts15/%(Filename)%(Extension)" />

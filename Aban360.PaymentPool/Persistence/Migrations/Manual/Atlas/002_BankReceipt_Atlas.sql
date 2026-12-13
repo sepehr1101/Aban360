@@ -2,6 +2,13 @@
 -- This script never creates a database, switches to Aban360, or deletes application data.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
+SET ANSI_NULLS ON;
+SET ANSI_PADDING ON;
+SET ANSI_WARNINGS ON;
+SET ARITHABORT ON;
+SET CONCAT_NULL_YIELDS_NULL ON;
+SET QUOTED_IDENTIFIER ON;
+SET NUMERIC_ROUNDABORT OFF;
 IF DB_NAME() <> N'Atlas'
     THROW 51010, N'این اسکریپت فقط در دیتابیس Atlas قابل اجرا است.', 1;
 IF (SELECT compatibility_level FROM sys.databases WHERE database_id=DB_ID()) < 130
@@ -35,9 +42,12 @@ BEGIN TRY
     -- Dynamic SQL compiles after adding columns to an existing table.
     EXEC(N'UPDATE PaymentPool.BankReceiptImport
         SET BankId=COALESCE(BankId,CAST(JSON_VALUE(Payload,''$.BankId'') AS smallint)),
-            UploadedAt=COALESCE(UploadedAt,CAST(JSON_VALUE(Payload,''$.CreatedAt'') AS datetime2));');
-    ALTER TABLE PaymentPool.BankReceiptImport ALTER COLUMN BankId smallint NOT NULL;
-    ALTER TABLE PaymentPool.BankReceiptImport ALTER COLUMN UploadedAt datetime2 NOT NULL;
+            UploadedAt=COALESCE(UploadedAt,CAST(JSON_VALUE(Payload,''$.CreatedAt'') AS datetime2))
+        WHERE BankId IS NULL OR UploadedAt IS NULL;');
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'PaymentPool.BankReceiptImport') AND name=N'BankId' AND is_nullable=1)
+        EXEC(N'ALTER TABLE PaymentPool.BankReceiptImport ALTER COLUMN BankId smallint NOT NULL;');
+    IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'PaymentPool.BankReceiptImport') AND name=N'UploadedAt' AND is_nullable=1)
+        EXEC(N'ALTER TABLE PaymentPool.BankReceiptImport ALTER COLUMN UploadedAt datetime2 NOT NULL;');
 
     IF OBJECT_ID(N'PaymentPool.BankReceiptPaymentKey', N'U') IS NULL
         CREATE TABLE PaymentPool.BankReceiptPaymentKey (
@@ -63,6 +73,10 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'PaymentPool.BankReceiptDiscrepancy') AND name=N'IX_BankReceiptDiscrepancy_User_UploadedAt')
         CREATE INDEX IX_BankReceiptDiscrepancy_User_UploadedAt ON PaymentPool.BankReceiptDiscrepancy(UserId,UploadedAt);
 
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'PaymentPool.Credit') AND name=N'IX_Credit_BankReceiptPayment')
+        CREATE INDEX IX_Credit_BankReceiptPayment ON PaymentPool.Credit(BillId,PaymentId)
+            INCLUDE (ValidTo) WHERE ValidTo IS NULL;
+
     DECLARE @constraintName sysname;
     SELECT @constraintName=name FROM sys.key_constraints
     WHERE parent_object_id=OBJECT_ID(N'PaymentPool.BankReceiptImport') AND type='UQ'
@@ -81,13 +95,13 @@ BEGIN TRY
     INSERT INTO [PaymentPool].[BankReceiptDiscrepancy]
                     (ImportId, LineNumber, UserId, UploadedAt, IsActive, Snapshot)
                 SELECT i.Id, r.LineNumber, i.UserId,
-                    CAST(JSON_VALUE(i.Payload, '$.CreatedAt') AS datetime2), 1,
+                    i.UploadedAt, CAST(1 - CAST(i.IsDeleted AS int) AS bit),
                     (SELECT i.Id AS ImportId, r.LineNumber,
-                        JSON_VALUE(i.Payload, '$.CreatedAt') AS UploadedAt,
+                        i.UploadedAt,
                         JSON_VALUE(i.Payload, '$.BankName') AS BankName,
                         JSON_VALUE(i.Payload, '$.FileName') AS FileName,
                         r.BillId, r.PaymentId, r.PayDate, r.Amount, ISNULL(r.RawData, '') AS RawData,
-                        CAST(1 AS bit) AS IsActive, JSON_QUERY(reasons.Reasons) AS Reasons
+                        CAST(1 - CAST(i.IsDeleted AS int) AS bit) AS IsActive, JSON_QUERY(reasons.Reasons) AS Reasons
                      FOR JSON PATH, WITHOUT_ARRAY_WRAPPER)
                 FROM [PaymentPool].[BankReceiptImport] i
                 CROSS APPLY OPENJSON(i.Payload, '$.Rows') WITH
@@ -99,7 +113,8 @@ BEGIN TRY
                          UNION ALL
                          SELECT Code, Message FROM OPENJSON(i.Payload, '$.Issues')
                             WITH (Code nvarchar(200), Message nvarchar(max), LineNumber int) f
-                            WHERE f.LineNumber IS NULL OR f.LineNumber=1 OR f.LineNumber=r.LineNumber) reason
+                             WHERE (f.LineNumber IS NULL AND f.Code NOT IN ('Count', 'Total'))
+                                OR f.LineNumber=1 OR f.LineNumber=r.LineNumber) reason
                      FOR JSON PATH) AS Reasons) reasons
                 WHERE r.LineNumber >= 2 AND reasons.Reasons <> '[]' AND NOT EXISTS (SELECT 1 FROM PaymentPool.BankReceiptDiscrepancy d WHERE d.ImportId=i.Id AND d.LineNumber=r.LineNumber);
 

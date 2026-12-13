@@ -3,6 +3,7 @@ using Aban360.Api.Controllers.V1.LocationPool.MainHierarchy;
 using Aban360.Common.Exceptions;
 using Aban360.LocationPool.Application.Features.MainHierarchy.Services;
 using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Commands;
+using Aban360.MeterPool.Application.Features.Reading.Handlers.Queries.Contracts;
 using Aban360.UserPool.Persistence.Contexts.Implementation;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -38,7 +39,9 @@ public sealed class ReadingBoundTransactionTests
 
         IReadingBoundService bounds = (IReadingBoundService)BillingQueryStub.For(typeof(IReadingBoundService), _ => RecordOperation());
         IReadingBlockService blocks = (IReadingBlockService)BillingQueryStub.For(typeof(IReadingBlockService), _ => RecordOperation());
-        ReadingBoundeController boundController = new(context, bounds);
+        IReadingCartableGetHandler cartable = (IReadingCartableGetHandler)BillingQueryStub.For(
+            typeof(IReadingCartableGetHandler), _ => throw new InvalidOperationException("Unexpected reading cartable query."));
+        ReadingBoundeController boundController = new(context, bounds, cartable);
         ReadingBlockController blockController = new(context, blocks);
 
         Task Execute() => operation switch

@@ -9,6 +9,10 @@ using Aban360.PaymentPool.Application.Features.BankReceipt.Implementations;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
 using Aban360.PaymentPool.Domain.Features.Remuneration.Entities;
 using Aban360.PaymentPool.Persistence.Features.BankReceipt.Contracts;
+using Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations;
+using Aban360.PaymentPool.Persistence.Extensions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 public sealed class ExistingScenariosTests
 {
@@ -20,6 +24,15 @@ public sealed class ExistingScenariosTests
 
         int checks = 0;
         void Check(bool value, string name) { if (!value) throw new Exception(name); checks++; }
+        ServiceCollection services = new();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddPaymentPoolPersistenceInjections();
+        using (ServiceProvider provider = services.BuildServiceProvider())
+        using (IServiceScope scope = provider.CreateScope())
+        {
+            Check(scope.ServiceProvider.GetServices<IBankReceiptReconciliationService>().Single() is BankReceiptReconciliationService,
+                "production reconciliation is registered in PaymentPool persistence");
+        }
         async Task Reject(Func<Task> action, string name)
         {
             try { await action(); } catch (BaseException) { checks++; return; }
@@ -37,6 +50,25 @@ public sealed class ExistingScenariosTests
         Check(good.Issues.Count == 0 && good.Rows.Single().Issues.Count == 0, "valid 8-digit layout");
         Check(good.Header!.Amount == 123000 && good.Rows[0].Amount == 123000, "thousand-rial conversion");
         Check(good.Rows[0].BillId == bill && good.Rows[0].PayDate == "14040101", "field offsets and padding");
+        BankReceiptImport lowerCase = Import(text);
+        lowerCase.FileName = good.FileName.ToLowerInvariant();
+        parser.Parse(lowerCase, "18", "TEJ");
+        Check(lowerCase.Issues.Count == 0, "bank filename is case-insensitive");
+        BankReceiptImport mellat = Import(text.Replace("10911814040101", "10911214040101"));
+        mellat.FileName = "CMP14040101WA001.0091";
+        parser.Parse(mellat, "12", "MLT");
+        Check(mellat.Issues.Count == 0, "Mellat CMP prefix and padded subsidiary");
+        mellat.FileName = "CMP14040101WA001.0092";
+        parser.Parse(mellat, "12", "MLT");
+        Check(mellat.Issues.Any(i => i.Code == "SubUtilityCode"), "padded subsidiary must still match header");
+
+        BankReceiptReconciliationService.InstallmentResult installment = new(2, 100, 200);
+        Check(BankReceiptReconciliationService.Match(true, true, false, [installment]).InvoiceInstallmentId == 200,
+            "exact match carries real installment ID");
+        Check(BankReceiptReconciliationService.Match(true, true, false, [installment, installment with { InstallmentId = 201 }])
+            .Issues.Single().Code == "AmbiguousInstallment", "multiple current installments cannot be posted");
+        Check(BankReceiptReconciliationService.Match(true, true, true, [installment])
+            .Issues.Single().Code == "HistoricalDuplicate", "historical payment blocks valid installment");
         var badDate = Import(text.Replace("14040101", "14041301")); parser.Parse(badDate, "18", "TEJ");
         Check(badDate.Issues.Any(i => i.Code == "SendDate") && badDate.Rows[0].Issues.Any(i => i.Code == "PayDate"), "invalid dates");
         var badCount = Import(text.Replace("000000000001\r", "000000000002\r")); parser.Parse(badCount, "18", "TEJ");
@@ -124,6 +156,16 @@ public sealed class ExistingScenariosTests
         Check(partial.CanConfirm && partial.ExcludedRecordCount == 1, "malformed row excluded despite header count warning");
         Check(await handler.BankReceiptFlowConfirmAsync(partialId, user, new(partial.Version, true), default) == 42
             && repo.LastPostedCount == 1, "only eligible payment posted");
+        Guid changedId = await handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(text)), good.FileName, 1, user, "tester", default);
+        await handler.BankReceiptFlowValidateAsync(changedId, user, default);
+        BankReceiptReconcileDto beforeChange = await handler.BankReceiptFlowReconcileAsync(changedId, user, default);
+        int commitsBeforeChange = repo.Commits;
+        BankReceiptService changed = new(null!, new Banks(), repo, parser, new[] { new Matches("HistoricalDuplicate") }, null!);
+        await Reject(() => changed.BankReceiptFlowConfirmAsync(changedId, user, new(beforeChange.Version, true), default), "new historical duplicate blocks confirmation");
+        BankReceiptDisplayDto afterChange = await changed.BankReceiptFlowDisplayAsync(changedId, user, default);
+        Check(afterChange.Version == beforeChange.Version + 1 && !afterChange.CanConfirm &&
+            afterChange.SampleRows.Single().Issues.Any(i => i.Code == "HistoricalDuplicate") && repo.Commits == commitsBeforeChange,
+            "confirmation persists the new discrepancy without committing");
         checks += await DiscrepancyChecks.Run(user, manyId);
         checks += await BankReceiptManagementChecks.Run();
         Console.WriteLine($"Passed {checks} bank receipt checks.");
