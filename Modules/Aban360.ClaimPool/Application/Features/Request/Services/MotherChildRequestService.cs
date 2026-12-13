@@ -455,7 +455,7 @@ internal sealed class MotherChildRequestService : AbstractBaseConnection, IMothe
             FatherName = moshtrackInfo.FatherName,
             Address = moshtrackInfo.Address,
             Siphon100 = inputDto.Siphon100,
-            Siphon125 = inputDto.Siphon150,
+            Siphon125 = inputDto.Siphon125,
             Siphon150 = inputDto.Siphon150,
             Siphon200 = inputDto.Siphon200,
             CommonSiphon = moshtrackInfo.CommonSiphon,
