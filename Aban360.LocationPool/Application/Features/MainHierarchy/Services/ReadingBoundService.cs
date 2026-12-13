@@ -1,3 +1,4 @@
+using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
@@ -29,8 +30,8 @@ internal sealed class ReadingBoundService : IReadingBoundService
     private readonly IReadingBoundQueryService _readingBoundQueryService;
     private readonly IReadingBlockQueryService _readingBlockQueryService;
     private readonly IReadingBoundCommandService _readingBoundCommandService;
-
-    public ReadingBoundService(IMapper mapper, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQueryService, IReadingBoundCommandService readingBoundCommandService)
+    private readonly ICommonMemberQueryService _commonMemberQueryService;
+    public ReadingBoundService(IMapper mapper, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQueryService, IReadingBoundCommandService readingBoundCommandService, ICommonMemberQueryService commonMemberQueryService)
     {
         mapper.NotNull(nameof(mapper));
         _mapper = mapper;
@@ -40,6 +41,8 @@ internal sealed class ReadingBoundService : IReadingBoundService
         _readingBlockQueryService = readingBlockQueryService;
         readingBoundCommandService.NotNull(nameof(readingBoundCommandService));
         _readingBoundCommandService = readingBoundCommandService;
+        _commonMemberQueryService = commonMemberQueryService;
+        _commonMemberQueryService.NotNull(nameof(commonMemberQueryService));
     }
 
     public async Task<ReadingBoundGetDto> GetSingleAsync(short id, CancellationToken cancellationToken)
@@ -65,6 +68,7 @@ internal sealed class ReadingBoundService : IReadingBoundService
         ReadingBound readingBound = await _readingBoundQueryService.Get(updateDto.Id);
         _mapper.Map(updateDto, readingBound);
         readingBound.IsValid = false;
+        readingBound.CustomerCount = await _commonMemberQueryService.GetCountByFromToReadingNumber(readingBound.ZoneId, readingBound.FromReadingNumber, readingBound.ToReadingNumber);
     }
 
     public async Task ValidateAsync(ReadingBoundIsValidUpdateDto updateDto, CancellationToken cancellationToken)
@@ -77,6 +81,10 @@ internal sealed class ReadingBoundService : IReadingBoundService
             string.IsNullOrWhiteSpace(block.FromReadingNumber) || string.IsNullOrWhiteSpace(block.ToReadingNumber)))
         {
             throw new ReadingException(ExceptionLiterals.ReadingBlockNotFound);
+        }
+        if (readingBound.CustomerCount == 0 || readingBlocks.Any(b => b.CustomerCount == 0))
+        {
+            throw new ReadingException(ExceptionLiterals.InvalidZeroCustomer);
         }
         BigInteger boundStart = ParseReadingNumber(readingBound.FromReadingNumber);
         BigInteger boundEnd = ParseReadingNumber(readingBound.ToReadingNumber);
@@ -138,6 +146,7 @@ internal sealed class ReadingBoundService : IReadingBoundService
     {
         ReadingBound readingBound = _mapper.Map<ReadingBound>(createDto);
         readingBound.IsValid = false;
+        readingBound.CustomerCount = await _commonMemberQueryService.GetCountByFromToReadingNumber(readingBound.ZoneId, readingBound.FromReadingNumber, readingBound.ToReadingNumber);
         await _readingBoundCommandService.Add(readingBound);
     }
 

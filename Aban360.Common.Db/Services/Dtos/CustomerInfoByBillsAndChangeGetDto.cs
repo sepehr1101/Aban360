@@ -1,4 +1,4 @@
-﻿namespace Aban360.MeterPool.Domain.Features.Reading.Dtos.Queries
+﻿namespace Aban360.Common.Db.Services.Dtos
 {
     public record CustomerInfoByBillsAndChangeGetDto
     {
@@ -83,7 +83,7 @@
         public int? BillCounterStateCode { get; set; }
         public string? BillCounterStateTitle { get; set; }
         public string? BillRegisterDateJalali { get; set; }
-    
+
 
         //MeterChange Info
         public string? ChangeDateJalali { get; set; }

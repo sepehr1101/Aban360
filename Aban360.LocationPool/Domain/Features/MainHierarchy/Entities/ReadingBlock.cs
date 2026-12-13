@@ -15,5 +15,7 @@ public class ReadingBlock
 
     public string ToReadingNumber { get; set; } = null!;
 
+    public int CustomerCount { get; set; }
+
     public virtual ReadingBound ReadingBound { get; set; } = null!;
 }
