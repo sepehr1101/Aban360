@@ -1,3 +1,7 @@
+using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Contracts;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
+using Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Implementations;
 using Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Contracts;
 using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.Common.ApplicationUser;
@@ -5,13 +9,16 @@ using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
+using Aban360.Common.Db.Services.Dtos;
+using Aban360.Common.Enums;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
-using Aban360.Common.Enums;
 using Aban360.Common.Literals;
+using Aban360.Common.Timing;
 using Aban360.LocationPool.Domain.Features.MainHierarchy.Entities;
 using Aban360.LocationPool.Persistence.Features.MainHierarchy.Queries.Contracts;
 using Aban360.MeterPool.Domain.Constants;
+using Aban360.MeterPool.Domain.Features.Reading.Dtos;
 using Aban360.MeterPool.Domain.Features.Reading.Dtos.Commands;
 using Aban360.MeterPool.Domain.Features.Reading.Dtos.Queries;
 using Aban360.MeterPool.Persistence.Features.Manegement.Queries.Contracts;
@@ -25,18 +32,13 @@ using Aban360.UserPool.Domain.Features.Auth.Entities;
 using Aban360.UserPool.Persistence.Features.Auth.Queries.Contracts;
 using DNTPersianUtils.Core;
 using FluentValidation;
-using Guild = Aban360.ReportPool.Persistence.Features.ConsumersInfo.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json.Linq;
 using System.Data;
 using System.Text.Json;
-using Aban360.Common.Timing;
-using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
-using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
-using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Contracts;
-using Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Implementations;
-using Aban360.Common.Db.Services.Dtos;
+using System.Threading;
+using Guild = Aban360.ReportPool.Persistence.Features.ConsumersInfo.Contracts;
 
 namespace Aban360.MeterPool.Application.Features.Reading.Services;
 public interface IReadingListService
@@ -73,6 +75,7 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
     private readonly IReadingPeriodTypeQueryService _readingPeriodTypeQueryService;
     private readonly IReadingPeriodQueryService _readingPeriodQueryService;
     private readonly IMeterReadingCreateBaseHandler _meterReadingCreateBaseHandler;
+    private readonly ITraverseService _traverseService;
     private readonly IValidator<GenerateReadingListInputDto> _validator;
     private static int _createPathStepId = (int)ReadingFlowStepEnum.CreatePath;
     private static int _createPathFlowStepId = (int)ReadingFlowStepEnum.CreatePath;
@@ -90,7 +93,7 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
     private static string _generateBillDescription = ReportLiterals.ReadingeGenerateBill;
     private static string _generateBillFilePath = ReportLiterals.ReadingBaseFilePath;
     private static string _generateBillFileName = ReportLiterals.ReadingBaseFileName;
-    public ReadingListService(IBoundQueryService boundQueryService, IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, ICommonMemberQueryService membersQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IMeterReadingCreateBaseHandler meterReadingCreateBaseHandler, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
+    public ReadingListService(IBoundQueryService boundQueryService, IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, ICommonMemberQueryService membersQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IMeterReadingCreateBaseHandler meterReadingCreateBaseHandler, ITraverseService traverseService, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
     {
         _boundQueryService = boundQueryService;
         _boundQueryService.NotNull(nameof(boundQueryService));
@@ -138,6 +141,8 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
         _readingPeriodTypeQueryService.NotNull(nameof(readingPeriodTypeQueryService));
         _meterReadingCreateBaseHandler = meterReadingCreateBaseHandler;
         _meterReadingCreateBaseHandler.NotNull(nameof(meterReadingCreateBaseHandler));
+        _traverseService = traverseService;
+        _traverseService.NotNull(nameof(traverseService));
         _validator = validator;
         _validator.NotNull(nameof(validator));
     }
@@ -193,7 +198,7 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
             CounterStates = counterStateList,
             Guilds = guildDictionary,
             MapDictionary = mapDictionary,
-            Traverse = GetReaderCartableGetTraverse()
+            Traverse = await GetReaderCartableGetTraverse(trackingInfo?.FirstOrDefault()?.ZoneId ?? 0, cancellationToken)
         };
         return result;
     }
@@ -209,83 +214,85 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
         return userInfo;
     }
 
-    private JsonElement GetReaderCartableGetTraverse()
+    private async Task<JsonElement> GetReaderCartableGetTraverse(int zoneId, CancellationToken cancellationToken)
     {
-        string traverseString = @"[
-    {
-      ""type"": ""numeric"",
-      ""values"": """",
-      ""label"": ""شماره موبایل"",
-      ""placeholder"": ""موبایل را وارد کنید"",
-      ""isRequired"": true,
-      ""regex"": ""^09\\d{9}$"",
-      ""maxLen"": 11,
-      ""minLen"": 11,
-      ""selecteOptions"": [],
-      ""name"": ""mobileNumber""
-    },
-    {
-      ""type"": ""string"",
-      ""values"": ""رضا"",
-      ""label"": ""نام"",
-      ""placeholder"": ""نام را وارد کنید"",
-      ""isRequired"": true,
-      ""regex"": """",
-      ""maxLen"": 20,
-      ""minLen"": 3,
-      ""selecteOptions"": [],
-      ""name"": ""name""
-    },
-    {
-      ""type"": ""comboSingle"",
-      ""values"": ""2"",
-      ""label"": ""کاربری"",
-      ""placeholder"": """",
-      ""isRequired"": false,
-      ""regex"": """",
-      ""maxLen"": null,
-      ""minLen"": null,
-      ""selecteOptions"": [
-        {
-            ""key"": 1,
-            ""value"": ""مسکونی""
-        },
-        {
-            ""key"": 2,
-            ""value"": ""تجاری""},
-        {
-            ""key"": 3,
-            ""value"": ""سایر""
-        }
-    ],
-      ""name"": ""کاربری""
-    },
-        {
-      ""type"": ""comboMulti"",
-      ""values"": ""[1,2]"",
-      ""label"": ""خدمات"",
-      ""placeholder"": """",
-      ""isRequired"": false,
-      ""regex"": """",
-      ""maxLen"": null,
-      ""minLen"": null,
-      ""selecteOptions"": [
-        {
-            ""key"": 1,
-            ""value"": ""قطع""
-        },
-        {
-            ""key"": 2,
-            ""value"": ""وصل""},
-        {
-            ""key"": 3,
-            ""value"": ""شماره 3""
-        }
-    ],
-      ""name"": ""خدمات""
-    }
-  ]
-";
+        //        string traverseString = @"[
+        //    {
+        //      ""type"": ""numeric"",
+        //      ""values"": """",
+        //      ""label"": ""شماره موبایل"",
+        //      ""placeholder"": ""موبایل را وارد کنید"",
+        //      ""isRequired"": true,
+        //      ""regex"": ""^09\\d{9}$"",
+        //      ""maxLen"": 11,
+        //      ""minLen"": 11,
+        //      ""selecteOptions"": [],
+        //      ""name"": ""mobileNumber""
+        //    },
+        //    {
+        //      ""type"": ""string"",
+        //      ""values"": ""رضا"",
+        //      ""label"": ""نام"",
+        //      ""placeholder"": ""نام را وارد کنید"",
+        //      ""isRequired"": true,
+        //      ""regex"": """",
+        //      ""maxLen"": 20,
+        //      ""minLen"": 3,
+        //      ""selecteOptions"": [],
+        //      ""name"": ""name""
+        //    },
+        //    {
+        //      ""type"": ""comboSingle"",
+        //      ""values"": ""2"",
+        //      ""label"": ""کاربری"",
+        //      ""placeholder"": """",
+        //      ""isRequired"": false,
+        //      ""regex"": """",
+        //      ""maxLen"": null,
+        //      ""minLen"": null,
+        //      ""selecteOptions"": [
+        //        {
+        //            ""key"": 1,
+        //            ""value"": ""مسکونی""
+        //        },
+        //        {
+        //            ""key"": 2,
+        //            ""value"": ""تجاری""},
+        //        {
+        //            ""key"": 3,
+        //            ""value"": ""سایر""
+        //        }
+        //    ],
+        //      ""name"": ""کاربری""
+        //    },
+        //        {
+        //      ""type"": ""comboMulti"",
+        //      ""values"": ""[1,2]"",
+        //      ""label"": ""خدمات"",
+        //      ""placeholder"": """",
+        //      ""isRequired"": false,
+        //      ""regex"": """",
+        //      ""maxLen"": null,
+        //      ""minLen"": null,
+        //      ""selecteOptions"": [
+        //        {
+        //            ""key"": 1,
+        //            ""value"": ""قطع""
+        //        },
+        //        {
+        //            ""key"": 2,
+        //            ""value"": ""وصل""},
+        //        {
+        //            ""key"": 3,
+        //            ""value"": ""شماره 3""
+        //        }
+        //    ],
+        //      ""name"": ""خدمات""
+        //    }
+        //  ]
+        //";
+        TraverseDetailDto? traverseInfo = await _traverseService.GetLastAsync(zoneId, cancellationToken);
+        string traverseString = traverseInfo is not null ? traverseInfo.Definition : "[]";
         JToken traverseJson = JToken.Parse(traverseString);
         JsonElement result = JsonDocument.Parse(traverseJson.ToString()).RootElement;
         return result;

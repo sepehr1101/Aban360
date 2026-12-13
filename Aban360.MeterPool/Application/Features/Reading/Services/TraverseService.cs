@@ -15,6 +15,7 @@ public interface ITraverseService
 {
     Task<IEnumerable<TraverseSummaryDto>> GetAllAsync(CancellationToken cancellationToken);
     Task<TraverseDetailDto?> GetAsync(int id, CancellationToken cancellationToken);
+    Task<TraverseDetailDto?> GetLastAsync(int zoneId, CancellationToken cancellationToken);
     Task<int> CreateAsync(TraverseSaveDto input, IReadOnlyList<TraverseZoneDto> zones, IAppUser user, CancellationToken cancellationToken);
     Task<bool> UpdateAsync(int id, TraverseSaveDto input, IReadOnlyList<TraverseZoneDto> zones, IAppUser user, CancellationToken cancellationToken);
     Task<bool> DeleteAsync(int id, IAppUser user, CancellationToken cancellationToken);
@@ -59,6 +60,27 @@ internal sealed class TraverseService(
         TraverseZoneDto[] zones = rows.Where(row => row.ZoneId.HasValue)
             .Select(row => new TraverseZoneDto(row.ZoneId.GetValueOrDefault(), row.ZoneTitle!)).ToArray();
         return new TraverseDetailDto(first.Id, first.Title, first.Definition, zones);
+    }
+    
+    public async Task<TraverseDetailDto?> GetLastAsync(int zoneId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+            SELECT TOP 1 t.Id, t.Title, t.Definition, z.ZoneId, z.ZoneTitle
+            FROM Atlas.Reading.Traverse AS t
+            JOIN Atlas.Reading.TraverseZone AS z ON z.TraverseId = t.Id AND z.ZoneId=@zoneId
+            WHERE t.DeletedAt IS NULL
+            ORDER BY t.CreatedAt DESC
+            """;
+        await using SqlConnection connection = _sqlReportConnection;
+        TraverseRow? row = (await connection.QueryFirstOrDefaultAsync<TraverseRow>(
+            new CommandDefinition(sql, new { zoneId = zoneId }, cancellationToken: cancellationToken)));
+        if (row is null)
+        {
+            return null;
+        }
+
+        TraverseZoneDto[] zones = [new TraverseZoneDto(row.ZoneId.GetValueOrDefault(), row.ZoneTitle!)];
+        return new TraverseDetailDto(row.Id, row.Title, row.Definition, zones);
     }
 
     public async Task<IReadOnlyList<TraverseZoneDto>?> ResolveZonesAsync(int[] zoneIds)
