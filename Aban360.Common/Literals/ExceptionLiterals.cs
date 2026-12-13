@@ -267,6 +267,7 @@
         public static string InvalidUpdateDetail => "خطا در ویرایش جزئیات";
         public static string InvalidTrackingByCurrentUser => "شماره پیگیری {0} به مامور قرائت جاری تعلق ندارد.";
         public static string ReadingBlockNotFound => "بلوکی یافت نشد.";
+        public static string InvalidZeroCustomer => "در بازه اشتراک وارد شده، مشترکی یافت نشد.";
         public static string InvalidBlocksReadingNumber => "خطا در شماره اشتراک بلوک ها";
         public static string InvalidBlocksReadingNumberChars => "تعداد کاراکتر بلوک‌ها برابر نیست.";
         public static string InvalidBoundAndBlockStartReadingNumber => "شماره اشتراک اولین مسیر و شروع مسیر مغایرت دارد.";
@@ -274,6 +275,7 @@
         public static string InvalidStartReadingNumber => "بین این بلوک و بلوک قبلی شکاف یا هم‌پوشانی وجود دارد. نام مسیر: {0}";
         public static string InvalidCounterStateId => "شناسه وضعیت کنتور نامعتبر است.";
         public static string InvalidPreviousStepId => "خطا در نوع آخرین وضعیت روند";
+        public static string InvalidFinishByReaderFlowSteps => "یک یا تعدادی از بلوک ها بارگذاری نشده اند.";
 
 
 

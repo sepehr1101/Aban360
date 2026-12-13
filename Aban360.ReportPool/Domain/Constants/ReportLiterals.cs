@@ -376,6 +376,9 @@
         public static string ReadingTreackingFlow { get { return $" روند قرائت"; } }
         public static string ReadingDetail { get { return $" جزئیات لیست قرائت"; } }
         public static string InvalidPaymentId { get { return $" شناسه پرداخت نامعتبر "; } }
+        public static string ReadingeGenerateBill{ get { return $"صدور لیست قرائت"; } }
+        public static string ReadingBaseFileName { get { return "لیست قرائت {0}"; } }
+        public static string ReadingBaseFilePath { get { return $"لیست قرائت"; } }
      
 
 

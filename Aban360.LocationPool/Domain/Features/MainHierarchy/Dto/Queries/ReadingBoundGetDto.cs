@@ -8,6 +8,7 @@
         public string ZoneTitle { get; set; }
         public string FromReadingNumber { get; set; } = null!;
         public string ToReadingNumber { get; set; } = null!;
+        public int CustomerCount { get; set; }
         public bool IsValid { get; set; }
         public bool IsGenerated { get; set; }
     }

@@ -405,7 +405,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Com
             return result;
         }
 
-        private async Task MeterFlowCommands(IDbConnection connection, IDbTransaction transaction, int firstFlowId, int latestFlowId, int ZoneId, string fromReadingNumber, string toReadingNumber, int primaryCount, string fileName, IAppUser appUser, string? description)
+        public async Task MeterFlowCommands(IDbConnection connection, IDbTransaction transaction, int firstFlowId, int latestFlowId, int ZoneId, string fromReadingNumber, string toReadingNumber, int primaryCount, string fileName, IAppUser appUser, string? description)
         {
             MeterFlowCommandService meterFlowService = new(connection, transaction);
             MeterFlowUpdateDto meterFlowUpdate = new(latestFlowId, appUser.UserId, DateTime.Now);

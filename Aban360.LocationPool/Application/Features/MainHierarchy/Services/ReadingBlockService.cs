@@ -1,3 +1,4 @@
+using Aban360.Common.Db.Services;
 using Aban360.Common.Extensions;
 using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Commands;
 using Aban360.LocationPool.Domain.Features.MainHierarchy.Dto.Queries;
@@ -10,7 +11,7 @@ namespace Aban360.LocationPool.Application.Features.MainHierarchy.Services;
 
 public interface IReadingBlockService
 {
-    Task<ReadingBlockGetDto> GetSingleAsync(short id,CancellationToken cancellationToken);
+    Task<ReadingBlockGetDto> GetSingleAsync(short id, CancellationToken cancellationToken);
     Task<ICollection<ReadingBlockGetDto>> GetAllAsync(int readingBoundId, CancellationToken cancellationToken);
     Task UpdateAsync(ReadingBlockUpdateDto updateDto, CancellationToken cancellationToken);
     Task DeleteAsync(ReadingBlockDeleteDto deleteDto, CancellationToken cancellationToken);
@@ -23,8 +24,9 @@ internal sealed class ReadingBlockService : IReadingBlockService
     private readonly IReadingBlockQueryService _queries;
     private readonly IReadingBoundQueryService _boundQueries;
     private readonly IReadingBlockCommandService _commands;
+    private readonly ICommonMemberQueryService _commonMemberQueryService;
 
-    public ReadingBlockService(IMapper mapper, IReadingBlockQueryService queries, IReadingBlockCommandService commands, IReadingBoundQueryService boundQueries)
+    public ReadingBlockService(IMapper mapper, IReadingBlockQueryService queries, IReadingBlockCommandService commands, IReadingBoundQueryService boundQueries, ICommonMemberQueryService commonMemberQueryService)
     {
         mapper.NotNull(nameof(mapper));
         _mapper = mapper;
@@ -34,9 +36,11 @@ internal sealed class ReadingBlockService : IReadingBlockService
         _commands = commands;
         boundQueries.NotNull(nameof(boundQueries));
         _boundQueries = boundQueries;
+        _commonMemberQueryService = commonMemberQueryService;
+        _commonMemberQueryService.NotNull(nameof(commonMemberQueryService));
     }
 
-    public async Task<ReadingBlockGetDto> GetSingleAsync(short id,CancellationToken cancellationToken)
+    public async Task<ReadingBlockGetDto> GetSingleAsync(short id, CancellationToken cancellationToken)
     {
         ReadingBlock readingBound = await _queries.Get(id);
         return _mapper.Map<ReadingBlockGetDto>(readingBound);
@@ -58,6 +62,7 @@ internal sealed class ReadingBlockService : IReadingBlockService
         _mapper.Map(updateDto, readingBlock);
         previousBound.IsValid = false;
         destinationBound.IsValid = false;
+        readingBlock.CustomerCount = await _commonMemberQueryService.GetCountByFromToReadingNumber(previousBound.ZoneId, readingBlock.FromReadingNumber, readingBlock.ToReadingNumber);
     }
 
     public async Task DeleteAsync(ReadingBlockDeleteDto deleteDto, CancellationToken cancellationToken)
@@ -74,5 +79,6 @@ internal sealed class ReadingBlockService : IReadingBlockService
         ReadingBound bound = await _boundQueries.Get(readingBlock.ReadingBoundId);
         await _commands.Add(readingBlock);
         bound.IsValid = false;
+        readingBlock.CustomerCount = await _commonMemberQueryService.GetCountByFromToReadingNumber(bound.ZoneId, readingBlock.FromReadingNumber, readingBlock.ToReadingNumber);
     }
 }
