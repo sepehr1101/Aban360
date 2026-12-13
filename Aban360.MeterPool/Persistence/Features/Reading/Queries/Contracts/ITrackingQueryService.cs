@@ -11,5 +11,6 @@ namespace Aban360.MeterPool.Persistence.Features.Reading.Queries.Contracts
         Task<IEnumerable<TrackingGetDto>> Get(IEnumerable<long> trackNumbers);
         Task<IEnumerable<TrackingGetDto>> Get(Guid readerId, int flowStepId);
         Task<IEnumerable<MeterReadingCartableDataOutputDto>> Get(MeterReadingCartableGetDto input);
+        Task<IEnumerable<TrackingGetDto>> GetLatests(IEnumerable<long> trackNumbers);
     }
 }

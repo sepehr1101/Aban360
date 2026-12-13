@@ -3,6 +3,7 @@ using System.Reflection;
 using Aban360.LocationPool.Persistence.Extensions;
 using Aban360.LocationPool.Persistence.Migrations.Enums;
 using Aban360.LocationPool.Persistence.Constants;
+using Aban360.Common.Extensions;
 
 namespace Aban360.LocationPool.Persistence.Migrations
 {
@@ -104,7 +105,8 @@ namespace Aban360.LocationPool.Persistence.Migrations
                 .WithColumn(Title).AsString(_255).NotNullable()
                 .WithColumn("FromReadingNumber").AsAnsiString(20).NotNullable()
                 .WithColumn("ToReadingNumber").AsAnsiString(20).NotNullable()
-                .WithColumn("IsValid").AsBoolean().Nullable()
+                .WithColumn("CustomerCount").AsInt32().NotNullable()
+                .WithColumn("IsValid").AsBoolean().NotNullable()
                 .WithColumn($"{nameof(TableName.Zone)}{Id}").AsInt32().NotNullable()
                    .ForeignKey(NamingHelper.Fk(TableName.Zone, table), _schema, nameof(TableName.Zone), Id);
         }
@@ -116,6 +118,7 @@ namespace Aban360.LocationPool.Persistence.Migrations
                 .WithColumn(Title).AsString(_255).NotNullable()
                 .WithColumn("FromReadingNumber").AsAnsiString(20).NotNullable()
                 .WithColumn("ToReadingNumber").AsAnsiString(20).NotNullable()
+                .WithColumn("CustomerCount").AsInt32().NotNullable()
                 .WithColumn($"{nameof(TableName.ReadingBound)}{Id}").AsInt32().NotNullable()
                    .ForeignKey(NamingHelper.Fk(TableName.ReadingBound, table), _schema, nameof(TableName.ReadingBound), Id);
         }

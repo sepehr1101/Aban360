@@ -8,5 +8,6 @@
         public string ReadingBoundTitle { get; set; }
         public string FromReadingNumber { get; set; } = null!;
         public string ToReadingNumber { get; set; } = null!;
+        public int CustomerCount { get; set; }
     }
 }

@@ -9,6 +9,7 @@
     <PackageReference Include="FluentValidation" Version="11.10.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.10.0" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="8.0.0" />
+    <ProjectReference Include="..\Aban360.CalculationPool\Aban360.CalculationPool.csproj" />
     <ProjectReference Include="..\Modules\Aban360.ClaimPool\Aban360.ClaimPool.csproj" />
     <ProjectReference Include="..\Aban360.OldCalcPool\Aban360.OldCalcPool.csproj" />
     <ProjectReference Include="..\Aban360.LocationPool\Aban360.LocationPool.csproj" />

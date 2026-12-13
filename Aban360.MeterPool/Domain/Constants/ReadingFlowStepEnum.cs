@@ -6,7 +6,7 @@
         DownloadByReader = 2,
         StartReading = 3,
         FinishByReader = 4,
-        DownloadFile = 5,
+        GenerateBill = 5,
         ReturnToCreatePath = 6,
         ReturnToReading = 7,
         ReturnToUpload = 8,

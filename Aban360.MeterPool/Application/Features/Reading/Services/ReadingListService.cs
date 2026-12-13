@@ -32,6 +32,11 @@ using Newtonsoft.Json.Linq;
 using System.Data;
 using System.Text.Json;
 using Aban360.Common.Timing;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
+using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Contracts;
+using Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Implementations;
+using Aban360.Common.Db.Services.Dtos;
 
 namespace Aban360.MeterPool.Application.Features.Reading.Services;
 public interface IReadingListService
@@ -40,6 +45,7 @@ public interface IReadingListService
     Task OffloadAsync(IEnumerable<MeterReadingListOffLoadInputDto> inputDto, IAppUser appUser, CancellationToken cancellationToken);
     Task FinishAsync(long trackNumber, IAppUser appUser, CancellationToken cancellationToken);
     Task<GenerateReadingListOutputDto> GenerateAsync(GenerateReadingListInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken);
+    Task<ReportOutput<MeterReadingDetailHeaderOutputDto, MeterReadingDetailCreateDto>> GenerateBillAsync(Guid boundId, IAppUser appUser, CancellationToken cancellationToken);
 }
 
 internal sealed class ReadingListService : AbstractBaseConnection, IReadingListService
@@ -61,26 +67,30 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
     private readonly IReadingBoundQueryService _readingBoundQueryService;
     private readonly IReadingBlockQueryService _readingBlockQeryService;
     private readonly IT51QueryService _zoneQueryService;
-    private readonly IReadingCustomerDetailInfoQueryService _readingCustomerDetailInfoQueryService;
+    private readonly ICommonMemberQueryService _membersQueryService;
     private readonly IUserRoleQueryService _userRoleQueryService;
     private readonly ITrackNumberService _trackNumberService;
     private readonly IReadingPeriodTypeQueryService _readingPeriodTypeQueryService;
     private readonly IReadingPeriodQueryService _readingPeriodQueryService;
+    private readonly IMeterReadingCreateBaseHandler _meterReadingCreateBaseHandler;
     private readonly IValidator<GenerateReadingListInputDto> _validator;
-    private static DateTime _generateCurrentDateTime = DateTime.Now;
-    private static string _generateCurrentDateJalali = _generateCurrentDateTime.ToShortPersianDateString();
     private static int _createPathStepId = (int)ReadingFlowStepEnum.CreatePath;
     private static int _createPathFlowStepId = (int)ReadingFlowStepEnum.CreatePath;
     private static int _downloadByReadigFlowStepId = (int)ReadingFlowStepEnum.DownloadByReader;
-    private static int _readerRoleId = ReportLiterals.ReaderRoleId;
     private static int[] _validStepFlowIds =
     {
         (int)ReadingFlowStepEnum.DownloadByReader,
         (int)ReadingFlowStepEnum.StartReading
     };
+    private static int _readerRoleId = ReportLiterals.ReaderRoleId;
     private static DateTime _currentDateTime = DateTime.Now;
+    private static DateTime _generateCurrentDateTime = DateTime.Now;
     private string _currentDateJalali = _currentDateTime.ToShortPersianDateString();
-    public ReadingListService(IBoundQueryService boundQueryService, IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, IReadingCustomerDetailInfoQueryService readingCustomerDetailInfoQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
+    private static string _generateCurrentDateJalali = _generateCurrentDateTime.ToShortPersianDateString();
+    private static string _generateBillDescription = ReportLiterals.ReadingeGenerateBill;
+    private static string _generateBillFilePath = ReportLiterals.ReadingBaseFilePath;
+    private static string _generateBillFileName = ReportLiterals.ReadingBaseFileName;
+    public ReadingListService(IBoundQueryService boundQueryService, IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, ICommonMemberQueryService membersQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IMeterReadingCreateBaseHandler meterReadingCreateBaseHandler, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
     {
         _boundQueryService = boundQueryService;
         _boundQueryService.NotNull(nameof(boundQueryService));
@@ -116,8 +126,8 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
         _readingBlockQeryService.NotNull(nameof(readingBlockQeryService));
         _zoneQueryService = zoneQueryService;
         _zoneQueryService.NotNull(nameof(zoneQueryService));
-        _readingCustomerDetailInfoQueryService = readingCustomerDetailInfoQueryService;
-        _readingCustomerDetailInfoQueryService.NotNull(nameof(readingCustomerDetailInfoQueryService));
+        _membersQueryService = membersQueryService;
+        _membersQueryService.NotNull(nameof(membersQueryService));
         _userRoleQueryService = userRoleQueryService;
         _userRoleQueryService.NotNull(nameof(userRoleQueryService));
         _trackNumberService = trackNumberService;
@@ -126,6 +136,8 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
         _readingPeriodQueryService.NotNull(nameof(readingPeriodQueryService));
         _readingPeriodTypeQueryService = readingPeriodTypeQueryService;
         _readingPeriodTypeQueryService.NotNull(nameof(readingPeriodTypeQueryService));
+        _meterReadingCreateBaseHandler = meterReadingCreateBaseHandler;
+        _meterReadingCreateBaseHandler.NotNull(nameof(meterReadingCreateBaseHandler));
         _validator = validator;
         _validator.NotNull(nameof(validator));
     }
@@ -476,7 +488,7 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
         ICollection<DetailInsertDto> newDetailList = new List<DetailInsertDto>();
         foreach (var item in blocksInfo) //block List
         {
-            IEnumerable<CustomerInfoByBillsAndChangeGetDto> customersInfo = await _readingCustomerDetailInfoQueryService.Get(newBoundDto.ZoneId, item.FromReadingNumber, item.ToReadingNumber);
+            IEnumerable<CustomerInfoByBillsAndChangeGetDto> customersInfo = await _membersQueryService.GetByFromToReadingNumber(newBoundDto.ZoneId, item.FromReadingNumber, item.ToReadingNumber);
             int customerCount = customersInfo?.Count() ?? 0;
             overallCustomerCount += customerCount;
             BlockInsertDto newBlockInfo = GenerateGetNewBlock(newBoundDto.Id, customerCount, ++stepOrder, item);
@@ -678,5 +690,77 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
             GuildId = customerInfo.Guild,
             ErrorDescription = errorDescription
         };
+    }
+
+    public async Task<ReportOutput<MeterReadingDetailHeaderOutputDto, MeterReadingDetailCreateDto>> GenerateBillAsync(Guid boundId, IAppUser appUser, CancellationToken cancellationToken)
+    {
+        IEnumerable<DetailByCounterReaderGetDto> detailInfo = await _detailQueryService.GetByBoundId(boundId);
+        IEnumerable<TrackingGetDto> trackingsInfo = await _trackingQueryService.GetLatests(detailInfo.Select(d => d.TrackNumber).Distinct().ToList());
+        if (trackingsInfo.Any(t => t.FlowStepId != (int)ReadingFlowStepEnum.FinishByReader))
+        {
+            throw new ReadingException(ExceptionLiterals.InvalidFinishByReaderFlowSteps);
+        }
+
+        ICollection<MeterReadingFileDetail> meterReadings = GetMeterReadingDetail(detailInfo);
+        string fileName = string.Format(ReportLiterals.ReadingBaseFileName, boundId.ToString());
+
+        var (customersInfo, meterFlowId) = await _meterReadingCreateBaseHandler.GetCustomerInfoAndFirstFlowId(meterReadings, fileName, _generateBillFilePath, _generateBillDescription, appUser.UserId);
+        IEnumerable<MeterReadingDetailCreateDto> meterReadingsDetailCreate = _meterReadingCreateBaseHandler.GetReadingMeterDetails(meterReadings, customersInfo, meterFlowId);
+        FileCreateDto fileCreateInfo = new(fileName, _generateBillFilePath, _generateBillDescription);
+        ICollection<MeterReadingDetailCreateDto> readingDetailsCreate = await _meterReadingCreateBaseHandler.GetReadingDetailCreateFinal(meterReadingsDetailCreate, appUser, cancellationToken);
+
+        TrackingListSeenUpdateDto trackingUpdateSeenDto = new(detailInfo.Select(d => d.BlockId).Distinct().ToList(), true);
+        TrackingDuplicateInsertDto newTrackingDto = new(detailInfo.Select(d => d.TrackingId).Distinct().ToList(), (int)ReadingFlowStepEnum.GenerateBill, appUser.UserId);
+        //await _meterReadingCreateBaseHandler.ExecSql(readingDetailsCreate, fileCreateInfo, appUser);
+        await GetGenerateBillExecSql(readingDetailsCreate, fileCreateInfo, newTrackingDto, trackingUpdateSeenDto, appUser);
+        return _meterReadingCreateBaseHandler.GetReturnData(readingDetailsCreate, _generateBillDescription);
+    }
+    private ICollection<MeterReadingFileDetail> GetMeterReadingDetail(IEnumerable<DetailByCounterReaderGetDto> detailInfo)
+    {
+        return detailInfo.Select(d => new MeterReadingFileDetail
+        (
+            d.ZoneId, d.CustomerNumber, d.ReadingNumber, d.CounterReaderCode, (short)(d.CurrentCounterStateCode ?? 0),
+            d.PreDateJalali ?? string.Empty, d.OffloadDateJalali ?? string.Empty, d.PreNumber ?? 0, d.CounterNumber ?? 0, d.CounterReaderId, d.OffLoadDateTime.Value
+        )).ToList();
+    }
+    public async Task GetGenerateBillExecSql(ICollection<MeterReadingDetailCreateDto> readingDetailsCreate, FileCreateDto fileInfo, TrackingDuplicateInsertDto trackingDuplicateInsertDto, TrackingListSeenUpdateDto trackingSeenUpdateDto, IAppUser appUser)
+    {
+        int firstFlowId = readingDetailsCreate.FirstOrDefault().FlowImportedId;
+        int zoneId = readingDetailsCreate.FirstOrDefault().ZoneId;
+        string fromReadingNumber = readingDetailsCreate?.Min(m => m.ReadingNumber) ?? string.Empty;
+        string toReadingNumber = readingDetailsCreate?.Max(m => m.ReadingNumber) ?? string.Empty;
+        string opLogText = string.Format(OpLogLiterals.MeterReadingFileInportOpLog, firstFlowId, fileInfo.FileName, readingDetailsCreate?.Count() ?? 0);
+        MeterFlowDeleteDto meterFlowDeleteDto = new(firstFlowId, appUser.UserId, DateTime.Now);
+        using (IDbConnection connection = _sqlReportConnection)
+        {
+            if (connection.State != ConnectionState.Open)
+            {
+                connection.Open();
+            }
+
+            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.ReadUncommitted))
+            {
+                MeterReadingDetailCommandService meterReadingDetailService = new(connection, transaction);
+                MeterFlowCommandService meterFlowCommand = new(connection, transaction);
+                OpLogWithTransactionCommandService opLogCommandService = new(_contextAccessor, connection, transaction);
+                TrackingCommandService trackingCommandService = new(connection, transaction);
+                try
+                {
+                    await meterReadingDetailService.Insert(readingDetailsCreate);
+                    await _meterReadingCreateBaseHandler.MeterFlowCommands(connection, transaction, firstFlowId, firstFlowId, zoneId, fromReadingNumber, toReadingNumber, readingDetailsCreate?.Count() ?? 0, fileInfo.FileName, appUser, fileInfo.Description);
+                    await opLogCommandService.Insert(opLogText, appUser);
+                    await trackingCommandService.UpdateSeen(trackingSeenUpdateDto);
+                    await trackingCommandService.InsertDuplicate(trackingDuplicateInsertDto);
+
+                    transaction.Commit();
+                }
+                catch (Exception ex)
+                {
+                    transaction.Rollback();
+                    await meterFlowCommand.Delete(meterFlowDeleteDto);
+                    throw ex;
+                }
+            }
+        }
     }
 }
