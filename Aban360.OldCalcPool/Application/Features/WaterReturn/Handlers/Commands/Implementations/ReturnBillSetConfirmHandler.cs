@@ -162,7 +162,9 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                     int repairId = await repairCommandService.Insert(repairCreateDto, zoneDbName);
                     await waterDebtCommandService.UpdateAmount(memberInfo.BillId, (long)repairCreateDto.Baha * -1);
                     await membersCommandService.UpdateBedbes(new ZoneIdAndCustomerNumber(memberInfo.ZoneId, memberInfo.CustomerNumber), (long)repairCreateDto.Baha * -1, zoneDbName);
-                    await billCommandService.InsertReturnByRepair(repairId, zoneDbName);
+                    AutoBackCreateDto returnInfo = autoBacksCreateDto.First();
+                    await billCommandService.InsertReturnByRepair(repairId, zoneDbName, returnInfo.TransactionKind,
+                        returnInfo.ModifyCauseId, returnInfo.ModifyCauseTitle);
                     await billCommandService.UpdateOldDbDel(billsIdToReturn);
                     await bedBesCommandService.UpdateDel(bedBesUpdateDelDto, zoneDbName);
                     await opLogCommandService.Insert(logText, appUser);
@@ -241,6 +243,8 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 TmpMohlat = input.TmpMohlat,
                 TmpTavizDate = input.TmpTavizDate,
                 TransactionKind = input.TransactionKind,
+                ModifyCauseId = input.ModifyCauseId,
+                ModifyCauseTitle = input.ModifyCauseTitle,
                 Group1 = input.Group1,
                 EdarehK = input.EdarehK,
                 DateSbt = input.DateSbt,

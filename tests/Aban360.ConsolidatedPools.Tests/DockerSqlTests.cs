@@ -150,6 +150,8 @@ internal static class DockerSqlTests
         await ClaimPoolDockerSqlTests.RunAsync(database);
         await MeterReadingDiscountDockerSqlTests.RunAsync(database);
         await BillIssuanceSettingsDockerSqlTests.RunAsync(database);
+        await RunSqlScriptAsync(database, Path.Combine(AppContext.BaseDirectory, "Atlas", "001_NowGenerateBillRequest.sql"));
+        await NowGenerateBillLockDockerSqlTests.RunAsync(database);
         await RunSqlScriptAsync(database, Path.Combine(AppContext.BaseDirectory, "Atlas", "003_DiscountRepair.sql"));
         await DiscountRepairTests.RunSqlAsync(database);
     }

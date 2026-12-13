@@ -1,5 +1,4 @@
 using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Contracts;
-using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Queries.Contracts;
 using Aban360.CalculationPool.Domain.Constants;
 using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
 using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
@@ -7,11 +6,9 @@ using Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Impleme
 using Aban360.CalculationPool.Persistence.Features.MeterReading.Commands.Contracts;
 using Aban360.CalculationPool.Persistence.Features.MeterReading.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Features.Land.Dto.Commands;
-using Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations;
 using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Constants.Literals;
-using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
@@ -25,15 +22,11 @@ using Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implementatio
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Configuration;
 using System.Data;
 using System.Text.Json;
 using Aban360.Common.Timing;
 using Aban360.UserPool.Persistence.Features.Auth.Queries.Contracts;
 using Aban360.UserPool.Domain.Features.Auth.Entities;
-using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Commands.Creata.Implementations;
-using Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Queries.Implementations;
 using Aban360.Common.ApplicationUser;
 using Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.Contracts;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Input;

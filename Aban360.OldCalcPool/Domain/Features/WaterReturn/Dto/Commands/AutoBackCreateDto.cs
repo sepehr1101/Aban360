@@ -74,5 +74,7 @@
         public decimal Avarez { get; set; }
         public string? Description { get; set; }
         public WaterReturnTransactionKind? TransactionKind { get; set; }
+        public int? ModifyCauseId { get; set; }
+        public string? ModifyCauseTitle { get; set; }
     }
 }

@@ -2,6 +2,7 @@
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
+using Aban360.OldCalcPool.Domain.Constants;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Input;
 using Aban360.OldCalcPool.Persistence.Constants;
@@ -36,10 +37,20 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                 throw new InvalidBillCommandException(Exceptionliterals.InvalidBillInsert);
             }
         }
-        public async Task InsertReturnByRepair(int repairId, string dbName)
+        public async Task InsertReturnByRepair(int repairId, string dbName, WaterReturnTransactionKind? transactionKind = null,
+            int? modifyCauseId = null, string? modifyCauseTitle = null)
         {
             string command = GetInsertReturnByRepairCommand(dbName);
-            int recordCount = await _connection.ExecuteAsync(command, new { id = repairId }, _transaction);
+            bool? isPositiveModification = transactionKind.HasValue
+                ? transactionKind == WaterReturnTransactionKind.PositiveModification
+                : null;
+            int recordCount = await _connection.ExecuteAsync(command, new
+            {
+                id = repairId,
+                IsPositiveModification = isPositiveModification,
+                ModifyCauseId = modifyCauseId,
+                ModifyCauseTitle = modifyCauseTitle
+            }, _transaction);
             if (recordCount <= 0)
             {
                 throw new ReturnedBillException(ExceptionLiterals.InvalidSaveReturn);
@@ -295,7 +306,24 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
 
         private string GetInsertByBedBesCommand(string dbName)//todo:check
         {
-            return $@"insert into [CustomerWarehouse].dbo.Bills 
+            return $@"insert into [CustomerWarehouse].dbo.Bills
+                    (
+                        ZoneId, ZoneTitle, CustomerNumber, BillId, ReadingNumber,
+                        PreviousNumber, NextNumber, PreviousDay, NextDay, RegisterDay, RegisterDayGregorian,
+                        CounterStateTitle, UsageId, UsageId2, UsageTitle, UsageTitle2, BranchType,
+                        WaterDiameterId, WaterDiameterTitle,
+                        Siphon100, Siphon125, Siphon150, Siphon200, Siphon5, Siphon6, Siphon7, Siphon8,
+                        ContractCapacity, DomesticCount, CommercialCount, OtherCount, EmptyCount,
+                        Consumption, Duration, ConsumptionAverage, Deadline, PreDebt,
+                        Item1, Item2, Item3, Item4, Item5, Item6, Item7, Item8, Item9,
+                        Item10, Item11, Item12, Item13, Item14, Item15, Item16, Item17, Item18,
+                        SumItems, Payable, TypeId,
+                        ItemOff1, ItemOff2, ItemOff3, ItemOff4, ItemOff5, ItemOff6, ItemOff7, ItemOff8, ItemOff9,
+                        ItemOff10, ItemOff11, ItemOff12, ItemOff13, ItemOff14, ItemOff15, ItemOff16, ItemOff17, ItemOff18,
+                        IsFree, VillageId, VillageName, ZoneId2, ReadingStateTitle, PayId,
+                        CounterStateCode, TypeCode, TypeTitle, ReturnCauseId, ReturnCauseTitle,
+                        BranchTypeId, IsSettlement, OldDbDel, OldDbSerial, SewageV, HouseholdCount
+                    )
                     select
                          b.town ZoneId,
                          z.C2 ZoneTitle,
@@ -456,7 +484,25 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
         }
         private string GetInsertReturnByRepairCommand(string dbName)
         {
-            return $@"insert into [CustomerWarehouse].dbo.Bills 
+            return $@"insert into [CustomerWarehouse].dbo.Bills
+                    (
+                        ZoneId, ZoneTitle, CustomerNumber, BillId, ReadingNumber,
+                        PreviousNumber, NextNumber, PreviousDay, NextDay, RegisterDay, RegisterDayGregorian,
+                        CounterStateTitle, UsageId, UsageId2, UsageTitle, UsageTitle2, BranchType,
+                        WaterDiameterId, WaterDiameterTitle,
+                        Siphon100, Siphon125, Siphon150, Siphon200, Siphon5, Siphon6, Siphon7, Siphon8,
+                        ContractCapacity, DomesticCount, CommercialCount, OtherCount, EmptyCount,
+                        Consumption, Duration, ConsumptionAverage, Deadline, PreDebt,
+                        Item1, Item2, Item3, Item4, Item5, Item6, Item7, Item8, Item9,
+                        Item10, Item11, Item12, Item13, Item14, Item15, Item16, Item17, Item18,
+                        SumItems, Payable, TypeId,
+                        ItemOff1, ItemOff2, ItemOff3, ItemOff4, ItemOff5, ItemOff6, ItemOff7, ItemOff8, ItemOff9,
+                        ItemOff10, ItemOff11, ItemOff12, ItemOff13, ItemOff14, ItemOff15, ItemOff16, ItemOff17, ItemOff18,
+                        IsFree, VillageId, VillageName, ZoneId2, ReadingStateTitle, PayId,
+                        CounterStateCode, TypeCode, TypeTitle, ReturnCauseId, ReturnCauseTitle,
+                        BranchTypeId, IsSettlement, OldDbDel, OldDbSerial, SewageV, HouseholdCount,
+                        ModifyCauseId, ModifyCauseTitle
+                    )
                     select
                     	b.town ZoneId,
                     	z.C2 ZoneTitle,
@@ -543,14 +589,16 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     	NULL CounterStateCode,
                     	IIF(type=4 and elat=1,3,IIF(type=4 and elat=2,4,5)) TypeCode,
                     	IIF(type=4 and elat=1,N'اصلاحات مثبت',IIF(type=4 and elat=2,N'اصلاحات منفی',N'برگشتی')) TypeTitle,
-                    	rc.Id,
-                    	rc.Title,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN NULL ELSE rc.Id END,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN NULL ELSE rc.Title END,
                     	b.noe_va,
                     	0 IsSettlement,
                         0 OldDbDel ,
                         0 OldDbSerial,
                         0 SewageV,
-                        0 HouseholdCount
+                        0 HouseholdCount,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseId ELSE NULL END,
+                        CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseTitle ELSE NULL END
                     from [{dbName}].dbo.REPAIR b
                     join Db70.dbo.T51 z
                     	on b.town=z.C0
@@ -566,6 +614,9 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     	ON b.enshab=q.C0
                     LEFT OUTER JOIN [Db70].dbo.BillReturnCause rc
                     	ON b.elat=rc.Id
+                    CROSS APPLY (SELECT CASE
+                        WHEN @IsPositiveModification = 1 OR (@IsPositiveModification IS NULL AND b.type = 4 AND b.elat = 1)
+                        THEN 1 ELSE 0 END AS IsPositiveModification) cause
                     WHERE b.id=@id";
         }
         private string GetUpdateOldDbDelCommand()

@@ -4,7 +4,6 @@ using Aban360.Common.Db.Services;
 using Aban360.SystemPool.Domain.Features.Settings.Dto.Output;
 using Aban360.SystemPool.Persistence.Features.Settings.Contracts;
 using Dapper;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
@@ -12,7 +11,7 @@ namespace Aban360.SystemPool.Persistence.Features.Settings.Implementations;
 
 internal sealed class BillIssuanceSettingsStore(
     IConfiguration configuration,
-    IHttpContextAccessor contextAccessor) : AbstractBaseConnection(configuration), IBillIssuanceSettingsStore
+    IOpLogCommandService opLog) : AbstractBaseConnection(configuration), IBillIssuanceSettingsStore
 {
     public async Task<BillIssuanceSettings> GetAsync(CancellationToken cancellationToken)
     {
@@ -22,6 +21,19 @@ internal sealed class BillIssuanceSettingsStore(
     }
 
     public async Task<BillIssuanceSettings> UpdateAsync(
+        BillIssuanceSettings settings, IAppUser user, CancellationToken cancellationToken)
+    {
+        BillIssuanceSettings previous = await SaveSettingsAsync(settings, user, cancellationToken);
+        if (previous != settings)
+        {
+            await opLog.Insert(
+                $"تغییر تنظیمات صدور قبض | تکی: {previous.EnableSingle} به {settings.EnableSingle} | جمعی: {previous.EnableBatch} به {settings.EnableBatch}",
+                user);
+        }
+        return settings;
+    }
+
+    private async Task<BillIssuanceSettings> SaveSettingsAsync(
         BillIssuanceSettings settings, IAppUser user, CancellationToken cancellationToken)
     {
         await using SqlConnection connection = _sqlConnection;
@@ -35,15 +47,10 @@ internal sealed class BillIssuanceSettingsStore(
             await connection.ExecuteAsync(new CommandDefinition(
                 UpdateSettingsAndHistorySql(), new { settings.EnableSingle, settings.EnableBatch, user.UserId }, transaction,
                 cancellationToken: cancellationToken));
-
-            OpLogWithTransactionCommandService opLog = new(contextAccessor, connection, transaction);
-            await opLog.Insert(
-                $"تغییر تنظیمات صدور قبض | تکی: {previous.EnableSingle} به {settings.EnableSingle} | جمعی: {previous.EnableBatch} به {settings.EnableBatch}",
-                user);
         }
 
         await transaction.CommitAsync(cancellationToken);
-        return settings;
+        return previous;
     }
 
     private static string GetSettingsSql() => """

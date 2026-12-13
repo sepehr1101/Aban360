@@ -58,8 +58,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Command.Implement
 
         private string GetCreateCommand(string dbName, bool isAtlas)
         {
-            string isAtlasField = isAtlas ? ", Description, IsConfirmed, IsDeleted, TransactionKind" : string.Empty;
-            string isAtlasParm = isAtlas ? ", @Description, 0, 0, @TransactionKind" : string.Empty;
+            string isAtlasField = isAtlas ? ", Description, IsConfirmed, IsDeleted, TransactionKind, ModifyCauseId, ModifyCauseTitle" : string.Empty;
+            string isAtlasParm = isAtlas ? ", @Description, 0, 0, @TransactionKind, @ModifyCauseId, @ModifyCauseTitle" : string.Empty;
             
 
 

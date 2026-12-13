@@ -22,5 +22,7 @@
           Link="HubEventPresence.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Atlas/003_DiscountRepair.sql"
           Link="Atlas/003_DiscountRepair.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.OldCalcPool/Persistence/Migrations/Manual/Atlas/001_NowGenerateBillRequest.sql"
+          Link="Atlas/001_NowGenerateBillRequest.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
