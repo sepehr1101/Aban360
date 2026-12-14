@@ -45,12 +45,14 @@ public sealed class PartialRepeatReturnTests
     }
 
     [Theory]
-    [InlineData(true, 0, true)]
-    [InlineData(false, 64, true)]
-    [InlineData(false, 0, false)]
-    public async Task PreviousBurstPipeRepairUsesSamePermission(bool admin, int roleId, bool allowed)
+    [InlineData(true, 0, false, true)]
+    [InlineData(false, 64, false, true)]
+    [InlineData(false, 64, true, false)]
+    [InlineData(false, 63, false, false)]
+    [InlineData(false, 0, false, false)]
+    public async Task PreviousBurstPipeRepairUsesSamePermission(bool admin, int roleId, bool expired, bool allowed)
     {
-        ComparisonFixture fixture = CreateFixture(roleId);
+        ComparisonFixture fixture = CreateFixture(roleId, expired);
         fixture.HasBurstPipeRepair = true;
 
         if (allowed)
@@ -59,6 +61,13 @@ public sealed class PartialRepeatReturnTests
             Assert.Equal(ExceptionLiterals.InvalidReturn("Test"),
                 (await Assert.ThrowsAsync<ReturnedBillException>(
                     () => Preview(fixture, admin, ReturnCauseEnum.LooleTarakidegi))).Message);
+    }
+
+    [Fact]
+    public async Task OrdinaryUserCanReturnWhenNoBurstPipeRepairExists()
+    {
+        ComparisonFixture fixture = CreateFixture(0);
+        Assert.NotNull(await Preview(fixture, cause: ReturnCauseEnum.LooleTarakidegi));
     }
 
     [Fact]

@@ -434,10 +434,11 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                          WHERE id=@id AND TRIM(bill_id)=@billId AND town=@zoneId AND radif=@customerNumber;
 
                          IF EXISTS (SELECT 1 FROM [{dbName}].dbo.bed_bes WITH (HOLDLOCK)
-                                    WHERE town=@zoneId AND radif=@customerNumber AND ghabs IN ('1', '2'))
-                            OR EXISTS (SELECT 1 FROM [{dbName}].dbo.Hbedbes WITH (HOLDLOCK)
+                                    WHERE town=@zoneId AND radif=@customerNumber AND ghabs IN ('1', '2')
+                                      AND cod_vas NOT IN (4,7,8))
+                            /*OR EXISTS (SELECT 1 FROM [{dbName}].dbo.Hbedbes WITH (HOLDLOCK)
                                        WHERE town=@zoneId AND radif=@customerNumber
-                                         AND NULLIF(TRIM(sh_ghabs1), '') IS NOT NULL)
+                                         AND NULLIF(TRIM(sh_ghabs1), '') IS NOT NULL)*/
                          BEGIN
                              IF ISNULL(@waterPhysical, '') <> @MeterInstallationDateJalali
                                 OR (@MeterInstallationDateJalali = '' AND ISNULL(@waterRegistration, '') <> '')

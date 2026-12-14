@@ -66,6 +66,16 @@ public sealed class InstallationDateUpdateTests
         Assert.DoesNotMatch(@"(?i)\bghabs\b", archiveCheck);
     }
 
+    [Fact]
+    public void IssuedBillCheckExcludesOnlyTheThreeMeterStates()
+    {
+        string query = ReadQuery<MembersCommandService>("GetUpdateMeterInstallationDateCommand", "TestRegion");
+        Assert.Matches(@"(?i)dbo\.bed_bes[^)]*\(HOLDLOCK\)\s+WHERE[^\r\n]*\bghabs\s+IN\s*\('1',\s*'2'\)\s+AND\s+cod_vas\s+NOT\s+IN\s*\(4,\s*7,\s*8\)", query);
+        string archiveCheck = query.Split("dbo.Hbedbes", StringSplitOptions.None)[1]
+            .Split("BEGIN", StringSplitOptions.None)[0];
+        Assert.DoesNotContain("cod_vas", archiveCheck, StringComparison.OrdinalIgnoreCase);
+    }
+
     [InstallationDateSqlFact]
     public async Task MemberDatesArePairedAndIssuedWaterDatesAreLocked()
     {
@@ -84,10 +94,12 @@ public sealed class InstallationDateUpdateTests
                     id int PRIMARY KEY, town int, radif int, bill_id varchar(15),
                     inst_ab char(10), g_inst_ab char(10), inst_fas char(10), g_inst_fas char(10),
                     date_sabt char(10), operator int);
-                CREATE TABLE [{database}].dbo.bed_bes (town int, radif int, ghabs char(1));
+                CREATE TABLE [{database}].dbo.bed_bes (town int, radif int, ghabs char(1), cod_vas int);
                 CREATE TABLE [{database}].dbo.Hbedbes (town int, radif int, sh_ghabs1 char(15));
                 INSERT [{database}].dbo.members (id, town, radif, bill_id) VALUES (1, 131420, 2, '123');
-                INSERT [{database}].dbo.bed_bes VALUES (131420, 2, '0'), (131421, 2, '1');
+                INSERT [{database}].dbo.bed_bes VALUES (131420, 2, '0', 0), (131421, 2, '1', 0),
+                    (131420, 2, '1', 4), (131420, 2, '1', 7), (131420, 2, '1', 8),
+                    (131420, 2, '2', 4), (131420, 2, '2', 7), (131420, 2, '2', 8);
                 INSERT [{database}].dbo.Hbedbes VALUES (131420, 2, '  '), (131421, 2, '123');
                 """);
 
@@ -97,12 +109,16 @@ public sealed class InstallationDateUpdateTests
             await Update("", null, "1405/01/02");
             Assert.Equal(("", "", "1404/02/01", "1405/01/01"), await Read());
             await Update("1404/03/01", null, "1405/01/02");
-            await connection.ExecuteAsync($"INSERT [{database}].dbo.bed_bes VALUES (131420, 2, '1');");
-            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("1404/04/01", "", "1405/01/03"));
-            Assert.Equal(("1404/03/01", "1405/01/02", "1404/02/01", "1405/01/01"), await Read());
+            foreach (string issuedFlag in new[] { "1", "2" })
+            {
+                await connection.ExecuteAsync($"INSERT [{database}].dbo.bed_bes VALUES (131420, 2, @issuedFlag, 0);", new { issuedFlag });
+                await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("1404/04/01", "", "1405/01/03"));
+                await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("", null, "1405/01/03"));
+                Assert.Equal(("1404/03/01", "1405/01/02", "1404/02/01", "1405/01/01"), await Read());
+                await connection.ExecuteAsync($"DELETE [{database}].dbo.bed_bes WHERE town=131420 AND radif=2 AND ghabs=@issuedFlag AND cod_vas=0;", new { issuedFlag });
+            }
 
             await connection.ExecuteAsync($"""
-                DELETE [{database}].dbo.bed_bes WHERE town=131420 AND radif=2 AND ghabs='1';
                 INSERT [{database}].dbo.Hbedbes VALUES (131420, 2, '123');
                 """);
             await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("", null, "1405/01/03"));
