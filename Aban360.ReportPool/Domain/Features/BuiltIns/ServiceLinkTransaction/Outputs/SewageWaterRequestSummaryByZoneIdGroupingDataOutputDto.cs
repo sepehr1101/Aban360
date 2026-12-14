@@ -7,6 +7,7 @@
         public string ItemTitle { get; set; }
         public int CustomerCount { get; set; }
         public int TotalUnit { get; set; }
+        public long ContractualCapacity { get; set; }
         public int UnSpecified { get; set; }
         public int Field0_5 { get; set; }
         public int Field0_75 { get; set; }

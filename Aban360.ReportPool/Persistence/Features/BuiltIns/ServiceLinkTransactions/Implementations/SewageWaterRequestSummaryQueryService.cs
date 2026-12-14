@@ -40,6 +40,7 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                 SumDomesticUnit = RequestData?.Sum(i => i.DomesticUnit) ?? 0,
                 SumOtherUnit = RequestData?.Sum(i => i.OtherUnit) ?? 0,
                 TotalUnit = RequestData?.Sum(i => i.TotalUnit) ?? 0,
+                SumContractualCapacity = RequestData?.Sum(i => i.ContractualCapacity) ?? 0,
                 CustomerCount = RequestData?.Sum(i => i.CustomerCount) ?? 0,
 
                 UnSpecified = RequestData?.Sum(i => i.UnSpecified) ?? 0,

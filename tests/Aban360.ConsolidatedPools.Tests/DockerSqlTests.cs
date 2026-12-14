@@ -148,6 +148,7 @@ internal static class DockerSqlTests
         await ConnectDisconnectDockerSqlTests.RunAsync(database);
         await VariabOperationDockerSqlTests.RunAsync(database);
         await PreviousReadingDockerSqlTests.RunAsync(database);
+        await ConnectionCapacityDockerSqlTests.RunAsync(database);
         await ClaimPoolDockerSqlTests.RunAsync(database);
         await MeterReadingDiscountDockerSqlTests.RunAsync(database);
         await BillIssuanceSettingsDockerSqlTests.RunAsync(database);

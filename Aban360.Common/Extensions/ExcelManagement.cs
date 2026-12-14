@@ -154,6 +154,8 @@ namespace Aban360.Common.Extensions
                     {"ToEmptyUnit", "تا واحد خالی"},
                     {"IsFirstRow", "*"},
                     {"ContractualCapacity", "ظرفیت قراردادی"},
+                    {"ContractualCapcity", "ظرفیت قراردادی"},
+                    {"SumContractualCapacity", "جمع ظرفیت قراردادی"},
                     {"MeterInstallationDateJalali", "تاریخ نصب آب"},
                     {"BranchType", "نوع واگذاری"},
                     {"SiphonDiameterTitle", "قطر سیفون"},

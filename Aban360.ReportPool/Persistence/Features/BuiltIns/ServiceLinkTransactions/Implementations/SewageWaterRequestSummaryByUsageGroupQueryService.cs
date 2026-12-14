@@ -52,7 +52,7 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                 Field4 = RequestData?.Sum(i => i.Field4) ?? 0,
                 Field5 = RequestData?.Sum(i => i.Field5) ?? 0,
                 MoreThan6 = RequestData?.Sum(i => i.MoreThan6) ?? 0,
-                SumContractualCapacity = RequestData?.Sum(i => i.ContractualCapcity) ?? 0
+                SumContractualCapacity = RequestData?.Sum(i => i.ContractualCapacity) ?? 0
             };
             var result = new ReportOutput<SewageWaterRequestSummaryHeaderOutputDto, SewageWaterRequestSummaryDataOutputDto>
                 (reportTitle,

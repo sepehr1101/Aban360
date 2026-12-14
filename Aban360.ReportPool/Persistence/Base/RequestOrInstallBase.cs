@@ -48,7 +48,7 @@ namespace Aban360.ReportPool.Persistence.Base
                         IIF((c.DomesticCount+c.CommercialCount +c.OtherCount=0) ,1, (c.DomesticCount+c.CommercialCount +c.OtherCount)) AS TotalUnit,
                     	c.BillId,
                     	c.BranchType AS UseStateTitle,
-                    	c.ContractCapacity AS ContractualCapacity,
+                        ISNULL(c.ContractCapacity, 0) AS ContractualCapacity,
                         c.MobileNo Mobile,
                         c.MobileNo MobileNumber,
                         c.PhoneNo,
@@ -95,6 +95,7 @@ namespace Aban360.ReportPool.Persistence.Base
 	                    SUM(ISNULL(c.CommercialCount, 0)) AS CommercialUnit,
                         SUM(ISNULL(c.DomesticCount, 0)) AS DomesticUnit,
                         SUM(ISNULL(c.OtherCount, 0)) AS OtherUnit,
+                        SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity,
                         SUM(CASE WHEN c.WaterDiameterId = 0 THEN 1 ELSE 0 END) AS UnSpecified,
 	                    SUM(CASE WHEN c.WaterDiameterId = 1 THEN 1 ELSE 0 END) AS Field0_5,
 	                    SUM(CASE WHEN c.WaterDiameterId = 2 THEN 1 ELSE 0 END) AS Field0_75,
@@ -148,6 +149,7 @@ namespace Aban360.ReportPool.Persistence.Base
 	                    SUM(ISNULL(c.CommercialCount, 0)) AS CommercialUnit,
                         SUM(ISNULL(c.DomesticCount, 0)) AS DomesticUnit,
                         SUM(ISNULL(c.OtherCount, 0)) AS OtherUnit,
+                        SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity,
                         SUM(CASE WHEN c.WaterDiameterId = 0 THEN 1 ELSE 0 END) AS UnSpecified,
 	                    SUM(CASE WHEN c.WaterDiameterId = 1 THEN 1 ELSE 0 END) AS Field0_5,
 	                    SUM(CASE WHEN c.WaterDiameterId = 2 THEN 1 ELSE 0 END) AS Field0_75,
@@ -175,9 +177,6 @@ namespace Aban360.ReportPool.Persistence.Base
         internal string GetGroupedByUsageGroupQuery(bool isWater, InstallOrRequestOrInstallDepartmentEnum inputEnum)
         {
             QueryParams queryParams = GetQueryParams(isWater, inputEnum);
-            string contractualCapacityColumn = inputEnum == InstallOrRequestOrInstallDepartmentEnum.Install
-                ? "SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity,"
-                : string.Empty;
             return $@";WITH CTE AS
                     (
 	                    SELECT 
@@ -198,11 +197,11 @@ namespace Aban360.ReportPool.Persistence.Base
 	                    MAX(t46.C2) AS RegionTitle,
                         u2.Title ItemTitle,
                         COUNT(1) AS CustomerCount,
-                        {contractualCapacityColumn}
 	                    SUM(IIF((c.DomesticCount+c.CommercialCount +c.OtherCount=0) ,1, (c.DomesticCount+c.CommercialCount +c.OtherCount))) AS TotalUnit,
 	                    SUM(ISNULL(c.CommercialCount, 0)) AS CommercialUnit,
                         SUM(ISNULL(c.DomesticCount, 0)) AS DomesticUnit,
                         SUM(ISNULL(c.OtherCount, 0)) AS OtherUnit,
+                        SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity,
                         SUM(CASE WHEN c.WaterDiameterId = 0 THEN 1 ELSE 0 END) AS UnSpecified,
 	                    SUM(CASE WHEN c.WaterDiameterId = 1 THEN 1 ELSE 0 END) AS Field0_5,
 	                    SUM(CASE WHEN c.WaterDiameterId = 2 THEN 1 ELSE 0 END) AS Field0_75,
@@ -213,8 +212,7 @@ namespace Aban360.ReportPool.Persistence.Base
 	                    SUM(CASE WHEN c.WaterDiameterId = 7 THEN 1 ELSE 0 END) AS Field3,
 	                    SUM(CASE WHEN c.WaterDiameterId = 8 THEN 1 ELSE 0 END) AS Field4,
 	                    SUM(CASE WHEN c.WaterDiameterId = 9 THEN 1 ELSE 0 END) AS Field5,
-	                    SUM(CASE WHEN c.WaterDiameterId In (10,11,12,13,15) THEN 1 ELSE 0 END) AS MoreThan6,
-                        SUM(ISNULL(ContractCapacity,0)) ContractualCapcity
+	                    SUM(CASE WHEN c.WaterDiameterId In (10,11,12,13,15) THEN 1 ELSE 0 END) AS MoreThan6
                     FROM CTE c
                     JOIN [Db70].dbo.T51 t51
 	                    On t51.C0=c.ZoneId
