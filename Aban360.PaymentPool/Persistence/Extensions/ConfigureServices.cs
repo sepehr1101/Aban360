@@ -11,7 +11,8 @@ namespace Aban360.PaymentPool.Persistence.Extensions
             services.Scan(scan =>
                 scan
                     .FromAssemblies(Assembly.GetExecutingAssembly())
-                    .AddClasses(classes => classes.InNamespaces("Aban360.PaymentPool.Persistence"), publicOnly: false)
+                    .AddClasses(classes => classes.InNamespaces("Aban360.PaymentPool.Persistence")
+                        .Where(type => !type.IsNested), publicOnly: false)
                     .UsingRegistrationStrategy(RegistrationStrategy.Append)
                     .AsImplementedInterfaces()
                     .WithScopedLifetime());

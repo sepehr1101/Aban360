@@ -20,6 +20,7 @@
         public string UseStateTitle { get; set; }
         public int ContractualCapacity { get; set; }
         public string PhoneNumber { get; set; }
+        public string Mobile { get; set; }
         public string MobileNumber { get; set; }
         public string DeletionStateTitle { get; set; }
         public string MeterSerial { get; set; }

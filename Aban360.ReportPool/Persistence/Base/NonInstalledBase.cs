@@ -47,7 +47,7 @@ namespace Aban360.ReportPool.Persistence.Base
                         (c.DomesticCount+c.CommercialCount +c.OtherCount) AS TotalUnit ,
                     	c.BillId,
                     	c.BranchType AS UseStateTitle,
-                    	c.ContractCapacity AS ContractualCapacity,
+                        ISNULL(c.ContractCapacity, 0) AS ContractualCapacity,
                     	c.{param.RequestDate} AS RequestDate,
 						c.{param.RegisterDate} AS RegisterDateJalali,
                         c.{param.InstallDate} AS InstallationDateJalali
@@ -92,6 +92,7 @@ namespace Aban360.ReportPool.Persistence.Base
                         SUM(ISNULL(c.CommercialCount, 0)) AS CommercialUnit,
                         SUM(ISNULL(c.DomesticCount, 0)) AS DomesticUnit,
                         SUM(ISNULL(c.OtherCount, 0)) AS OtherUnit,
+                        SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity,
 						SUM(CASE WHEN c.WaterDiameterId = 0 THEN 1 ELSE 0 END) AS UnSpecified,
 				        SUM(CASE WHEN c.WaterDiameterId = 1 THEN 1 ELSE 0 END) AS Field0_5,
 				        SUM(CASE WHEN c.WaterDiameterId = 2 THEN 1 ELSE 0 END) AS Field0_75,

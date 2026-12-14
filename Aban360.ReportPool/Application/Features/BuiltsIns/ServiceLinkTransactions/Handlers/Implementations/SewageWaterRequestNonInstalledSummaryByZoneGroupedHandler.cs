@@ -39,15 +39,15 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.ServiceLinkTransacti
                 .GroupBy(m => m.RegionTitle)
                 .Select(g =>
                 {
-                    var mapped = g.Select(MapToGroupe);
+                    SewageWaterRequestNonInstalledSummaryDataOutputDto[] mapped = g.Select(MapToGroupe).ToArray();
 
                     return new ReportOutput
                     <SewageWaterRequestNonInstalledSummaryDataOutputDto,
                     SewageWaterRequestNonInstalledSummaryDataOutputDto>
                     (
                         result.Title,
-                        ReportAggregator.AggregateGroup(mapped, g.Key),
-                        mapped.Select(v => ReportAggregator.AggregateGroup(new[] { v }, v.ItemTitle)
+                        ReportAggregator.AggregateGroup(mapped, g.Key) with { ContractualCapacity = mapped.Sum(v => v.ContractualCapacity) },
+                        mapped.Select(v => ReportAggregator.AggregateGroup(new[] { v }, v.ItemTitle) with { ContractualCapacity = v.ContractualCapacity }
                     ));
                 });
 
@@ -80,6 +80,7 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.ServiceLinkTransacti
                 ItemTitle = input.ZoneTitle,
                 CustomerCount = input.CustomerCount,
                 TotalUnit = input.TotalUnit,
+                ContractualCapacity = input.ContractualCapacity,
                 CommercialUnit = input.CommercialUnit,
                 DomesticUnit = input.DomesticUnit,
                 OtherUnit = input.OtherUnit,

@@ -23218,5 +23218,68 @@
       "input:input:TankerWaterSetPayInputDto{billId:String:NotNull:;paymentId:String:NotNull:}",
       "output:200:ApiResponseEnvelope\u003CTankerWaterSetPayInputDto\u003E{data:TankerWaterSetPayInputDto{billId:String:NotNull:;paymentId:String:NotNull:}:Nullable:;errors:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:;httpStatusCode:Int32:NotNull:;meta:ApiMeta{nextAction:String:NotNull:;serverDateTime:DateTime:NotNull:}:NotNull:;success:Boolean:NotNull:;successMessage:String:Nullable:;warnings:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:}"
     ]
+  },
+  {
+    "Project": "Api",
+    "Route": "v1/meter-reading/generate-bill/{boundId}",
+    "Verbs": [
+      "GET"
+    ],
+    "Action": "GenerateBill",
+    "Parameters": [
+      "Guid boundId:False:required:NotNull:Path",
+      "CancellationToken cancellationToken:False:required:NotNull:Special"
+    ],
+    "ReturnType": "Task\u003CIActionResult\u003E",
+    "Responses": [
+      "200:ApiResponseEnvelope\u003CReportOutput\u003CMeterReadingDetailHeaderOutputDto,MeterReadingDetailCreateDto\u003E\u003E"
+    ],
+    "Authorization": [
+      "||"
+    ],
+    "Anonymous": false,
+    "RequiresAuthorization": true,
+    "Permission": null,
+    "Filters": [
+      "DebuggerStepThroughAttribute::",
+      "ProducesResponseTypeAttribute:ApiResponseEnvelope\u003CReportOutput\u003CMeterReadingDetailHeaderOutputDto,MeterReadingDetailCreateDto\u003E\u003E|200:"
+    ],
+    "ContentTypes": [],
+    "Shapes": [
+      "input:boundId:Guid",
+      "output:200:ApiResponseEnvelope\u003CReportOutput\u003CMeterReadingDetailHeaderOutputDto,MeterReadingDetailCreateDto\u003E\u003E{data:ReportOutput\u003CMeterReadingDetailHeaderOutputDto,MeterReadingDetailCreateDto\u003E{reportData:IEnumerable\u003CT\u003E\u003CMeterReadingDetailCreateDto{ab10:Decimal?:Nullable:;ab20:Decimal?:Nullable:;abBaha:Decimal?:Nullable:;abBahaDiscount:Double:NotNull:;abonAb:Decimal?:Nullable:;abonFas:Decimal?:Nullable:;abonmanAbDiscount:Double:NotNull:;abonmanFazelabDiscount:Double:NotNull:;abSevom:Decimal?:Nullable:;abSevom1:Decimal?:Nullable:;agentCode:Int32:NotNull:;avarez:Decimal?:Nullable:;avarezDiscount:Double:NotNull:;baha:Decimal?:Nullable:;barge:Decimal?:Nullable:;billId:String:NotNull:;bodjeh:Decimal?:Nullable:;bodySerial:String:Nullable:;boodjeDiscount:Double:NotNull:;branchTypeId:Int32:NotNull:;c101:Decimal?:Nullable:;c200:Decimal?:Nullable:;c70:Decimal?:Nullable:;c80:Decimal?:Nullable:;c90:Decimal?:Nullable:;chkKarbari:Decimal?:Nullable:;codEnshab:Decimal?:Nullable:;codVas:Decimal?:Nullable:;commercialUnit:Int32:NotNull:;consumption:Double?:Nullable:;consumptionUsageId:Int32:NotNull:;contractualCapacity:Int32:NotNull:;currentCounterStateCode:Int16:NotNull:;currentDateJalali:String:NotNull:;currentNumber:Int32:NotNull:;customerNumber:Int32:NotNull:;dateBed:String:Nullable:;del:Boolean?:Nullable:;deletionStateId:Int32:NotNull:;discountSum:Double?:Nullable:;domesticUnit:Int32:NotNull:;edarehK:Boolean?:Nullable:;elat:Decimal?:Nullable:;emptyUnit:Int32:NotNull:;enshab:Decimal?:Nullable:;excludedByUserId:Guid?:Nullable:;excludedCauseId:Int32?:Nullable:;excludedCauseTitle:String:Nullable:;excludedDateTime:DateTime?:Nullable:;fasBaha:Decimal?:Nullable:;faz:Boolean?:Nullable:;fazelabDiscount:Double:NotNull:;fixMas:Decimal?:Nullable:;flowImportedId:Int32:NotNull:;ghabs:String:Nullable:;group1:Decimal?:Nullable:;hotSeasonDiscount:Double:NotNull:;hotSeasonFazelabDiscount:Double:NotNull:;householdDate:String:NotNull:;householdNumber:Int32:NotNull:;insertByUserId:Guid:NotNull:;insertDateTime:DateTime:NotNull:;isSpecial:Boolean:NotNull:;jalaseNo:Decimal?:Nullable:;jam:Decimal?:Nullable:;jarime:Decimal?:Nullable:;javaniDiscount:Double:NotNull:;kasrHa:Decimal?:Nullable:;khaliS:Decimal?:Nullable:;lastConsumption:Single:NotNull:;lastCounterStateCode:Int32:NotNull:;lastMeterDateJalali:String:NotNull:;lastMeterNumber:Int32:NotNull:;lastMonthlyConsumption:Single:NotNull:;lastSumItems:Double:NotNull:;maliatDiscount:Double:NotNull:;mamor:Decimal?:Nullable:;masFas:Decimal?:Nullable:;masjar:Decimal?:Nullable:;masraf:Decimal?:Nullable:;meterDiameterId:Int16:NotNull:;mobileNumber:String:NotNull:;modat:Decimal?:Nullable:;mohlat:String:Nullable:;monthlyConsumption:Double?:Nullable:;monthlyPerUnit:Double?:Nullable:;newAb:Decimal?:Nullable:;newFa:Decimal?:Nullable:;noeVa:Decimal?:Nullable:;operator:Decimal?:Nullable:;otherUnit:Int32:NotNull:;pard:Decimal?:Nullable:;previousDateJalali:String:NotNull:;previousNumber:Int32:NotNull:;priDate:String:Nullable:;priNo:Decimal?:Nullable:;rate:Decimal?:Nullable:;readingNumber:String:NotNull:;removedByUserId:Guid?:Nullable:;removedDateTime:DateTime?:Nullable:;sabt:Decimal?:Nullable:;ser:Decimal?:Nullable:;serial:Decimal?:Nullable:;sewageCalcState:Int32:NotNull:;sewageInstallationDateJalali:String:NotNull:;sewageRegisterDate:String:NotNull:;shahrdari:Decimal?:Nullable:;shGhabs1:String:Nullable:;shPard1:String:Nullable:;sumItems:Double?:Nullable:;sumItemsBeforeDiscount:Double?:Nullable:;tabAbnA:Decimal?:Nullable:;tabAbnF:Decimal?:Nullable:;tabsFa:Decimal?:Nullable:;tafavot:Decimal?:Nullable:;tavizCause:String:Nullable:;tavizDate:String:Nullable:;tavizDateJalali:String:Nullable:;tavizNumber:Int32?:Nullable:;tavizRegisterDateJalali:String:Nullable:;tedadMas:Decimal?:Nullable:;tedadTej:Decimal?:Nullable:;tedadVahd:Decimal?:Nullable:;tedKhane:Decimal?:Nullable:;todayDate:String:Nullable:;todayNo:Decimal?:Nullable:;type:String:Nullable:;usageId:Int32:NotNull:;villageId:String:Nullable:;virtualCategoryId:Int32:NotNull:;waterCount:Int32:NotNull:;waterDebt:Double:NotNull:;waterInstallationDateJalali:String:NotNull:;waterRegisterDate:String:NotNull:;zabresani:Decimal?:Nullable:;zaribCntr:Decimal?:Nullable:;zaribD:Decimal?:Nullable:;zaribFasl:Decimal?:Nullable:;zoneId:Int32:NotNull:;ztadil:Decimal?:Nullable:}\u003E:NotNull:;reportHeader:MeterReadingDetailHeaderOutputDto{amount:Double:NotNull:;changed:Int32:NotNull:;closed:Int32:NotNull:;consumption:Double:NotNull:;excluded:Int32:NotNull:;fromReadingNumber:String:NotNull:;malfunction:Int32:NotNull:;nextRound:Int32:NotNull:;obstacle:Int32:NotNull:;pureReading:Int32:NotNull:;recordCount:Int32:NotNull:;temporarily:Int32:NotNull:;toReadingNumber:String:NotNull:;withoutConsumption:Int32:NotNull:}:Nullable:;title:String:NotNull:}:Nullable:;errors:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:;httpStatusCode:Int32:NotNull:;meta:ApiMeta{nextAction:String:NotNull:;serverDateTime:DateTime:NotNull:}:NotNull:;success:Boolean:NotNull:;successMessage:String:Nullable:;warnings:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:}"
+    ]
+  },
+  {
+    "Project": "Api",
+    "Route": "v1/reading-bound/get-to-generate",
+    "Verbs": [
+      "GET",
+      "POST"
+    ],
+    "Action": "GetToGenerate",
+    "Parameters": [
+      "BoundByConditionGetDto inputDto:False:required:NotNull:Query",
+      "CancellationToken cancellationToken:False:required:NotNull:Special"
+    ],
+    "ReturnType": "Task\u003CIActionResult\u003E",
+    "Responses": [
+      "200:ApiResponseEnvelope\u003CReportOutput\u003CBoundByConditionGetDto,ReadingBoundGetDto\u003E\u003E"
+    ],
+    "Authorization": [
+      "||"
+    ],
+    "Anonymous": false,
+    "RequiresAuthorization": true,
+    "Permission": null,
+    "Filters": [
+      "DebuggerStepThroughAttribute::",
+      "ProducesResponseTypeAttribute:ApiResponseEnvelope\u003CReportOutput\u003CBoundByConditionGetDto,ReadingBoundGetDto\u003E\u003E|200:"
+    ],
+    "ContentTypes": [],
+    "Shapes": [
+      "input:inputDto:BoundByConditionGetDto{readingPeriodId:Int32:NotNull:;readingPeriodTypeId:Int32:NotNull:;year:Int32:NotNull:;zoneId:Int32:NotNull:}",
+      "output:200:ApiResponseEnvelope\u003CReportOutput\u003CBoundByConditionGetDto,ReadingBoundGetDto\u003E\u003E{data:ReportOutput\u003CBoundByConditionGetDto,ReadingBoundGetDto\u003E{reportData:IEnumerable\u003CT\u003E\u003CReadingBoundGetDto{customerCount:Int32:NotNull:;fromReadingNumber:String:NotNull:;id:Int32:NotNull:;isGenerated:Boolean:NotNull:;isValid:Boolean:NotNull:;title:String:NotNull:;toReadingNumber:String:NotNull:;zoneId:Int32:NotNull:;zoneTitle:String:NotNull:}\u003E:NotNull:;reportHeader:BoundByConditionGetDto{readingPeriodId:Int32:NotNull:;readingPeriodTypeId:Int32:NotNull:;year:Int32:NotNull:;zoneId:Int32:NotNull:}:Nullable:;title:String:NotNull:}:Nullable:;errors:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:;httpStatusCode:Int32:NotNull:;meta:ApiMeta{nextAction:String:NotNull:;serverDateTime:DateTime:NotNull:}:NotNull:;success:Boolean:NotNull:;successMessage:String:Nullable:;warnings:ICollection\u003CT\u003E\u003CApiError{code:Int32:NotNull:;message:String:NotNull:}\u003E:NotNull:}"
+    ]
   }
 ]

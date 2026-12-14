@@ -22,7 +22,7 @@ public sealed class RecentReportColumnsTests
     [Theory]
     [InlineData(true, "WaterRegisterDateJalali", "WaterRequestDate")]
     [InlineData(false, "SewageRegisterDateJalali", "SewageRequestDate")]
-    public void InstallationGroupsSumClientCapacityOnlyForInstallation(
+    public void UsageGroupsSumClientCapacityForInstallationAndRequest(
         bool isWater, string installationDate, string requestDate)
     {
         Assembly assembly = typeof(ISewageWaterInstallationSummaryByUsageGroupQueryService).Assembly;
@@ -38,7 +38,7 @@ public sealed class RecentReportColumnsTests
         Assert.Contains($"c.{installationDate} BETWEEN @FromDateJalali AND @ToDateJalali", installation);
         Assert.Contains("GROUP BY u2.Title", installation);
         Assert.Contains($"c.{requestDate} BETWEEN @FromDateJalali AND @ToDateJalali", request);
-        Assert.DoesNotContain("ContractualCapacity", request);
+        Assert.Contains("SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity", request);
     }
 
     [Fact]

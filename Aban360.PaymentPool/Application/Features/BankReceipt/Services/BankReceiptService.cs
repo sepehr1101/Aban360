@@ -69,6 +69,10 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             if (buffer.Length == 0)
                 throw new BaseException("فایل خالی است.");
             byte[] content = buffer.ToArray();
+            BankReceiptImport validation = new() { FileName = Path.GetFileName(fileName), Content = content };
+            _parser.Parse(validation, bank.CentralBankCode, bank._3Char ?? string.Empty);
+            EnsureFileStructure(validation);
+
             var import = new BankReceiptImport
             {
                 Id = Guid.NewGuid(),
@@ -76,7 +80,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
                 Username = username,
                 BankId = bankId,
                 BankName = bank.BankName,
-                FileName = Path.GetFileName(fileName),
+                FileName = validation.FileName,
                 Content = content,
                 FileHash = Convert.ToHexString(SHA256.HashData(content)),
                 CreatedAt = DateTime.UtcNow
@@ -206,6 +210,19 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
         {
             var bank = await _banks.Get(import.BankId);
             _parser.Parse(import, bank.CentralBankCode, bank._3Char ?? string.Empty);
+            EnsureFileStructure(import);
+        }
+
+        private static void EnsureFileStructure(BankReceiptImport import)
+        {
+            if (!import.HasBlockingFileIssues)
+                return;
+
+            BankReceiptIssue? issue = import.Issues.FirstOrDefault(BankReceiptImport.IsBlockingFileIssue);
+            if (issue?.LineNumber is int lineNumber)
+                throw new BaseException($"خطا در ساختار فایل وصول بانکی، سطر {lineNumber}: {issue.Message}");
+
+            throw new BaseException(issue?.Message ?? "فایل وصول بانکی فاقد سربرگ معتبر یا سطر پرداخت است.");
         }
 
         private async Task BankReceiptFlowMarkDuplicates(BankReceiptImport import, CancellationToken cancellationToken)

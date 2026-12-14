@@ -38,6 +38,7 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                 SumDomesticUnit = RequestData.Sum(i => i.DomesticUnit),
                 SumOtherUnit = RequestData.Sum(i => i.OtherUnit),
                 TotalUnit = RequestData.Sum(i => i.TotalUnit),
+                SumContractualCapacity = RequestData.Sum(i => (long)i.ContractualCapacity),
                 CustomerCount = (RequestData is not null && RequestData.Any()) ? RequestData.Count() : 0,
             };
             var result = new ReportOutput<SewageWaterRequestDetailHeaderOutputDto, SewageWaterRequestDetailDataOutputDto>

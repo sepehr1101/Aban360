@@ -143,10 +143,12 @@ internal static class DockerSqlTests
         Program.Check(savedImport.BankId == bank.Id && savedImport.FileName == import.FileName &&
             savedImport.Status == BankReceiptImportStatus.Uploaded, "The bank receipt import did not round-trip through Atlas.");
 
+        await BankReceiptDistributionDockerSqlTests.RunAsync(database, scoped, userId);
         Console.WriteLine("PASS: Docker SQL Server migrations, Communication presence, Installation round-trip, Workflow seeding, System FAQ, Meter counter state and Atlas bank receipts.");
         await ConnectDisconnectDockerSqlTests.RunAsync(database);
         await VariabOperationDockerSqlTests.RunAsync(database);
         await PreviousReadingDockerSqlTests.RunAsync(database);
+        await ConnectionCapacityDockerSqlTests.RunAsync(database);
         await ClaimPoolDockerSqlTests.RunAsync(database);
         await MeterReadingDiscountDockerSqlTests.RunAsync(database);
         await BillIssuanceSettingsDockerSqlTests.RunAsync(database);

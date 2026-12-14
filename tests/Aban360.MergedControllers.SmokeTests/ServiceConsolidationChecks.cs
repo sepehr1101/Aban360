@@ -86,8 +86,9 @@ static class ServiceConsolidationChecks
                     ?? throw new InvalidOperationException($"Missing service method {implementation.FullName}.{operation.Method}");
                 Check(before.ReturnType == after.ReturnType && before.GetParameters().Select(p => p.ParameterType).SequenceEqual(after.GetParameters().Select(p => p.ParameterType)),
                     "Application signature changed: " + operation.Feature + "." + operation.Method);
-                // Changed mutation behavior is covered by ReadingBoundValidityTests.
-                bool invalidatesBound = (operation.Feature == "ReadingBound" && operation.Method == "UpdateAsync")
+                // Current mutations invalidate the bound and refresh customer counts.
+                // ReadingBoundValidityTests verifies these intentionally changed behaviors.
+                bool invalidatesBound = (operation.Feature == "ReadingBound" && operation.Method is "CreateAsync" or "UpdateAsync")
                     || (operation.Feature == "ReadingBlock" && operation.Method is "CreateAsync" or "UpdateAsync" or "DeleteAsync");
                 if (!invalidatesBound)
                     await Compare(original, before, implementation, after, true, operation.Feature);
@@ -127,6 +128,15 @@ static class ServiceConsolidationChecks
                 .Where(m => typeof(Task).IsAssignableFrom(m.ReturnType)).ToArray();
             var currentMethods = current.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly)
                 .Where(m => typeof(Task).IsAssignableFrom(m.ReturnType)).ToArray();
+            // New reading endpoints have independently pinned HTTP contracts.
+            string? reviewedNewAction = current.Name switch
+            {
+                "ReadingBoundeController" => "GetToGenerate",
+                "MeterReadingController" => "GenerateBill",
+                _ => null
+            };
+            if (reviewedNewAction is not null)
+                currentMethods = currentMethods.Where(method => method.Name != reviewedNewAction).ToArray();
             Check(methods.Length == currentMethods.Length, "Consumer operation count changed: " + current.Name);
             foreach (var before in methods)
             {

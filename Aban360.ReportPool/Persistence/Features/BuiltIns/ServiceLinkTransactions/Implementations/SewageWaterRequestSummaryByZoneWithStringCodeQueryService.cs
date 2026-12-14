@@ -38,6 +38,7 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
                 SumDomesticUnit = data?.Sum(i => i.DomesticUnit) ?? 0,
                 SumOtherUnit = data?.Sum(i => i.OtherUnit) ?? 0,
                 TotalUnit = data?.Sum(i => i.TotalUnit) ?? 0,
+                SumContractualCapacity = data?.Sum(i => i.ContractualCapacity) ?? 0,
                 CustomerCount = data?.Sum(i => i.CustomerCount) ?? 0,
 
                 UnSpecified = data?.Sum(i => i.UnSpecified) ?? 0,
@@ -58,7 +59,7 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
         private string GetQuery(bool isWater, bool isZone)
         {
             string dateConditionField = isWater ? " c.WaterRequestDate " : " c.SewageRequestDate ";
-            string villageJionQuery = isZone ? string.Empty : " JOIN [Db70].dbo.Village v On t51.C0=v.ZoneId ";
+            string villageJionQuery = isZone ? string.Empty : " JOIN [Db70].dbo.Village v On t51.C0=v.ZoneId AND c.VillageId=v.VillageId ";
             string villageField = isZone ? string.Empty : "MAX(v.VillageId) VillageId, IIF( TRIM(v.VillageName)='',N'نامخشص',TRIM(v.VillageName)) VillageTitle,";
             string groupingFields = isZone ? " t51.C0,t51.C2,t51.StringCode " : " t51.C0,t51.C2,v.VillageName,v.StringCode ";
             string stringCodeField = isZone ? " t51.StringCode " : "v.StringCode";
@@ -90,7 +91,7 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.ServiceLinkTransactio
 	                    SUM(ISNULL(c.CommercialCount, 0)) AS CommercialUnit,
                         SUM(ISNULL(c.DomesticCount, 0)) AS DomesticUnit,
                         SUM(ISNULL(c.OtherCount, 0)) AS OtherUnit,
-						SUM(c.ContractCapacity) ContractualCapacity,
+						SUM(CONVERT(bigint, ISNULL(c.ContractCapacity, 0))) AS ContractualCapacity,
                         SUM(CASE WHEN c.WaterDiameterId = 0 THEN 1 ELSE 0 END) AS UnSpecified,
 	                    SUM(CASE WHEN c.WaterDiameterId = 1 THEN 1 ELSE 0 END) AS Field0_5,
 	                    SUM(CASE WHEN c.WaterDiameterId = 2 THEN 1 ELSE 0 END) AS Field0_75,

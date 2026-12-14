@@ -22,5 +22,8 @@
         public int Field4 { get; set; }
         public int Field5 { get; set; }
         public int MoreThan6 { get; set; }
+        public long ContractualCapacity { get; set; }
+        // Keep the legacy JSON field available for existing report clients.
+        public long ContractualCapcity => ContractualCapacity;
     }
 }

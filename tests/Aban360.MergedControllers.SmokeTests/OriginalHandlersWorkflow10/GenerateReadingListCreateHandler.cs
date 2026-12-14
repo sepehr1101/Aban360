@@ -5,6 +5,7 @@ using global::Aban360.Common.BaseEntities;
 using global::Aban360.Common.Db.Constants.Literals;
 using global::Aban360.Common.Db.Dapper;
 using global::Aban360.Common.Db.Services;
+using global::Aban360.Common.Db.Services.Dtos;
 using global::Aban360.Common.Exceptions;
 using global::Aban360.Common.Extensions;
 using global::Aban360.Common.Literals;
@@ -34,7 +35,7 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
         private readonly IReadingBoundQueryService _readingBoundQueryService;
         private readonly IReadingBlockQueryService _readingBlockQeryService;
         private readonly IT51QueryService _zoneQueryService;
-        private readonly IReadingCustomerDetailInfoQueryService _readingCustomerDetailInfoQueryService;
+        private readonly ICommonMemberQueryService _membersQueryService;
         private readonly IUserRoleQueryService _userRoleQueryService;
         private readonly ITrackNumberService _trackNumberService;
         private readonly IReadingPeriodTypeQueryService _readingPeriodTypeQueryService;
@@ -49,7 +50,7 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
             IReadingBoundQueryService readingBoundQueryService,
             IReadingBlockQueryService readingBlockQeryService,
             IT51QueryService zoneQueryService,
-            IReadingCustomerDetailInfoQueryService readingCustomerDetailInfoQueryService,
+            ICommonMemberQueryService membersQueryService,
             IUserRoleQueryService userRoleQueryService,
             ITrackNumberService trackNumberService,
             IReadingPeriodTypeQueryService readingPeriodTypeQueryService,
@@ -73,8 +74,8 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
             _zoneQueryService = zoneQueryService;
             _zoneQueryService.NotNull(nameof(zoneQueryService));
 
-            _readingCustomerDetailInfoQueryService = readingCustomerDetailInfoQueryService;
-            _readingCustomerDetailInfoQueryService.NotNull(nameof(readingCustomerDetailInfoQueryService));
+            _membersQueryService = membersQueryService;
+            _membersQueryService.NotNull(nameof(membersQueryService));
 
             _userRoleQueryService = userRoleQueryService;
             _userRoleQueryService.NotNull(nameof(userRoleQueryService));
@@ -153,7 +154,7 @@ namespace BeforeServiceWorkflow10.Aban360.MeterPool.Application.Features.Reading
 
             foreach (var item in blocksInfo)//block List
             {
-                IEnumerable<CustomerInfoByBillsAndChangeGetDto> customersInfo = await _readingCustomerDetailInfoQueryService.Get(newBoundDto.ZoneId, item.FromReadingNumber, item.ToReadingNumber);
+                IEnumerable<CustomerInfoByBillsAndChangeGetDto> customersInfo = await _membersQueryService.GetByFromToReadingNumber(newBoundDto.ZoneId, item.FromReadingNumber, item.ToReadingNumber);
                 int customerCount = customersInfo?.Count() ?? 0;
                 overallCustomerCount += customerCount;
                 BlockInsertDto newBlockInfo = GetNewBlock(newBoundDto.Id, customerCount, ++stepOrder, item);

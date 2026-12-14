@@ -95,6 +95,11 @@ static class Operations19Checks
                 Check(action.ActionConstraints!.OfType<HttpMethodActionConstraint>().SelectMany(c=>c.HttpMethods).SequenceEqual(new[]{item.Item2}),"Bank HTTP verb changed: "+item.Item1);
                 Check(actions.Count(a=>a.AttributeRouteInfo?.Template==route&&a.ActionConstraints!.OfType<HttpMethodActionConstraint>().Any(c=>c.HttpMethods.Contains(item.Item2)))==1,"Ambiguous bank endpoint: "+route);
             }
+            Type distributionController = typeof(Aban360.Api.Controllers.V1.PaymentPool.BankReceipt.BankReceiptDistributionController);
+            ControllerActionDescriptor distribution = actions.Single(action => action.ControllerTypeInfo.AsType() == distributionController);
+            Check(distribution.AttributeRouteInfo?.Template == "v1/bank-receipt/{id:guid}/distribute", "Bank distribution route changed");
+            Check(distribution.ActionConstraints!.OfType<HttpMethodActionConstraint>().SelectMany(constraint => constraint.HttpMethods)
+                .SequenceEqual(new[] { "POST" }), "Bank distribution HTTP verb changed");
         }
         foreach(var group in operations.GroupBy(o=>o.Service))
         {
@@ -113,8 +118,9 @@ static class Operations19Checks
             {
                 string name=op.PublicMethods[before.Name];var after=afterType.GetMethod(name,before.GetParameters().Select(p=>p.ParameterType).ToArray());
                 Check(after is not null&&before.ReturnType==after.ReturnType,"Public signature changed: "+op.Feature+"."+before.Name);signatures++;
-                // Confirmation now rechecks reconciliation. The BankReceipt smoke suite verifies the new behavior.
-                if (op.Feature == "BankReceipt" && before.Name == "Confirm")
+                // Upload now validates the file before saving, and confirmation rechecks reconciliation.
+                // The BankReceipt smoke suite verifies these intentionally changed behaviors.
+                if (op.Feature == "BankReceipt" && before.Name is "Upload" or "Confirm")
                     continue;
                 var success=await Compare("success");
                 string handler=op.Original.Split('.').Last();
@@ -195,7 +201,7 @@ static class Operations19Checks
         // The former two CollectBills entry points are verified by the unified
         // workflow checks above; all other historical signatures remain covered.
         Check(signatures==79,"Missing overload/public method coverage: "+signatures);
-        Check(successful==73,"Successful fixture coverage regressed: "+successful);
+        Check(successful==72,"Successful fixture coverage regressed: "+successful);
         Console.WriteLine($"PASS: {checks} operations checks; 18 historical scoped services plus unified CollectBills, {signatures} historical signatures ({successful} successful seeded paths), {scenarios} before/after scenarios, {sqlCases} SQL fault/await scenarios. All persistence, SMS, jobs and OpenKM boundaries isolated.");
     }
     static ServiceProbe Probe(IMapper mapper,CancellationToken token,Operation op,string method,bool old,string mode)
