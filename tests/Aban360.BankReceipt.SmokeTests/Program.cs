@@ -32,7 +32,15 @@ public sealed class ExistingScenariosTests
         {
             Check(scope.ServiceProvider.GetServices<IBankReceiptReconciliationService>().Single() is BankReceiptReconciliationService,
                 "production reconciliation is registered in PaymentPool persistence");
+            Check(scope.ServiceProvider.GetServices<IBankReceiptDistributionService>().Single() is BankReceiptDistributionService,
+                "production distribution is registered in PaymentPool persistence");
         }
+        Check(BankReceiptDistributionService.GetPaymentKind("12310012") == "1", "water receipt distribution");
+        Check(BankReceiptDistributionService.GetPaymentKind("12300012") == "0", "service-link receipt distribution");
+        Check(BankReceiptDistributionService.GetPaymentKind("12350012") == null, "unsupported receipt distribution type");
+        Check(BankReceiptDistributionService.TryFormatPaymentDate("14050901", out string paymentDate) &&
+            paymentDate == "1405/09/01", "regional payment date formatting");
+        Check(!BankReceiptDistributionService.TryFormatPaymentDate("14051301", out _), "invalid regional payment date rejected");
         async Task Reject(Func<Task> action, string name)
         {
             try { await action(); } catch (BaseException) { checks++; return; }
@@ -61,6 +69,12 @@ public sealed class ExistingScenariosTests
         mellat.FileName = "CMP14040101WA001.0092";
         parser.Parse(mellat, "12", "MLT");
         Check(mellat.Issues.Any(i => i.Code == "SubUtilityCode"), "padded subsidiary must still match header");
+        BankReceiptImport composite = Import(text.Replace("10911814040101", "10001214040101"));
+        composite.FileName = "MLT14040101WA247CMP.1336";
+        parser.Parse(composite, "12", "MLT");
+        Check(composite.Issues.Count == 0, "Mellat composite filename with zero subsidiary");
+        parser.Parse(composite, "18", "TEJ");
+        Check(composite.Issues.Any(i => i.Code == "FileName"), "composite filename restricted to Mellat");
 
         BankReceiptReconciliationService.InstallmentResult installment = new(2, 100, 200);
         Check(BankReceiptReconciliationService.Match(true, true, false, [installment]).InvoiceInstallmentId == 200,
@@ -138,22 +152,40 @@ public sealed class ExistingScenariosTests
         Check(unknown.InvalidCount == 15 && unknown.Rows.All(r => r.Issues.Any(i => i.Code == "UnknownBillId")), "unknown bills exposed");
         await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream(), good.FileName, 1, user, "tester", default), "empty file");
         Check(unknown.Rows.All(r => r.IsExcluded && r.ExclusionReasons.All(i => i.Message.Any(c => c >= '\u0600' && c <= '\u06ff'))), "excluded rows have Persian reasons");
-        var malformedId = await handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(header + "\n123")), good.FileName, 1, user, "tester", default);
-        await handler.BankReceiptFlowValidateAsync(malformedId, user, default);
-        var malformedResult = await handler.BankReceiptFlowReconcileAsync(malformedId, user, default);
-        Check(malformedResult.Rows.Single().RawData == "123" && malformedResult.Rows[0].IsExcluded, "malformed rows retained with reason");
-        var subsidiaryId = await handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(text)), "TEJ14040101WA001.092", 1, user, "tester", default);
-        var subsidiary = await handler.BankReceiptFlowValidateAsync(subsidiaryId, user, default);
-        Check(subsidiary.ExcludedRecordCount == 1 && subsidiary.SampleRows[0].ExclusionReasons.Any(i => i.Code == "SubUtilityCode"), "file reasons propagated to receipt");
+        int uploadsBeforeInvalid = repo.CreatedCount;
+        await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream([0x50, 0x4B, 0x03, 0x04]), good.FileName, 1, user, "tester", default), "binary file rejected at upload");
+        await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes("ordinary text")), good.FileName, 1, user, "tester", default), "arbitrary text rejected at upload");
+        await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(header + "\n123")), good.FileName, 1, user, "tester", default), "malformed row rejected at upload");
+        await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(header + "\n" + row + "\n123")), good.FileName, 1, user, "tester", default), "mixed malformed rows rejected at upload");
+        await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(header)), good.FileName, 1, user, "tester", default), "header-only file rejected at upload");
+        await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(text)), "TEJ14040101WA001.092", 1, user, "tester", default), "wrong subsidiary rejected at upload");
+        await Reject(() => handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(text)), "receipt.txt", 1, user, "tester", default), "wrong filename rejected at upload");
+        Check(repo.CreatedCount == uploadsBeforeInvalid, "invalid uploads are never persisted");
+        BankReceiptImport legacyMalformed = Import(header + "\n" + row + "\n123");
+        legacyMalformed.Id = Guid.NewGuid();
+        legacyMalformed.UserId = user;
+        legacyMalformed.BankId = 1;
+        legacyMalformed.Status = BankReceiptImportStatus.Validated;
+        await repo.Create(legacyMalformed, default);
+        await Reject(() => handler.BankReceiptFlowValidateAsync(legacyMalformed.Id, user, default), "legacy malformed file cannot validate");
+        await Reject(() => handler.BankReceiptFlowReconcileAsync(legacyMalformed.Id, user, default), "legacy malformed file cannot reconcile");
+        parser.Parse(legacyMalformed, "18", "TEJ");
+        legacyMalformed.Status = BankReceiptImportStatus.Reconciled;
+        legacyMalformed.Rows[0].InvoiceId = 1;
+        legacyMalformed.Rows[0].InvoiceInstallmentId = 2;
+        await repo.Save(legacyMalformed, 0, default);
+        await Reject(() => handler.BankReceiptFlowConfirmAsync(legacyMalformed.Id, user, new(1, true), default), "legacy malformed reconciled file cannot commit");
         Check(await handler.BankReceiptFlowConfirmAsync(manyId, user, new(unknown.Version, false), default) == null
             && (await handler.BankReceiptFlowDisplayAsync(manyId, user, default)).Status == BankReceiptImportStatus.Rejected
             && repo.Commits == 1, "rejection is recorded without payments");
         await Reject(() => handler.BankReceiptFlowConfirmAsync(manyId, user, new(unknown.Version, true), default), "rejected file cannot post");
         handler = new(null!, new Banks(), repo, parser, new[] { new Matches() }, null!);
-        var partialId = await handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(header + "\n" + row + "\n123")), good.FileName, 1, user, "tester", default);
+        string partialText = "10911814040101" + "00000000000000000246" + "000000000002\n" +
+            row + "\n" + row[..6] + "00" + row[8..];
+        var partialId = await handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(partialText)), good.FileName, 1, user, "tester", default);
         await handler.BankReceiptFlowValidateAsync(partialId, user, default);
         var partial = await handler.BankReceiptFlowReconcileAsync(partialId, user, default);
-        Check(partial.CanConfirm && partial.ExcludedRecordCount == 1, "malformed row excluded despite header count warning");
+        Check(partial.CanConfirm && partial.ExcludedRecordCount == 1, "structurally valid payment with discrepancy is excluded");
         Check(await handler.BankReceiptFlowConfirmAsync(partialId, user, new(partial.Version, true), default) == 42
             && repo.LastPostedCount == 1, "only eligible payment posted");
         Guid changedId = await handler.BankReceiptFlowUploadAsync(new MemoryStream(Encoding.ASCII.GetBytes(text)), good.FileName, 1, user, "tester", default);
@@ -168,13 +200,32 @@ public sealed class ExistingScenariosTests
             "confirmation persists the new discrepancy without committing");
         checks += await DiscrepancyChecks.Run(user, manyId);
         checks += await BankReceiptManagementChecks.Run();
+        if (args.Length == 1)
+        {
+            foreach ((string filename, string bankCode, string prefix, int count, long amount) in new[]
+            {
+                ("MSK14050901WA218.163", "14", "MSK", 156, 1556007000L),
+                ("REF14050901WA843.163", "13", "REF", 582, 4077263000L),
+                ("MLT14050901WA247CMP.1336", "12", "MLT", 945, 20610092000L)
+            })
+            {
+                MemoryRepository sampleRepo = new();
+                BankReceiptService sampleService = new(null!, new Banks(bankCode, prefix), sampleRepo, parser, [], null!);
+                using FileStream sample = File.OpenRead(Path.Combine(args[0], filename));
+                Guid sampleId = await sampleService.BankReceiptFlowUploadAsync(sample, filename, 1, user, "tester", default);
+                BankReceiptDisplayDto sampleDisplay = await sampleService.BankReceiptFlowValidateAsync(sampleId, user, default);
+                Check(sampleDisplay.Issues.Count == 0 && sampleDisplay.ActualRecordCount == count &&
+                    sampleDisplay.ActualAmount == amount, $"real bank sample {prefix}");
+                Console.WriteLine($"PASS: {prefix} sample, {count} rows.");
+            }
+        }
         Console.WriteLine($"Passed {checks} bank receipt checks.");
     }
 }
 
-sealed class Banks : IBankReceiptBankQueryService
+sealed class Banks(string bankCode = "18", string prefix = "TEJ") : IBankReceiptBankQueryService
 {
-    public Task<Bank> Get(short id) => Task.FromResult(new Bank { Id = id, BankName = "Tejarat", CentralBankCode = "18", _3Char = "TEJ" });
+    public Task<Bank> Get(short id) => Task.FromResult(new Bank { Id = id, BankName = "Test bank", CentralBankCode = bankCode, _3Char = prefix });
     public Task<ICollection<Bank>> Get() => throw new NotImplementedException();
 }
 sealed class Matches(string? issue = null) : IBankReceiptReconciliationService
@@ -188,6 +239,7 @@ sealed class MemoryRepository : IBankReceiptImportRepository
     public HashSet<string> Duplicates { get; } = new();
     public int Commits { get; private set; }
     public int LastPostedCount { get; private set; }
+    public int CreatedCount => _items.Count;
     public Task Create(BankReceiptImport import, CancellationToken cancellationToken) { _items.Add(import.Id, JsonSerializer.Serialize(import)); return Task.CompletedTask; }
     public Task<BankReceiptImport> Get(Guid id, Guid userId, CancellationToken cancellationToken)
     {

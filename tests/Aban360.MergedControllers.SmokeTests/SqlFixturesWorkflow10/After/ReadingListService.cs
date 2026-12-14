@@ -7,6 +7,7 @@ using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
+using global::Aban360.Common.Db.Services.Dtos;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Enums;
@@ -75,7 +76,7 @@ internal sealed class ReadingListService : global::WorkflowRecordingConnectionBa
     private readonly IReadingBoundQueryService _readingBoundQueryService;
     private readonly IReadingBlockQueryService _readingBlockQeryService;
     private readonly IT51QueryService _zoneQueryService;
-    private readonly IReadingCustomerDetailInfoQueryService _readingCustomerDetailInfoQueryService;
+    private readonly ICommonMemberQueryService _membersQueryService;
     private readonly IUserRoleQueryService _userRoleQueryService;
     private readonly ITrackNumberService _trackNumberService;
     private readonly IReadingPeriodTypeQueryService _readingPeriodTypeQueryService;
@@ -84,7 +85,7 @@ internal sealed class ReadingListService : global::WorkflowRecordingConnectionBa
     private static DateTime _generateCurrentDateTime = DateTime.Now;
     private static string _generateCurrentDateJalali = _generateCurrentDateTime.ToShortPersianDateString();
     private static int _createPathStepId = (int)ReadingFlowStepEnum.CreatePath;
-    public ReadingListService(IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, IReadingCustomerDetailInfoQueryService readingCustomerDetailInfoQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
+    public ReadingListService(IBlockQueryService blockQueryService, ITrackingQueryService trackingQueryService, IDetailQueryService detailQueryService, IUserQueryService userQueryService, IT41QueryService usageQueryService, IT7QueryService branchTypeQueryService, Guild.IGuildQueryService guildQueryService, IDeletionStateQueryService deletionStateQueryService, IReadingCounterStateQueryService counterStateQueryService, IMapDictionaryGetHandler mapDictionaryGetHandler, IConfiguration configuration, ICommonZoneService commonZoneService, ICounterStateQueryService offloadCounterStateQueryService, IHttpContextAccessor contextAccessor, IReadingBoundQueryService readingBoundQueryService, IReadingBlockQueryService readingBlockQeryService, IT51QueryService zoneQueryService, ICommonMemberQueryService membersQueryService, IUserRoleQueryService userRoleQueryService, ITrackNumberService trackNumberService, IReadingPeriodTypeQueryService readingPeriodTypeQueryService, IReadingPeriodQueryService readingPeriodQueryService, IValidator<GenerateReadingListInputDto> validator) : base(configuration)
     {
         _blockQueryService = blockQueryService;
         _blockQueryService.NotNull(nameof(blockQueryService));
@@ -118,8 +119,8 @@ internal sealed class ReadingListService : global::WorkflowRecordingConnectionBa
         _readingBlockQeryService.NotNull(nameof(readingBlockQeryService));
         _zoneQueryService = zoneQueryService;
         _zoneQueryService.NotNull(nameof(zoneQueryService));
-        _readingCustomerDetailInfoQueryService = readingCustomerDetailInfoQueryService;
-        _readingCustomerDetailInfoQueryService.NotNull(nameof(readingCustomerDetailInfoQueryService));
+        _membersQueryService = membersQueryService;
+        _membersQueryService.NotNull(nameof(membersQueryService));
         _userRoleQueryService = userRoleQueryService;
         _userRoleQueryService.NotNull(nameof(userRoleQueryService));
         _trackNumberService = trackNumberService;
@@ -476,7 +477,7 @@ internal sealed class ReadingListService : global::WorkflowRecordingConnectionBa
         ICollection<DetailInsertDto> newDetailList = new List<DetailInsertDto>();
         foreach (var item in blocksInfo) //block List
         {
-            IEnumerable<CustomerInfoByBillsAndChangeGetDto> customersInfo = await _readingCustomerDetailInfoQueryService.Get(newBoundDto.ZoneId, item.FromReadingNumber, item.ToReadingNumber);
+            IEnumerable<CustomerInfoByBillsAndChangeGetDto> customersInfo = await _membersQueryService.GetByFromToReadingNumber(newBoundDto.ZoneId, item.FromReadingNumber, item.ToReadingNumber);
             int customerCount = customersInfo?.Count() ?? 0;
             overallCustomerCount += customerCount;
             BlockInsertDto newBlockInfo = GenerateGetNewBlock(newBoundDto.Id, customerCount, ++stepOrder, item);

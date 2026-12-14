@@ -19,8 +19,10 @@
         public BankReceiptHeader? Header { get; set; }
         public List<BankReceiptRow> Rows { get; set; } = new();
         public List<BankReceiptIssue> Issues { get; set; } = new();
-        public bool HasBlockingFileIssues => Header == null || Issues.Any(i =>
-            i.LineNumber == 1 || (i.LineNumber == null && i.Code is not ("Count" or "Total")));
+        public bool HasBlockingFileIssues => Header == null || DataRowCount == 0 || Issues.Any(IsBlockingFileIssue);
+        internal static bool IsBlockingFileIssue(BankReceiptIssue issue) =>
+            issue.Code == "RowStructure" || issue.LineNumber == 1 ||
+            (issue.LineNumber == null && issue.Code is not ("Count" or "Total"));
         public int? UploaderId { get; set; }
     }
 

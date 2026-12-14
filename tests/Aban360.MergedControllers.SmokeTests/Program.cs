@@ -213,6 +213,18 @@ public sealed class ExistingScenariosTests
                         shape.StartsWith("input:", StringComparison.Ordinal)
                             ? shape.Replace(";statusId:", ";" + sortShape + "statusId:", StringComparison.Ordinal)
                             : shape).ToArray() },
+                "v1/reading-block/all/{readingBoundId}" or "v1/reading-block/single/{id}" => contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape.Replace(
+                        "ReadingBlockGetDto{fromReadingNumber:", "ReadingBlockGetDto{customerCount:Int32:NotNull:;fromReadingNumber:",
+                        StringComparison.Ordinal)).ToArray()
+                },
+                "v1/reading-bound/all" or "v1/reading-bound/get-by-zone/{zoneId}" or "v1/reading-bound/single/{id}" => contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape
+                        .Replace("ReadingBoundGetDto{fromReadingNumber:", "ReadingBoundGetDto{customerCount:Int32:NotNull:;fromReadingNumber:", StringComparison.Ordinal)
+                        .Replace("id:Int32:NotNull:;title:String:", "id:Int32:NotNull:;isGenerated:Boolean:NotNull:;isValid:Boolean:NotNull:;title:String:", StringComparison.Ordinal)).ToArray()
+                },
                 "v1/meter-reading/load" => contract with { Shapes = contract.Shapes.Select(ProjectReadingDetail).ToArray() },
                 "v1/meter-reading/offload" => contract with { Shapes = contract.Shapes.Select(shape =>
                     shape.Replace("trackNumber:Int64:NotNull:;x:", "trackNumber:Int64:NotNull:;traverse:String:Nullable:;x:", StringComparison.Ordinal)).ToArray() },

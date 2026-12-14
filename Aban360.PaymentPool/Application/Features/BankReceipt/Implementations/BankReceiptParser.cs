@@ -18,7 +18,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
             import.Header = null;
             import.DataRowCount = 0;
             // All fields specified on pages 14-16 are ASCII numeric, even in an ANSI file.
-            if (import.Content.Any(b => b > 127 || b == 0))
+            if (import.Content.Any(b => b is not (10 or 13) && (b < 32 || b > 126)))
             {
                 import.Issues.Add(new("Encoding", "فایل باید متن ANSI با فیلدهای عددی لاتین باشد."));
                 return;
@@ -26,8 +26,11 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
             string normalizedBankCode = bankCode.Trim().PadLeft(2, '0');
             bool isMellat = normalizedBankCode == "12";
             string subsidiaryPattern = isMellat ? "0?[0-9]{3}" : "[0-9]{3}";
+            string suffixPattern = isMellat
+                ? $@"(?:\.(?<subsidiary>{subsidiaryPattern})|(?<composite>CMP)\.[0-9]{{4}})"
+                : $@"\.(?<subsidiary>{subsidiaryPattern})";
             Match name = Regex.Match(import.FileName,
-                $@"\A([A-Z]{{3}})([0-9]{{8}})([A-Z]{{2}})([0-9]{{3}})\.({subsidiaryPattern})\z",
+                $@"\A([A-Z]{{3}})([0-9]{{8}})([A-Z]{{2}})([0-9]{{3}}){suffixPattern}\z",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!name.Success)
                 import.Issues.Add(new("FileName", "نام فایل با الگوی بانک، تاریخ، شرکت، توالی و کد تابعه مطابقت ندارد."));
@@ -68,7 +71,10 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                         import.Issues.Add(new("FileSendDate", "تاریخ نام فایل با تاریخ Header مطابقت ندارد."));
                     if (!name.Groups[3].Value.Equals("WA", StringComparison.OrdinalIgnoreCase))
                         import.Issues.Add(new("FileUtility", "نوع شرکت در نام فایل متعلق به آبفا نیست."));
-                    if (name.Groups[5].Value[^3..] != import.Header.SubUtilityCode)
+                    bool composite = name.Groups["composite"].Success;
+                    if (composite
+                        ? !prefix.Equals(bankIdentifier, StringComparison.OrdinalIgnoreCase) || import.Header.SubUtilityCode != "000"
+                        : name.Groups["subsidiary"].Value[^3..] != import.Header.SubUtilityCode)
                         import.Issues.Add(new("SubUtilityCode", "کد شرکت تابعه در نام فایل با Header مطابقت ندارد."));
                 }
             }
