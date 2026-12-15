@@ -1,4 +1,3 @@
-using Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Land.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
@@ -24,6 +23,7 @@ using Microsoft.Extensions.Configuration;
 using System.Data;
 
 namespace Aban360.ClaimPool.Application.Features.Request.Services;
+
 public interface IRequestFinalizationService
 {
     Task RequestCofirmeAsync(RequestConfirmInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken);
@@ -95,11 +95,13 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
             customerUpdateDto = RequestCofirmeGetCustomerUpdateAfterSetNewValues(moshtrakInfo, memberInfo);
         }
 
-        await RequestCofirmeExecSql(moshtrakUpdateDto, trackingInsertDto, customerInsertDto, customerUpdateDto, appUser, inputDto.TrackNumber, moshtrakInfo.ZoneId, isSale);
+        await RequestCofirmeExecSql(moshtrakUpdateDto, trackingInsertDto, customerInsertDto, customerUpdateDto, appUser, trackingInfo, moshtrakInfo, isSale);
     }
 
-    private async Task RequestCofirmeExecSql(MoshtrakSabtUpdateDto moshtrakUpdateDto, TrackingInsertDuplicateDto trackingInsertDto, CustomerInsertDto? customerInsertDto, CustomerUpdateDto? customerUpdateDto, IAppUser appUser, int trackNumber, int zoneId, bool isSale)
+    private async Task RequestCofirmeExecSql(MoshtrakSabtUpdateDto moshtrakUpdateDto, TrackingInsertDuplicateDto trackingInsertDto, CustomerInsertDto? customerInsertDto, CustomerUpdateDto? customerUpdateDto, IAppUser appUser, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo, bool isSale)
     {
+        int trackNumber = trackingInsertDto.TrackNumber;
+        int zoneId = moshtrakInfo.ZoneId;
         string dbName = GetDbName(zoneId);
         int archMemRecordId = 0;
         using (IDbConnection connection = _sqlReportConnection)
@@ -133,6 +135,8 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
 
                 string opLogText = string.Format(OpLogLiterals.RequestConfirmTracking, trackNumber, zoneId, archMemRecordId);
                 await clientsCommandService.InsertByArchMemId(archMemRecordId, dbName);
+                KartCommandService kartCommandService = new(connection, transaction);
+                await kartCommandService.FinalizeRequestAsync(dbName, trackingInfo, moshtrakInfo);
                 await opLogCommandService.Insert(opLogText, appUser);
                 transaction.Commit();
             }
@@ -360,7 +364,7 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
 
         if (trackingInfo.StatusId != _amountConfirmedStatusId)
         {
-            throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
+            throw new InvalidTrackingException("پرونده در وضعیت «تأیید مبلغ شده» نیست. جزئیات را در بخش پیگیری درخواست مشاهده نمایید.");
         }
 
         if (moshtrakInfo.CustomerNumber <= 0 || string.IsNullOrWhiteSpace(trackingInfo.BillId))
