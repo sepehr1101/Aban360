@@ -30,6 +30,7 @@ namespace Aban360.ClaimPool.Application.Features.Tracking.Handler.Queries.Implem
             AllowedZoneValidation zoneValidation = new(_commontZoneService);
             await zoneValidation.Validation(result.ReportHeader.ZoneId, appUser);
             result.ReportHeader.BillId = await _trackingQueryService.RepairBillId(trackNumber) ?? result.ReportHeader.BillId;
+            result.ReportHeader.HasBillId = !string.IsNullOrWhiteSpace(result.ReportHeader.BillId) && result.ReportHeader.BillId.Trim().Length > 6;
 
             return result;
         }

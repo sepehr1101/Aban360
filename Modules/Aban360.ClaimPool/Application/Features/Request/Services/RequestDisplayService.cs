@@ -1,24 +1,25 @@
 using Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create.Implementations;
-using Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
-using Aban360.Common.BaseEntities;
-using Aban360.Common.Extensions;
-using FluentValidation;
-using Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Implementations;
 using Aban360.Common.ApplicationUser;
+using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Services;
+using Aban360.Common.Exceptions;
+using Aban360.Common.Extensions;
+using Aban360.Common.Literals;
+using Aban360.InstallationPool.Domain.Features.Definition.Entities;
+using Aban360.InstallationPool.Persistence.Features.Queries.Contracts;
+using Aban360.NotificationPool.Application.Features.Sms;
+using Aban360.ReportPool.Domain.Base;
+using Aban360.UserPool.Application.Features.Auth.Services;
+using Aban360.UserPool.Domain.Features.Auth.Dto.Queries;
 using Aban360.UserPool.Domain.Features.Auth.Entities;
 using Aban360.UserPool.Persistence.Constants.Enums;
 using Aban360.UserPool.Persistence.Features.Auth.Queries.Contracts;
 using DNTPersianUtils.Core;
-using Aban360.ClaimPool.Application.Features.Request.Services;
-using Aban360.ReportPool.Domain.Base;
-using Aban360.UserPool.Application.Features.Auth.Handlers.Queries.Contracts;
-using Aban360.UserPool.Domain.Features.Auth.Dto.Queries;
-using Aban360.UserPool.Application.Features.Auth.Services;
+using FluentValidation;
 
 namespace Aban360.ClaimPool.Application.Features.Request.Services
 {
@@ -34,6 +35,8 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         Task<ToCalculationConfirmGetDto> ToCalulationConfirmAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
         Task<ToSetAssessmentTimeGetDto> ToSetAssessmentTimeGetByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
         Task<ToSetReAssessmentTimeGetDto> ToSetReAssessmentTimeGetByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
+        Task<BrokerInfoGetDto> DisplayBrokerInfoAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
+        Task SendBrokerSms(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
     }
 
     internal sealed class RequestDisplayService : IRequestDisplayService
@@ -41,18 +44,21 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         private readonly IMoshtrakQueryService _moshtrakQueryService;
         private readonly ITrackingQueryService _trackingQueryService;
         private readonly IMoshtrakService _moshtrakService;
-        private readonly IValidator<ZoneIdAndTrackNumber> _validator;
         private readonly ICommonZoneService _commonZoneService;
         private readonly IUserClaimQueryService _userClaimQueryService;
-        static string _KartableRequestGetAlltitle = "کارتابل درخواست‌ها";
         private readonly ICommonMemberQueryService _commonMemberQueryService;
         private readonly IExaminationQueryService _assessmentQueryService;
         private readonly IMotherChildRequestService _motherChildRequestService;
-        private static int _ToCalulationConfirmassessmentResultId = (int)RequestStatusEnum.SetExaminationResult;
         private readonly IAssessmentByZoneService _assessmentGetByZoneIdHandler;
         private readonly IUserRoleQueryService _userRoleQueryService;
+        private readonly IEquipmentBrokerQueryService _equipmentBrokerQueryService;
+        private readonly IEquipmentBrokerZoneQueryService _equipmentBrokerZoneQueryService;
+        private readonly ISmsOldHandler _smsOldHandler;
+        private readonly IValidator<ZoneIdAndTrackNumber> _validator;
+        private static int _ToCalulationConfirmassessmentResultId = (int)RequestStatusEnum.SetExaminationResult;
         private static int _ToSetAssessmentTimeGetByTrackIdreaderRoleId = ReportLiterals.AssessmentRoleId;
-        public RequestDisplayService(IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler)
+        private static string _KartableRequestGetAlltitle = "کارتابل درخواست‌ها";
+        public RequestDisplayService(IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler, IEquipmentBrokerQueryService equipmentBrokerQueryService, IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler)
         {
             _moshtrakQueryService = moshtrakQueryService;
             _moshtrakQueryService.NotNull(nameof(moshtrakQueryService));
@@ -76,6 +82,12 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             _userRoleQueryService.NotNull(nameof(userRoleQueryService));
             _assessmentGetByZoneIdHandler = assessmentGetByZoneIdHandler;
             _assessmentGetByZoneIdHandler.NotNull(nameof(assessmentGetByZoneIdHandler));
+            _equipmentBrokerQueryService = equipmentBrokerQueryService;
+            _equipmentBrokerQueryService.NotNull(nameof(equipmentBrokerQueryService));
+            _equipmentBrokerZoneQueryService = equipmentBrokerZoneQueryService;
+            _equipmentBrokerZoneQueryService.NotNull(nameof(equipmentBrokerZoneQueryService));
+            _smsOldHandler = smsOldHandler;
+            _smsOldHandler.NotNull(nameof(smsOldHandler));
         }
 
         public async Task<MoshtrakDataOutputDto> DisplayRequestAsync(int trackNumber, CancellationToken cancellationToken)
@@ -83,64 +95,10 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(trackNumber);
             MoshtrakGetDto moshtrackSearch = new(trackingInfo.ZoneId, null, null, trackNumber);
             MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(moshtrackSearch, MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
-            MoshtrakServiceDto sData = DisplayRequestGetSDto(moshtrakInfo);
+            MoshtrakServiceDto sData = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
             IEnumerable<SelectionDto> companyServices = await _moshtrakService.GetMoshtrakCompanyServiceDto(sData, trackingInfo.ServiceGroupId);
             MoshtrakDataOutputDto moshtrakData = DisplayRequestGetMoshtrakData(moshtrakInfo, companyServices, trackingInfo);
             return moshtrakData;
-        }
-
-        private MoshtrakServiceDto DisplayRequestGetSDto(MoshtrakOutputDto input)
-        {
-            return new MoshtrakServiceDto()
-            {
-                s0 = input.s0,
-                s1 = input.s1,
-                s2 = input.s2,
-                s3 = input.s3,
-                s4 = input.s4,
-                s5 = input.s5,
-                s8 = input.s8,
-                s9 = input.s9,
-                s10 = input.s10,
-                s11 = input.s11,
-                s12 = input.s12,
-                s13 = input.s13,
-                s14 = input.s14,
-                s15 = input.s15,
-                s16 = input.s16,
-                s17 = input.s17,
-                s18 = input.s18,
-                s19 = input.s19,
-                s20 = input.s20,
-                s21 = input.s21,
-                s22 = input.s22,
-                s23 = input.s23,
-                s24 = input.s24,
-                s25 = input.s25,
-                s26 = input.s26,
-                s27 = input.s27,
-                s28 = input.s28,
-                s29 = input.s29,
-                s30 = input.s30,
-                s31 = input.s31,
-                s32 = input.s32,
-                s33 = input.s33,
-                s34 = input.s34,
-                s35 = input.s35,
-                s36 = input.s36,
-                s37 = input.s37,
-                s38 = input.s38,
-                s39 = input.s39,
-                s40 = input.s40,
-                s41 = input.s41,
-                s42 = input.s42,
-                s43 = input.s43,
-                s44 = input.s44,
-                s45 = input.s45,
-                s46 = input.s46,
-                s47 = input.s47,
-                s48 = input.s48,
-            };
         }
 
         private MoshtrakDataOutputDto DisplayRequestGetMoshtrakData(MoshtrakOutputDto input, IEnumerable<SelectionDto> companyServices, TrackingOutputDto trackingInfo)
@@ -204,68 +162,11 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
 
         public async Task<MoshtrakDataOutputDto> DisplayRequestByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
         {
-            TrackingOutputDto trackingInfo = await _trackingQueryService.Get(trackId);
-            MoshtrakGetDto moshtrackSearch = new(trackingInfo.ZoneId, null, null, trackingInfo.TrackNumber);
-            MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(moshtrackSearch, MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
-            await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
-            MoshtrakServiceDto sData = DisplayRequestByTrackIdGetSDto(moshtrakInfo);
+            var (trackingInfo, moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
+            MoshtrakServiceDto sData = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
             IEnumerable<SelectionDto> companyServices = await _moshtrakService.GetMoshtrakCompanyServiceDto(sData, trackingInfo.ServiceGroupId);
             MoshtrakDataOutputDto moshtrakData = DisplayRequestByTrackIdGetMoshtrakData(moshtrakInfo, companyServices, trackingInfo);
             return moshtrakData;
-        }
-
-        private MoshtrakServiceDto DisplayRequestByTrackIdGetSDto(MoshtrakOutputDto input)
-        {
-            return new MoshtrakServiceDto()
-            {
-                s0 = input.s0,
-                s1 = input.s1,
-                s2 = input.s2,
-                s3 = input.s3,
-                s4 = input.s4,
-                s5 = input.s5,
-                s8 = input.s8,
-                s9 = input.s9,
-                s10 = input.s10,
-                s11 = input.s11,
-                s12 = input.s12,
-                s13 = input.s13,
-                s14 = input.s14,
-                s15 = input.s15,
-                s16 = input.s16,
-                s17 = input.s17,
-                s18 = input.s18,
-                s19 = input.s19,
-                s20 = input.s20,
-                s21 = input.s21,
-                s22 = input.s22,
-                s23 = input.s23,
-                s24 = input.s24,
-                s25 = input.s25,
-                s26 = input.s26,
-                s27 = input.s27,
-                s28 = input.s28,
-                s29 = input.s29,
-                s30 = input.s30,
-                s31 = input.s31,
-                s32 = input.s32,
-                s33 = input.s33,
-                s34 = input.s34,
-                s35 = input.s35,
-                s36 = input.s36,
-                s37 = input.s37,
-                s38 = input.s38,
-                s39 = input.s39,
-                s40 = input.s40,
-                s41 = input.s41,
-                s42 = input.s42,
-                s43 = input.s43,
-                s44 = input.s44,
-                s45 = input.s45,
-                s46 = input.s46,
-                s47 = input.s47,
-                s48 = input.s48,
-            };
         }
 
         private MoshtrakDataOutputDto DisplayRequestByTrackIdGetMoshtrakData(MoshtrakOutputDto input, IEnumerable<SelectionDto> companyServices, TrackingOutputDto trackingInfo)
@@ -348,7 +249,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             TrackingOutputDto latestTrackingInfo = await _trackingQueryService.GetLatest(trackNumber);
             await _commonZoneService.IsUserInZone(appUser, latestTrackingInfo.ZoneId);
             RequestBasicInfoGetDto basicInfo = await _moshtrakQueryService.GetBasicInfo(trackNumber, latestTrackingInfo.ZoneId);
-            MoshtrakServiceDto moshtrakServiceDto = RequestBasicInfoGetGetMoshtrakService(basicInfo);
+            MoshtrakServiceDto moshtrakServiceDto = _moshtrakService.GetMoshtrakServiceDto(basicInfo);
             IEnumerable<SelectionDto> ServiceSelected = await _moshtrakService.GetMoshtrakCompanyServiceDto(moshtrakServiceDto, latestTrackingInfo.ServiceGroupId);
             return RequestBasicInfoGetGetResult(basicInfo, ServiceSelected);
         }
@@ -392,60 +293,6 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             };
         }
 
-        private MoshtrakServiceDto RequestBasicInfoGetGetMoshtrakService(RequestBasicInfoGetDto serviceSelected)
-        {
-            return new MoshtrakServiceDto()
-            {
-                s0 = serviceSelected.s0,
-                s1 = serviceSelected.s1,
-                s2 = serviceSelected.s2,
-                s3 = serviceSelected.s3,
-                s4 = serviceSelected.s4,
-                s5 = serviceSelected.s5,
-                s8 = serviceSelected.s8,
-                s9 = serviceSelected.s9,
-                s10 = serviceSelected.s10,
-                s11 = serviceSelected.s11,
-                s12 = serviceSelected.s12,
-                s13 = serviceSelected.s13,
-                s14 = serviceSelected.s14,
-                s15 = serviceSelected.s15,
-                s16 = serviceSelected.s16,
-                s17 = serviceSelected.s17,
-                s18 = serviceSelected.s18,
-                s19 = serviceSelected.s19,
-                s20 = serviceSelected.s20,
-                s21 = serviceSelected.s21,
-                s22 = serviceSelected.s22,
-                s23 = serviceSelected.s23,
-                s24 = serviceSelected.s24,
-                s25 = serviceSelected.s25,
-                s26 = serviceSelected.s26,
-                s27 = serviceSelected.s27,
-                s28 = serviceSelected.s28,
-                s29 = serviceSelected.s29,
-                s30 = serviceSelected.s30,
-                s31 = serviceSelected.s31,
-                s32 = serviceSelected.s32,
-                s33 = serviceSelected.s33,
-                s34 = serviceSelected.s34,
-                s35 = serviceSelected.s35,
-                s36 = serviceSelected.s36,
-                s37 = serviceSelected.s37,
-                s38 = serviceSelected.s38,
-                s39 = serviceSelected.s39,
-                s40 = serviceSelected.s40,
-                s41 = serviceSelected.s41,
-                s42 = serviceSelected.s42,
-                s43 = serviceSelected.s43,
-                s44 = serviceSelected.s44,
-                s45 = serviceSelected.s45,
-                s46 = serviceSelected.s46,
-                s47 = serviceSelected.s47,
-                s48 = serviceSelected.s48,
-            };
-        }
-
         public async Task<IEnumerable<PreviousRequestDataOutputDto>> PreviousRequestGetByBillIdAsync(string billId, CancellationToken cancellationToken)
         {
             ZoneIdAndCustomerNumber zoneIdAndCustomerNumber = await _commonMemberQueryService.Get(billId);
@@ -453,7 +300,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             ICollection<PreviousRequestDataOutputDto> result = new List<PreviousRequestDataOutputDto>();
             foreach (var item in previousRequest)
             {
-                MoshtrakServiceDto sDto = PreviousRequestGetByBillIdGetMoshtrakDto(item);
+                MoshtrakServiceDto sDto = _moshtrakService.GetMoshtrakServiceDto(item);
                 IEnumerable<SelectionDto> companyService = await _moshtrakService.GetMoshtrakCompanyServiceDto(sDto, item.ServiceGroupId);
                 IEnumerable<string> companyServiceTitles = companyService.Where(c => c.IsSelected).Select(c => c.Title);
                 PreviousRequestDataOutputDto outPut = PreviousRequestGetByBillIdGeOutput(item, string.Join(", ", companyServiceTitles));
@@ -461,60 +308,6 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             }
 
             return result;
-        }
-
-        private MoshtrakServiceDto PreviousRequestGetByBillIdGetMoshtrakDto(PreviousRequestGetDto input)
-        {
-            return new MoshtrakServiceDto()
-            {
-                s0 = input.s0,
-                s1 = input.s1,
-                s2 = input.s2,
-                s3 = input.s3,
-                s4 = input.s4,
-                s5 = input.s5,
-                s8 = input.s8,
-                s9 = input.s9,
-                s10 = input.s10,
-                s11 = input.s11,
-                s12 = input.s12,
-                s13 = input.s13,
-                s14 = input.s14,
-                s15 = input.s15,
-                s16 = input.s16,
-                s17 = input.s17,
-                s18 = input.s18,
-                s19 = input.s19,
-                s20 = input.s20,
-                s21 = input.s21,
-                s22 = input.s22,
-                s23 = input.s23,
-                s24 = input.s24,
-                s25 = input.s25,
-                s26 = input.s26,
-                s27 = input.s27,
-                s28 = input.s28,
-                s29 = input.s29,
-                s30 = input.s30,
-                s31 = input.s31,
-                s32 = input.s32,
-                s33 = input.s33,
-                s34 = input.s34,
-                s35 = input.s35,
-                s36 = input.s36,
-                s37 = input.s37,
-                s38 = input.s38,
-                s39 = input.s39,
-                s40 = input.s40,
-                s41 = input.s41,
-                s42 = input.s42,
-                s43 = input.s43,
-                s44 = input.s44,
-                s45 = input.s45,
-                s46 = input.s46,
-                s47 = input.s47,
-                s48 = input.s48,
-            };
         }
 
         private PreviousRequestDataOutputDto PreviousRequestGetByBillIdGeOutput(PreviousRequestGetDto input, string requestsTitle)
@@ -570,9 +363,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
 
         public async Task<ToCalculationConfirmGetDto> ToCalulationConfirmAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
         {
-            TrackingOutputDto trackingInfo = await _trackingQueryService.Get(trackId);
-            MoshtrakGetDto moshtrackSearch = new(trackingInfo.ZoneId, null, null, trackingInfo.TrackNumber);
-            MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(moshtrackSearch, MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
+            var (trackingInfo, moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
             TrackingOutputDto? latestAssessmentResult = await _trackingQueryService.GetLatest(trackingInfo.TrackNumber, _ToCalulationConfirmassessmentResultId, false);
             AssessmentDataOutputDto? assessmentInfo = latestAssessmentResult is null ? null : await _assessmentQueryService.GetByTrackId(latestAssessmentResult.TrackId, true);
             await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
@@ -652,14 +443,13 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
 
         public async Task<ToSetAssessmentTimeGetDto> ToSetAssessmentTimeGetByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
         {
-            TrackingOutputDto trackingInfo = await _trackingQueryService.Get(trackId);
-            await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
-            MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, trackingInfo.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber, true)).FirstOrDefault();
+            var (trackingInfo, moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
             //IEnumerable<StringDictionary> assessmentsList = await _assessmentGetByZoneIdHandler.Handle(moshtrakInfo.ZoneId, cancellationToken);
             ICollection<UserQueryDto> readerInfoList = await _userRoleQueryService.GetByZone(_ToSetAssessmentTimeGetByTrackIdreaderRoleId, moshtrakInfo.ZoneId);
             IEnumerable<StringDictionary> assessmentsList = readerInfoList.Select(x => new StringDictionary(x.Username, x.DisplayName)).ToList();
-            MoshtrakServiceDto moshtrakServiceDto = ToSetAssessmentTimeGetByTrackIdGetMoshtrakService(moshtrakInfo);
+            MoshtrakServiceDto moshtrakServiceDto = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
             IEnumerable<NumericDictionary> serviceSelected = await _moshtrakService.GetServicesSelectedDto(moshtrakServiceDto, trackingInfo.ServiceGroupId);
+
             ToSetAssessmentTimeGetDto result = new()
             {
                 RegionId = moshtrakInfo.RegionId,
@@ -682,67 +472,11 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             return result;
         }
 
-        private MoshtrakServiceDto ToSetAssessmentTimeGetByTrackIdGetMoshtrakService(MoshtrakOutputDto serviceSelected)
-        {
-            return new MoshtrakServiceDto()
-            {
-                s0 = serviceSelected.s0,
-                s1 = serviceSelected.s1,
-                s2 = serviceSelected.s2,
-                s3 = serviceSelected.s3,
-                s4 = serviceSelected.s4,
-                s5 = serviceSelected.s5,
-                s8 = serviceSelected.s8,
-                s9 = serviceSelected.s9,
-                s10 = serviceSelected.s10,
-                s11 = serviceSelected.s11,
-                s12 = serviceSelected.s12,
-                s13 = serviceSelected.s13,
-                s14 = serviceSelected.s14,
-                s15 = serviceSelected.s15,
-                s16 = serviceSelected.s16,
-                s17 = serviceSelected.s17,
-                s18 = serviceSelected.s18,
-                s19 = serviceSelected.s19,
-                s20 = serviceSelected.s20,
-                s21 = serviceSelected.s21,
-                s22 = serviceSelected.s22,
-                s23 = serviceSelected.s23,
-                s24 = serviceSelected.s24,
-                s25 = serviceSelected.s25,
-                s26 = serviceSelected.s26,
-                s27 = serviceSelected.s27,
-                s28 = serviceSelected.s28,
-                s29 = serviceSelected.s29,
-                s30 = serviceSelected.s30,
-                s31 = serviceSelected.s31,
-                s32 = serviceSelected.s32,
-                s33 = serviceSelected.s33,
-                s34 = serviceSelected.s34,
-                s35 = serviceSelected.s35,
-                s36 = serviceSelected.s36,
-                s37 = serviceSelected.s37,
-                s38 = serviceSelected.s38,
-                s39 = serviceSelected.s39,
-                s40 = serviceSelected.s40,
-                s41 = serviceSelected.s41,
-                s42 = serviceSelected.s42,
-                s43 = serviceSelected.s43,
-                s44 = serviceSelected.s44,
-                s45 = serviceSelected.s45,
-                s46 = serviceSelected.s46,
-                s47 = serviceSelected.s47,
-                s48 = serviceSelected.s48,
-            };
-        }
-
         public async Task<ToSetReAssessmentTimeGetDto> ToSetReAssessmentTimeGetByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
         {
-            TrackingOutputDto trackingInfo = await _trackingQueryService.Get(trackId);
-            await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
-            MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, trackingInfo.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber, true)).FirstOrDefault();
+            var (trackingInfo, moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
             IEnumerable<StringDictionary> assessmentsList = await _assessmentGetByZoneIdHandler.AssessmentGetByZoneIdAsync(appUser, cancellationToken);
-            MoshtrakServiceDto moshtrakServiceDto = ToSetReAssessmentTimeGetByTrackIdGetMoshtrakService(moshtrakInfo);
+            MoshtrakServiceDto moshtrakServiceDto = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
             IEnumerable<NumericDictionary> serviceSelected = await _moshtrakService.GetServicesSelectedDto(moshtrakServiceDto, trackingInfo.ServiceGroupId);
             ToSetReAssessmentTimeGetDto result = new()
             {
@@ -766,58 +500,134 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             return result;
         }
 
-        private MoshtrakServiceDto ToSetReAssessmentTimeGetByTrackIdGetMoshtrakService(MoshtrakOutputDto serviceSelected)
+        public async Task<BrokerInfoGetDto> DisplayBrokerInfoAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
         {
-            return new MoshtrakServiceDto()
+            var (trackingInfo, moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
+            MoshtrakServiceDto moshtrakServiceDto = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
+            IEnumerable<NumericDictionary> serviceSelected = await _moshtrakService.GetServicesSelectedDto(moshtrakServiceDto, trackingInfo.ServiceGroupId);
+            ICollection<NumericDictionary> kitsList = KitCodeDictionaryGetAsync(cancellationToken);
+            string brokerTitle = moshtrakInfo.BrokerId > 0 ? (await _equipmentBrokerQueryService.Get((short)moshtrakInfo.BrokerId)).Title : string.Empty;
+
+            BrokerInfoGetDto result = new()
             {
-                s0 = serviceSelected.s0,
-                s1 = serviceSelected.s1,
-                s2 = serviceSelected.s2,
-                s3 = serviceSelected.s3,
-                s4 = serviceSelected.s4,
-                s5 = serviceSelected.s5,
-                s8 = serviceSelected.s8,
-                s9 = serviceSelected.s9,
-                s10 = serviceSelected.s10,
-                s11 = serviceSelected.s11,
-                s12 = serviceSelected.s12,
-                s13 = serviceSelected.s13,
-                s14 = serviceSelected.s14,
-                s15 = serviceSelected.s15,
-                s16 = serviceSelected.s16,
-                s17 = serviceSelected.s17,
-                s18 = serviceSelected.s18,
-                s19 = serviceSelected.s19,
-                s20 = serviceSelected.s20,
-                s21 = serviceSelected.s21,
-                s22 = serviceSelected.s22,
-                s23 = serviceSelected.s23,
-                s24 = serviceSelected.s24,
-                s25 = serviceSelected.s25,
-                s26 = serviceSelected.s26,
-                s27 = serviceSelected.s27,
-                s28 = serviceSelected.s28,
-                s29 = serviceSelected.s29,
-                s30 = serviceSelected.s30,
-                s31 = serviceSelected.s31,
-                s32 = serviceSelected.s32,
-                s33 = serviceSelected.s33,
-                s34 = serviceSelected.s34,
-                s35 = serviceSelected.s35,
-                s36 = serviceSelected.s36,
-                s37 = serviceSelected.s37,
-                s38 = serviceSelected.s38,
-                s39 = serviceSelected.s39,
-                s40 = serviceSelected.s40,
-                s41 = serviceSelected.s41,
-                s42 = serviceSelected.s42,
-                s43 = serviceSelected.s43,
-                s44 = serviceSelected.s44,
-                s45 = serviceSelected.s45,
-                s46 = serviceSelected.s46,
-                s47 = serviceSelected.s47,
-                s48 = serviceSelected.s48,
+                RegionId = moshtrakInfo.RegionId,
+                RegionTitle = moshtrakInfo.RegionTitle,
+                ZoneId = moshtrakInfo.ZoneId,
+                ZoneTitle = moshtrakInfo.ZoneTitle,
+                TrackId = trackingInfo.TrackId,
+                TrackNumber = trackingInfo.TrackNumber,
+                BillId = trackingInfo.BillId ?? string.Empty,
+                NeighbourBillId = moshtrakInfo.NeighbourBillId ?? string.Empty,
+                NationalCode = moshtrakInfo.NeighbourBillId,
+                Address = moshtrakInfo.Address,
+                NotificationNumber = moshtrakInfo.NotificationMobile ?? moshtrakInfo.MobileNumber,
+                MobileNumber = moshtrakInfo.MobileNumber,
+                FirstName = moshtrakInfo.FirstName,
+                Surname = moshtrakInfo.Surname,
+                Siphon100 = moshtrakInfo.Siphon100,
+                Siphon125 = moshtrakInfo.Siphon125,
+                Siphon150 = moshtrakInfo.Siphon150,
+                Siphon200 = moshtrakInfo.Siphon200,
+                MainSiphon = moshtrakInfo.MainSiphon,
+                CommonSiphon = moshtrakInfo.CommonSiphon,
+                MeterDiameterTitle = moshtrakInfo.MeterDiameterTitle,
+                MeterDiameterId = moshtrakInfo.MeterDiameterId,
+                KitId = moshtrakInfo.KitId,
+                KitTitle = kitsList?.Where(k => k.Id == moshtrakInfo.KitId)?.FirstOrDefault()?.Title ?? string.Empty,
+                CounterType = moshtrakInfo.CounterType,
+                CounterTypeTitle = moshtrakInfo.CounterTypeTitle,
+                BrokerId = moshtrakInfo.BrokerId,
+                BrokerTitle = brokerTitle,
+                ServiceSelected = serviceSelected,
             };
+            return result;
+        }
+
+        public async Task SendBrokerSms(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
+        {
+            var (trackingInfo, moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
+            if (trackingInfo.StatusId != (int)RequestStatusEnum.RefferedToEquipment)
+            {
+                throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
+            }
+
+            EquipmentBrokerZone? equipmentBrokerZoneInfo = await _equipmentBrokerZoneQueryService.GetByZoneId(trackingInfo.ZoneId);
+            if (equipmentBrokerZoneInfo == null)
+            {
+                throw new InvalidTrackingException(ExceptionLiterals.NotFoundEquipmentBrokerZoneInfo);
+            }
+            string packId = GetPackId(moshtrakInfo.MeterDiameterId, moshtrakInfo.CounterType);
+            string link = equipmentBrokerZoneInfo.EquipmentBroker.ApiUrl
+                .Replace("your-packId", packId)
+                .Replace("your-trackNumber", trackingInfo.TrackNumber.ToString())
+                .Replace("your-kit-code", moshtrakInfo.KitId.ToString());
+
+            string sms = string.Format(SmsTemplates.RequestBrokerReffer, moshtrakInfo.ZoneTitle, moshtrakInfo.FullName, trackingInfo.BillId, link, Environment.NewLine);
+
+            await _smsOldHandler.Send("09135742556"/*moshtrakInfo.NotificationMobile*/, sms, trackId);
+        }
+        private async Task<(TrackingOutputDto, MoshtrakOutputDto)> GetTrackingMoshtrakInfo(Guid trackId, IAppUser appUser)
+        {
+            TrackingOutputDto trackingInfo = await _trackingQueryService.Get(trackId);
+            await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
+            MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, trackingInfo.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber, true)).FirstOrDefault();
+
+            return (trackingInfo, moshtrakInfo);
+        }
+        private string GetPackId(int meterDiameterId, int counterType)
+        {
+            var _counterSmart = 2;
+            var _counterOrdinary = 1;
+            if (counterType == 0)
+            {
+                counterType = _counterOrdinary;
+            }
+            if (counterType == _counterSmart && meterDiameterId == 5)//  1.5
+            {
+                return "kit-9";
+            }
+            if (counterType == _counterSmart && meterDiameterId == 4)//  1.2
+            {
+                return "kit-9";
+            }
+            if (counterType == _counterSmart && meterDiameterId == 3)//  1
+            {
+                return "kit-8";
+            }
+            if (counterType == _counterSmart && meterDiameterId == 2)//  3/4
+            {
+                return "kit-7";
+            }
+            if (counterType == _counterSmart && meterDiameterId == 1)//  1/2
+            {
+                return "kit-6";
+            }
+            //ordinary
+            if (counterType == _counterOrdinary && meterDiameterId == 1) // 1/2
+            {
+                return "kit-1";
+            }
+            if (counterType == _counterOrdinary && meterDiameterId == 2) // 3/4
+            {
+                return "kit-2";
+            }
+            if (counterType == _counterOrdinary && meterDiameterId == 3) // 1
+            {
+                return "kit-3";
+            }
+            if (counterType == _counterOrdinary && meterDiameterId == 4) // 1.2
+            {
+                return "kit-4";
+            }
+            if (counterType == _counterOrdinary && meterDiameterId == 5) // 1.5
+            {
+                return "kit-4";
+            }
+            if (counterType == _counterOrdinary && meterDiameterId == 6) // 2
+            {
+                return "kit-5";
+            }
+            throw new InvalidTrackingException(ExceptionLiterals.NotFoundPackId);
         }
     }
 }

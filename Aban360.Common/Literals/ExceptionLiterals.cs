@@ -344,6 +344,8 @@
         public static string InvalidUserId => "شناسه کاربری صحیح نیست.";
         public static string InvalidDiscountFileName => "اطلاعات در این پوشه یافت نشد";
         public static string InvalidStatusId => "خطا در کد وضعیت ";
+        public static string NotFoundEquipmentBrokerZoneInfo => "کارگزار لوازم برای ناحیه انتخابی یافت نشد.";
+        public static string NotFoundPackId => "قطر کنتور یا نوع آن (معمولی، هوشمند) تعریف نشده است.";
         public static string NotFoundAssessment => "اطلاعات ارزیابی یافت نشد.";
         public static string InvalidSetResultDuplicate => "ثبت نتیجه ارزیابی قبلا انجام شده.";
         public static string TrackingRegistered => "درخواست توسط اپراتور مشترکین بسته شده است.";
