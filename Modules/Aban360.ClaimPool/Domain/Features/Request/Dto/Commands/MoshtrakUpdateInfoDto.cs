@@ -40,7 +40,7 @@
         public int DiscountTypeId { get; set; }
         public int DiscountCount { get; set; }
         public bool IsSpecial { get; set; }
-        public bool CounterType { get; set; }//
+        public int CounterType { get; set; }//
         public string? NotificationMobile { get; set; }
         public string? Description { get; set; }
         public bool IsNonPermanent { get; set; }
