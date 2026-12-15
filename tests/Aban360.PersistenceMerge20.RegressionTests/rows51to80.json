@@ -446,7 +446,7 @@
     },
     "Contracts": {
       "Aban360.InstallationPool.Persistence/Features/Commands/Contracts/IEquipmentBrokerZoneCommandService.cs": "8E3F35260E877255DEC82B5B40362381E7D23047F82F6F0503C28584CF0D3A04",
-      "Aban360.InstallationPool.Persistence/Features/Queries/Contracts/IEquipmentBrokerZoneQueryService.cs": "76D88E1F2A1607EB728E98C074D5B5E3724150F19CD4B39D025D432EE4DD6A5C"
+      "Aban360.InstallationPool/Persistence/Features/Queries/Contracts/IEquipmentBrokerZoneQueryService.cs": "553A352072A8950D323E5A395ED6E72F07438DC22E86166917993F4542BE75A3"
     }
   },
   {

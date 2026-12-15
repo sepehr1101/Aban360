@@ -14,12 +14,16 @@ using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Enums;
 using Aban360.Common.Literals;
+using Aban360.InstallationPool.Domain.Features.Definition.Entities;
+using Aban360.InstallationPool.Persistence.Features.Queries.Contracts;
+using Aban360.NotificationPool.Application.Features.Sms;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;
 using FluentValidation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using System.Data;
 
 namespace Aban360.ClaimPool.Application.Features.Request.Services;
@@ -33,7 +37,9 @@ public interface IRequestFinalizationService
 
 internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequestFinalizationService
 {
-    public RequestFinalizationService(IHttpContextAccessor contextAccessor, ITrackingQueryService trackingQueryService, IMoshtrakQueryService moshtrakQueryService, IExaminationQueryService examinationQueryService, ICommonMemberQueryService commonMemberQueryService, ICommonZoneService commonZoneService, IValidator<RequestConfirmInputDto> validator, IConfiguration configuration, IGhestQueryService ghestQueryService, IVariabService variabService, IT52QueryService t52QueryService) : base(configuration)
+    public RequestFinalizationService(IHttpContextAccessor contextAccessor, ITrackingQueryService trackingQueryService, IMoshtrakQueryService moshtrakQueryService, IExaminationQueryService examinationQueryService, ICommonMemberQueryService commonMemberQueryService, ICommonZoneService commonZoneService, IValidator<RequestConfirmInputDto> validator, IConfiguration configuration, IGhestQueryService ghestQueryService, IVariabService variabService, IT52QueryService t52QueryService,
+        IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler,
+        ILogger<RequestFinalizationService> logger) : base(configuration)
     {
         _contextAccessor = contextAccessor;
         _contextAccessor.NotNull(nameof(contextAccessor));
@@ -57,8 +63,16 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         _variabService.NotNull(nameof(variabService));
         _t52QueryService = t52QueryService;
         _t52QueryService.NotNull(nameof(t52QueryService));
+        _equipmentBrokerZoneQueryService = equipmentBrokerZoneQueryService;
+        _equipmentBrokerZoneQueryService.NotNull(nameof(equipmentBrokerZoneQueryService));
+        _smsOldHandler = smsOldHandler;
+        _smsOldHandler.NotNull(nameof(smsOldHandler));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
+    private readonly IEquipmentBrokerZoneQueryService _equipmentBrokerZoneQueryService;
+    private readonly ISmsOldHandler _smsOldHandler;
+    private readonly ILogger<RequestFinalizationService> _logger;
     private readonly IHttpContextAccessor _contextAccessor;
     private readonly ITrackingQueryService _trackingQueryService;
     private readonly IMoshtrakQueryService _moshtrakQueryService;
@@ -96,6 +110,11 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         }
 
         await RequestCofirmeExecSql(moshtrakUpdateDto, trackingInsertDto, customerInsertDto, customerUpdateDto, appUser, trackingInfo, moshtrakInfo, isSale);
+
+        if (isSale && moshtrakInfo.HasBroker)
+        {
+            await TrySendEquipmentPurchaseSmsAsync(trackingInfo, moshtrakInfo);
+        }
     }
 
     private async Task RequestCofirmeExecSql(MoshtrakSabtUpdateDto moshtrakUpdateDto, TrackingInsertDuplicateDto trackingInsertDto, CustomerInsertDto? customerInsertDto, CustomerUpdateDto? customerUpdateDto, IAppUser appUser, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo, bool isSale)
@@ -537,5 +556,72 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         }
 
         return customerNumber;
+    }
+
+    private async Task TrySendEquipmentPurchaseSmsAsync(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
+    {
+        string? mobile = moshtrakInfo.NotificationMobile;
+        if (string.IsNullOrWhiteSpace(mobile))
+        {
+            _logger.LogWarning("Equipment SMS skipped for confirmed request {TrackNumber}: missing notification mobile.",
+                trackingInfo.TrackNumber);
+            return;
+        }
+
+        try
+        {
+            string link = await BuildEquipmentPurchaseLinkAsync(trackingInfo, moshtrakInfo);
+            string sms = string.Format(SmsTemplates.RequestBrokerReffer, moshtrakInfo.ZoneTitle,
+                moshtrakInfo.FullName, trackingInfo.BillId, link, Environment.NewLine);
+            await _smsOldHandler.Send(mobile, sms, trackingInfo.TrackId);
+        }
+        catch (Exception exception)
+        {
+            // The request is already committed. A notification failure must not prompt a second confirmation.
+            _logger.LogError(exception, "Equipment SMS failed for confirmed request {TrackNumber}.", trackingInfo.TrackNumber);
+        }
+    }
+
+    private async Task<string> BuildEquipmentPurchaseLinkAsync(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
+    {
+        EquipmentBrokerZone? brokerZone = await _equipmentBrokerZoneQueryService.GetByZoneId(trackingInfo.ZoneId);
+        string? link = brokerZone?.EquipmentBroker?.ApiUrl;
+        if (string.IsNullOrWhiteSpace(link))
+        {
+            throw new InvalidTrackingException(ExceptionLiterals.NotFoundEquipmentBrokerZoneInfo);
+        }
+
+        if (link.Contains("your-packId", StringComparison.Ordinal))
+        {
+            string packId = GetPackId(moshtrakInfo.MeterDiameterId, moshtrakInfo.CounterType);
+            link = link.Replace("your-packId", packId);
+        }
+
+        return link.Replace("your-trackNumber", trackingInfo.TrackNumber.ToString())
+                   .Replace("your-kit-code", moshtrakInfo.KitId.ToString());
+    }
+
+    private static string GetPackId(int meterDiameterId, int counterType)
+    {
+        const int ordinary = 1;
+        const int smart = 2;
+        if (counterType == 0)
+        {
+            counterType = ordinary;
+        }
+
+        return (counterType, meterDiameterId) switch
+        {
+            (ordinary, 1) => "kit-1",
+            (ordinary, 2) => "kit-2",
+            (ordinary, 3) => "kit-3",
+            (ordinary, 4 or 5) => "kit-4",
+            (ordinary, 6) => "kit-5",
+            (smart, 1) => "kit-6",
+            (smart, 2) => "kit-7",
+            (smart, 3) => "kit-8",
+            (smart, 4 or 5) => "kit-9",
+            _ => throw new InvalidTrackingException(ExceptionLiterals.NotFoundPackId)
+        };
     }
 }
