@@ -2,6 +2,7 @@
 {
     internal static class ExceptionLiterals
     {
+        public static string InvalidId => "شناسه یافت نشد";
         public static string NotFoundUniqueCode => "کد یکتا ناحیه انتخاب شده یافت نشد";
         public static string InvalidIdentifier { get { return "موجودیت با شناسه ارسالی پیدا نشد"; } }
         public static string InvalidStateId => "وضعیت ارسالی یافت نشد.";
