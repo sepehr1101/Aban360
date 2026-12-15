@@ -34,6 +34,14 @@ namespace Aban360.InstallationPool.Persistence.Features.Repositories
         {
             return await _uow.FindOrThrowAsync<EquipmentBrokerZone>(id);
         }
+        
+        public async Task<EquipmentBrokerZone?> GetByZoneId(int id)
+        {
+            return await _equipmentBrokerZone
+                .Where(e => e.ZoneId == id)
+                .Include(e => e.EquipmentBroker)
+                .FirstOrDefaultAsync();
+        }
 
         public async Task<ICollection<EquipmentBrokerZone>> Get()
         {
