@@ -24,12 +24,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Aban360.Common\Aban360.Common.csproj" />
     <ProjectReference Include="..\..\Aban360.Common.Db\Aban360.Common.Db.csproj" />
+    <ProjectReference Include="..\..\Aban360.InstallationPool\Aban360.InstallationPool.csproj" />
     <ProjectReference Include="..\..\Aban360.LocationPool\Aban360.LocationPool.csproj" />
     <ProjectReference Include="..\..\Aban360.ReportPool\Aban360.ReportPool.csproj" />
     <ProjectReference Include="..\..\Aban360.UserPool\Aban360.UserPool.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Update="Persistence/DbSeeder/DataScript/seed-manual-one-billid.sql;Persistence/DbSeeder/DataScript/Usage.sql;Persistence/DbSeeder/DataScript/UsageLevels.sql"
-          TargetPath="DbSeeder/DataScript/%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
+    <None Update="Persistence/DbSeeder/DataScript/seed-manual-one-billid.sql;Persistence/DbSeeder/DataScript/Usage.sql;Persistence/DbSeeder/DataScript/UsageLevels.sql" TargetPath="DbSeeder/DataScript/%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
   </ItemGroup>
 </Project>

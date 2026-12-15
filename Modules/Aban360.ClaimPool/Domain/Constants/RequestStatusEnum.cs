@@ -10,6 +10,7 @@
         RadifSpecified = 70,
         AmountIsConfirmed = 75,
         RegisterationDetermined = 90,
+        RefferedToEquipment = 95,
         SetExaminationResult = 110,
         SeenByExaminer = 150,
         SoftDeleted = 90_000,
