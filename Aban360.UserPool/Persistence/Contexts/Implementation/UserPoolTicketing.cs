@@ -1,3 +1,4 @@
+using Aban360.UserPool.Domain.Features.Auth.Entities;
 using Aban360.UserPool.Domain.Features.Ticketing.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,9 +11,25 @@ namespace Aban360.UserPool.Persistence.Contexts.Implementation
         public virtual DbSet<TicketAttachment> TicketAttachments { get; set; } = null!;
         public virtual DbSet<TicketStatus> TicketStatuses { get; set; } = null!;
         public virtual DbSet<TicketRating> TicketRatings { get; set; } = null!;
+        public virtual DbSet<TicketFaq> TicketFaqs { get; set; } = null!;
 
         partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
         {
+            modelBuilder.Entity<TicketFaq>(entity =>
+            {
+                entity.ToTable("TicketFaq", table => table.HasCheckConstraint("CK_TicketFaq_SortOrder", "[SortOrder] >= 0"));
+                entity.Property(x => x.Question).HasMaxLength(500).IsRequired();
+                entity.Property(x => x.Answer).HasColumnType("nvarchar(max)").IsRequired();
+                entity.Property(x => x.CreatedAt).HasColumnType("datetime2");
+                entity.Property(x => x.UpdatedAt).HasColumnType("datetime2");
+                entity.Property(x => x.DeletedAt).HasColumnType("datetime2");
+                entity.HasIndex(x => new { x.DeletedAt, x.IsActive, x.SortOrder, x.Id });
+                entity.HasOne<User>().WithMany()
+                    .HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne<User>().WithMany()
+                    .HasForeignKey(x => x.UpdatedByUserId).OnDelete(DeleteBehavior.NoAction);
+            });
+
             modelBuilder.Entity<Ticket>(entity =>
             {
                 entity.Property(x => x.TicketNumber).HasMaxLength(50);

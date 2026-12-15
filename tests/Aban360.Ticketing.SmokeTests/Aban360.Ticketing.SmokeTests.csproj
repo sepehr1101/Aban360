@@ -25,5 +25,6 @@
     <Compile Include="../../Aban360.Api/ExceptionHandlers/GlobalExceptionHandler.cs" LinkBase="Production" />
     <Compile Include="../Shared/ServiceConsolidationTicket/Contracts/**/*.cs" Link="LegacyContracts/%(Filename)%(Extension)" />
     <None Include="../Shared/ServiceConsolidationTicket/Operations.json" Link="TicketOperations.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../Aban360.UserPool/Persistence/Migrations/Manual/001_TicketFaq.sql" Link="Sql/001_TicketFaq.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
