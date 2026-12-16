@@ -45,7 +45,8 @@ public sealed class ExistingScenariosTests
         CompilationUnitSyntax Read(string path) => Path.GetFileName(path) == "RequestRegistrationService.cs"
             ? ConsolidationRevision.ReadAt(ConsolidationRevision.LayerMerge, path)
             : Path.GetFileName(path) == "ReadingListService.cs"
-            ? CSharpSyntaxTree.ParseText(File.ReadAllText(Next28Checks.PriorSource(path))
+            ? CSharpSyntaxTree.ParseText(File.ReadAllText(Next28Checks.PriorSource(path.Replace(
+                "Aban360.MeterPool.Application/", "Aban360.MeterPool/Application/", StringComparison.Ordinal)))
                 .Replace("\r\n", "\n", StringComparison.Ordinal)).GetCompilationUnitRoot()
             : ConsolidationRevision.Read(path);
         string Tokens(SyntaxNode node)=>string.Join("|",node.DescendantTokens().Select(t=>t.RawKind+":"+t.Text));
@@ -62,6 +63,21 @@ public sealed class ExistingScenariosTests
         foreach(var group in operations.GroupBy(o=>o.Output))
         {
             var after=Read(group.Key).DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
+            // Block validation and bill generation were added after the original handler merge.
+            Dictionary<string, MethodDeclarationSyntax> readingUpdates = new();
+            if (workflow && after.Identifier.ValueText == "ReadingListService")
+            {
+                readingUpdates = ConsolidationRevision.ReadAt("84186301f8df785db1c460472bcc48eb219d42c0",
+                        "Aban360.MeterPool/Application/Features/Reading/Services/ReadingListService.cs")
+                    .DescendantNodes().OfType<ClassDeclarationSyntax>().Single().Members.OfType<MethodDeclarationSyntax>()
+                    .Where(m => m.Identifier.ValueText is "GenerateZoneValidate" or "GenerateBillAsync" or
+                        "GetMeterReadingDetail" or "GetGenerateBillExecSql")
+                    .ToDictionary(m => m.Identifier.ValueText);
+                Check(readingUpdates.Count == 4, "Missing reviewed reading methods");
+                foreach (MethodDeclarationSyntax addition in readingUpdates.Values.Where(m => m.Identifier.ValueText != "GenerateZoneValidate"))
+                    Check(after.Members.OfType<MethodDeclarationSyntax>().Any(m => Tokens(m) == Tokens(addition)),
+                        "Reading bill generation changed: " + addition.Identifier);
+            }
             foreach(var op in group)
             {
                 var before=Read(fixtures+"OriginalHandlers"+batch+"/"+Path.GetFileName(op.Source)).DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
@@ -74,6 +90,8 @@ public sealed class ExistingScenariosTests
                 foreach(var method in before.Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected=(MethodDeclarationSyntax)rename.Visit(method)!;
+                    if (expected.Identifier.ValueText == "GenerateZoneValidate" && readingUpdates.Count > 0)
+                        expected = readingUpdates["GenerateZoneValidate"];
                     if(workflow&&op.Source.EndsWith("/RequestAfterSaleHandler.cs"))expected=(MethodDeclarationSyntax)new ApprovedAfterSaleAwait().Visit(expected)!;
                     if (workflow && op.Source.EndsWith("/ReaderCartableGetHandler.cs", StringComparison.Ordinal))
                         expected = ApplyReadingCartableChanges(expected);
@@ -116,7 +134,8 @@ public sealed class ExistingScenariosTests
                 Check(!File.Exists(op.Source),"Legacy handler still in production: "+op.Source);
                 if(management||workflow)Check(op.ContractSource is not null&&!File.Exists(op.ContractSource),"Legacy contract still in production: "+op.ContractSource);
             }
-            Check(after.Members.OfType<MethodDeclarationSyntax>().Count()==group.Sum(o=>Read(fixtures+"OriginalHandlers"+batch+"/"+Path.GetFileName(o.Source)).DescendantNodes().OfType<MethodDeclarationSyntax>().Count()),"Extra/unreviewed service method: "+group.Key);
+            int additionalMethods = readingUpdates.Keys.Count(name => name != "GenerateZoneValidate");
+            Check(after.Members.OfType<MethodDeclarationSyntax>().Count()==additionalMethods+group.Sum(o=>Read(fixtures+"OriginalHandlers"+batch+"/"+Path.GetFileName(o.Source)).DescendantNodes().OfType<MethodDeclarationSyntax>().Count()),"Extra/unreviewed service method: "+group.Key);
         }
         // A frozen consumer may predate later approved batches (e.g. Login's token service).
         // Resolve all recorded renames while keeping this batch's selected bodies/counts fixed.
@@ -259,8 +278,9 @@ public sealed class ExistingScenariosTests
                 "ReaderCartableGetHandler.cs" => "7420E642B8447F8F1299D6412FA1442787CCFE1EECC90F4F94762E1B23EF1D72",
                 "MeterReadingListOffLoadHandler.cs" => "FF0010F99B192372270822203C030ABCCB13D55D176B55FA497EEA16461E9C7E",
                 "MeterReadingListFinishHandler.cs" => "142BD92A57E85B78C751D3BD6690FE13AF06B85F3F8BE0F912F227E40E95F369",
-                "GenerateReadingListCreateHandler.cs" => "7A1FC8DF09498C7E902A53D67CC8176130C8514B116CBF3A38BCAA9BA0A03503",
-                "ReadingListService.cs" => "08C133273DEC3E7CC0092BC2738ED4838D83F5812724CC13953EC8BDEA86A400",
+                // 43b901718 switched both recording fixtures to ICommonMemberQueryService.
+                "GenerateReadingListCreateHandler.cs" => "CAB502015AC11961174D359441D377FAA856A5C1336CD5386441630F6A12EA85",
+                "ReadingListService.cs" => "9E4E0266B925C776A592F990D6070871C6EF3051327EF7DC7EB58A8670E94EFD",
                 _ => null
             } : null;
             if (recordingHash is not null)
@@ -286,7 +306,7 @@ public sealed class ExistingScenariosTests
             // These compiled fixtures reflect the reviewed reading DTO and flow changes.
             string? revisedHash = Path.GetFileName(path) switch
             {
-                "GenerateReadingListCreateHandler.cs" => "85A14720B37151C6145C9CFD952CEACEE9B82262D20157F526AEB270CF4CCCEB",
+                "GenerateReadingListCreateHandler.cs" => "E304E445CE6B748130C1DA0431B9973AF37D7BD484F7982B0D9FBBD57CC87D93",
                 "MeterReadingListFinishHandler.cs" => "6EE8773AA5805EBDF4C83D761604562205CE04D45BE8E679AC569EBB8830935D",
                 "MeterReadingListOffLoadHandler.cs" => "BFA6A2A276857034C3CD2AB20D2B87FE0A68AC89FCC7D8BD49595005F7CA8401",
                 "ReaderCartableGetHandler.cs" => "739E2297F703F058CCD0BE5E9480226303BAC859741C03791D51C6F0B7943293",
@@ -398,8 +418,23 @@ public sealed class ExistingScenariosTests
 
     private static MethodDeclarationSyntax ApplyReadingCartableChanges(MethodDeclarationSyntax expected)
     {
+        if (expected.Identifier.ValueText == "GetReaderCartableGetTraverse")
+            return (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration("""
+                private async Task<JsonElement> GetReaderCartableGetTraverse(int zoneId, CancellationToken cancellationToken)
+                {
+                    TraverseDetailDto? traverseInfo = await _traverseService.GetLastAsync(zoneId, cancellationToken);
+                    string traverseString = traverseInfo is not null ? traverseInfo.Definition : "[]";
+                    JToken traverseJson = JToken.Parse(traverseString);
+                    JsonElement result = JsonDocument.Parse(traverseJson.ToString()).RootElement;
+                    return result;
+                }
+                """)!;
         if (expected.Identifier.ValueText == "GetReaderCartableGetResult")
         {
+            InvocationExpressionSyntax traverse = expected.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Single(call => call.Expression.ToString() == "GetReaderCartableGetTraverse");
+            expected = expected.ReplaceNode(traverse, SyntaxFactory.ParseExpression(
+                "await GetReaderCartableGetTraverse(trackingInfo?.FirstOrDefault()?.ZoneId ?? 0, cancellationToken)"));
             ObjectCreationExpressionSyntax detail = expected.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
                 .Single(node => node.Type.ToString() == "DetailDataOutputDto");
             SeparatedSyntaxList<ExpressionSyntax> assignments = detail.Initializer!.Expressions;

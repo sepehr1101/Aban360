@@ -1,4 +1,5 @@
 ﻿using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
+using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Constants.Literals;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
@@ -22,6 +23,53 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
 
             _transaction = transaction;
             _transaction.NotNull(nameof(transaction));
+        }
+
+        public async Task FinalizeRequestAsync(string dbName, TrackingOutputDto tracking, MoshtrakOutputDto request)
+        {
+            string sql = $"""
+                INSERT INTO [{dbName}].dbo.karten75
+                    (town, radif, eshtrak, par_no, serial, [date], mohlat, cod_takh, pard, takhfif,
+                     pard_n, pard_g, jam_ha, [type], noe_bed, ser, enshab, siphon, cod_enshab, sabt,
+                     kol_hasene, total, pish_gest, JGEST_FA, pish_fa, drsd_gest, tedad_gest, ghest,
+                     date_bank, date_sabt, [operator], tedad_mas, tedad_tej, tedad_vahd, cat_cod, ICT_CO, barge)
+                SELECT town, @CustomerNumber, COALESCE(NULLIF(@ReadingNumber, ''), eshtrak), par_no, serial, [date], mohlat, cod_takh, pard, takhfif,
+                     pard_n, pard_g, jam_ha, [type], noe_bed, ser, enshab, siphon, cod_enshab, sabt,
+                     kol_hasene, total, pish_gest, JGEST_FA, pish_fa, drsd_gest, tedad_gest, ghest,
+                     date_bank, date_sabt, [operator], tedad_mas, tedad_tej, tedad_vahd, cat_cod, ICT_CO, barge
+                FROM [{dbName}].dbo.kart WITH (UPDLOCK, HOLDLOCK)
+                WHERE town = @ZoneId AND par_no = @StringTrackNumber;
+
+                DECLARE @Rows int = @@ROWCOUNT;
+                IF @Rows = 0 RETURN;
+
+                INSERT INTO CustomerWarehouse.dbo.RequestBillDetails
+                    (TrackNumber, ZoneId, CustomerNumber, TypeId, ItemId, ItemTitle, Amount, BillId,
+                     DomesticCount, CommercialCount, OtherCount, ContractualCapacity, OffAmount, OffTitle,
+                     FinalAmount, RegisterDate, ZoneTitle, TypeCode, UsageId, UsageTitle, PayId)
+                SELECT k.par_no, k.town, @CustomerNumber, m.Title, k.noe_bed, i.C1, k.pard, @BillId,
+                       k.tedad_mas, k.tedad_tej, k.tedad_vahd, @ContractualCapacity, k.takhfif, ISNULL(d.C1, N''),
+                       k.total, k.[date], @ZoneTitle, m.RequestBillDetailsId, k.cod_enshab, u.C1,
+                       (SELECT g.sh_pard1 FROM [{dbName}].dbo.ghest g
+                        WHERE g.town = @ZoneId AND g.par_no = @StringTrackNumber AND g.no_gest = 0)
+                FROM [{dbName}].dbo.kart k
+                LEFT JOIN Db70.dbo.ModifyType m ON m.Karten75Id = k.[type]
+                LEFT JOIN Db70.dbo.T100 i ON i.C0 = k.noe_bed
+                LEFT JOIN Db70.dbo.T15 d ON d.C0 = k.cod_takh
+                LEFT JOIN Db70.dbo.T41 u ON u.C0 = k.cod_enshab
+                WHERE k.town = @ZoneId AND k.par_no = @StringTrackNumber;
+
+                IF @@ROWCOUNT <> @Rows THROW 51001, 'Request bill detail count mismatch.', 1;
+
+                DELETE FROM [{dbName}].dbo.kart
+                WHERE town = @ZoneId AND par_no = @StringTrackNumber;
+                IF @@ROWCOUNT <> @Rows THROW 51002, 'Request kart count mismatch.', 1;
+                """;
+            await _connection.ExecuteAsync(sql, new
+            {
+                request.ZoneId, request.CustomerNumber, request.ReadingNumber, request.ContractualCapacity,
+                tracking.StringTrackNumber, tracking.BillId, tracking.ZoneTitle
+            }, _transaction);
         }
 
         public async Task Insert(KartInsertDto inputDto, bool isKarten75, string dbName)

@@ -29,6 +29,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
         public async Task Insert(KasrHaDto input, string dbName)
         {
             string query = GetCreateQuery(dbName);
+            input.Masraf = Math.Round(input.Masraf, 0);
             await _connection.ExecuteAsync(query, input, _transaction);
         }
         public async Task Insert(ICollection<KasrHaDto> input,string dbName)

@@ -72,12 +72,9 @@ internal static class Next28Checks
                 foreach (var method in original.Members.OfType<MethodDeclarationSyntax>())
                 {
                     var expected = (MethodDeclarationSyntax)rename.Visit(method)!;
-                    if (op.Name == "RequestCofirmeHandler" && method.Identifier.ValueText == "Validate")
+                    if (op.Name == "RequestCofirmeHandler")
                     {
-                        expected = (MethodDeclarationSyntax)new Rename(new Dictionary<string, string>
-                        {
-                            ["_requestConfirmStatusId"] = "_amountConfirmedStatusId"
-                        }).Visit(expected)!;
+                        expected = ExpectedConfirmation(expected, method.Identifier.ValueText);
                     }
                     if (op.Name == "CalculationRequestDisplayHandler" && method.Identifier.ValueText == "Handle")
                     {
@@ -140,6 +137,20 @@ internal static class Next28Checks
                 else Check(!File.Exists(CompactChecks.CurrentSource(op.Source)) &&
                     !File.Exists(CompactChecks.CurrentSource(op.ContractSource)), "Legacy production declaration remains: " + op.Name);
             }
+            if (service.Identifier.ValueText == "RequestFinalizationService")
+            {
+                foreach (string helper in new[] { "TrySendEquipmentPurchaseSmsAsync", "BuildEquipmentPurchaseLinkAsync", "GetPackId" })
+                {
+                    MethodDeclarationSyntax method = service.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == helper);
+                    Check(method.Modifiers.Any(SyntaxKind.PrivateKeyword), "Unexpected public confirmation helper: " + helper);
+                    expectedMethods++;
+                }
+                MethodDeclarationSyntax sms = service.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == "TrySendEquipmentPurchaseSmsAsync");
+                Check(sms.DescendantNodes().OfType<VariableDeclaratorSyntax>().Any(v => v.Identifier.ValueText == "mobile" &&
+                    v.Initializer?.Value.ToString() == "moshtrakInfo.NotificationMobile"), "Equipment SMS recipient changed");
+                Check(sms.DescendantNodes().OfType<InvocationExpressionSyntax>().Single(i => i.Expression.ToString() == "_smsOldHandler.Send")
+                    .ArgumentList.Arguments.First().ToString() == "mobile", "Equipment SMS must use the notification mobile");
+            }
             Check(service.Members.OfType<MethodDeclarationSyntax>().Count() == expectedMethods, "Unexpected service methods: " + group.Key);
             var contract = Read(group.Key).DescendantNodes().OfType<InterfaceDeclarationSyntax>().Single();
             Check(contract.Members.Count == service.Members.OfType<MethodDeclarationSyntax>().Count(m => m.Modifiers.Any(SyntaxKind.PublicKeyword)), "Contract count mismatch: " + group.Key);
@@ -190,6 +201,26 @@ internal static class Next28Checks
                         ["_c8_connectState"] = "_connectState",
                     }).Visit(expected)!;
                 if (cls.Identifier.ValueText == "CalculationRequestController") expected = ConsolidateWorkflow((ClassDeclarationSyntax)expected);
+                if (cls.Identifier.ValueText == "GenerateBillController")
+                {
+                    MethodDeclarationSyntax now = expected.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                        .Single(method => method.Identifier.ValueText == "GetInstantly");
+                    TryStatementSyntax attempt = now.Body!.Statements.OfType<TryStatementSyntax>().Single();
+                    TryStatementSyntax guards = (TryStatementSyntax)SyntaxFactory.ParseStatement("""
+                        try { }
+                        catch (BillIssuanceDisabledException) { throw; }
+                        catch (IdempotentOperationInProgressException exception)
+                        {
+                            return Conflict(new ApiResponseEnvelope<NowGenerateBillOutputDto>(
+                                StatusCodes.Status409Conflict, null, errors: [new ApiError(exception.Message, StatusCodes.Status409Conflict)]));
+                        }
+                        """);
+                    AttributeListSyntax conflict = SyntaxFactory.ParseMemberDeclaration(
+                        "[ProducesResponseType(typeof(ApiResponseEnvelope<NowGenerateBillOutputDto>), StatusCodes.Status409Conflict)] void Action() {}")!.AttributeLists.Single();
+                    expected = expected.ReplaceNode(now, now.ReplaceNode(attempt,
+                        attempt.WithCatches(attempt.Catches.InsertRange(0, guards.Catches)))
+                        .WithAttributeLists(now.AttributeLists.Insert(3, conflict)));
+                }
                 if (cls.Identifier.ValueText == "MeterFlowService")
                 {
                     AssignmentExpressionSyntax season = expected.DescendantNodes().OfType<AssignmentExpressionSyntax>()
@@ -206,6 +237,20 @@ internal static class Next28Checks
                             .Single(method => method.Identifier.ValueText == reviewed.Identifier.ValueText)),
                         (method, _) => method.WithBody(reviewedBodies.Single(reviewed =>
                             reviewed.Identifier.ValueText == method.Identifier.ValueText).Body));
+                    ClassDeclarationSyntax flow = (ClassDeclarationSyntax)expected;
+                    ConstructorDeclarationSyntax ctor = flow.Members.OfType<ConstructorDeclarationSyntax>().Single();
+                    ConstructorDeclarationSyntax configured = ctor.AddParameterListParameters(
+                        SyntaxFactory.Parameter(SyntaxFactory.Identifier("billIssuanceSettings"))
+                            .WithType(SyntaxFactory.IdentifierName("IBillIssuanceSettingsService")))
+                        .WithBody(ctor.Body!.WithStatements(ctor.Body.Statements.Insert(0,
+                            SyntaxFactory.ParseStatement("_billIssuanceSettings = billIssuanceSettings;"))));
+                    flow = flow.WithMembers(flow.Members.Replace(ctor, configured).Insert(flow.Members.IndexOf(ctor),
+                        SyntaxFactory.ParseMemberDeclaration("private readonly IBillIssuanceSettingsService _billIssuanceSettings;")!));
+                    MethodDeclarationSyntax confirm = flow.Members.OfType<MethodDeclarationSyntax>()
+                        .Single(m => m.Identifier.ValueText == "CalculationConfirmationAsync");
+                    expected = flow.ReplaceNode(confirm, confirm.WithBody(confirm.Body!.WithStatements(
+                        confirm.Body.Statements.Insert(0, SyntaxFactory.ParseStatement(
+                            "await _billIssuanceSettings.EnsureEnabledAsync(isBatch: true, cancellationToken);")))));
                 }
                 expected = ApplyReviewedPostOnlyActions((ClassDeclarationSyntax)expected);
                 var current = actual.DescendantNodes().OfType<ClassDeclarationSyntax>().Single(c => c.Identifier.ValueText == cls.Identifier.ValueText);
@@ -270,6 +315,38 @@ internal static class Next28Checks
     }
     internal sealed record Operation(int Number, string Name, string Source, string Contract, string ContractSource, string Output, string Service, string Namespace, Dictionary<string, string> Names);
     sealed record Consumer(string Path, string Baseline);
+    private static MethodDeclarationSyntax ExpectedConfirmation(MethodDeclarationSyntax method, string originalName)
+    {
+        // Keep the full token comparison, including the transfer inside the transaction and SMS after it.
+        string source = method.ToString();
+        string expected = originalName switch
+        {
+            "Handle" => source.Replace("inputDto.TrackNumber, moshtrakInfo.ZoneId, isSale);", """
+                trackingInfo, moshtrakInfo, isSale);
+                if (isSale && moshtrakInfo.HasBroker)
+                {
+                    await TrySendEquipmentPurchaseSmsAsync(trackingInfo, moshtrakInfo);
+                }
+                """),
+            "ExecSql" => source
+                .Replace("int trackNumber, int zoneId, bool isSale", "TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo, bool isSale")
+                .Replace("string dbName = GetDbName(zoneId);", """
+                    int trackNumber = trackingInsertDto.TrackNumber;
+                    int zoneId = moshtrakInfo.ZoneId;
+                    string dbName = GetDbName(zoneId);
+                    """)
+                .Replace("await opLogCommandService.Insert(opLogText, appUser);", """
+                    KartCommandService kartCommandService = new(connection, transaction);
+                    await kartCommandService.FinalizeRequestAsync(dbName, trackingInfo, moshtrakInfo);
+                    await opLogCommandService.Insert(opLogText, appUser);
+                    """),
+            "Validate" => source.Replace("_requestConfirmStatusId", "_amountConfirmedStatusId")
+                .Replace("ExceptionLiterals.InvalidStatusId", "\"پرونده در وضعیت «تأیید مبلغ شده» نیست. جزئیات را در بخش پیگیری درخواست مشاهده نمایید.\""),
+            _ => source
+        };
+        return expected == source ? method : (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(expected)!;
+    }
+
     sealed class Rename(Dictionary<string, string> names) : CSharpSyntaxRewriter
     {
         public override SyntaxNode? VisitMemberAccessExpression(MemberAccessExpressionSyntax node) => node.Expression is ThisExpressionSyntax ? base.VisitMemberAccessExpression(node) : node.WithExpression((ExpressionSyntax)Visit(node.Expression)!).WithName(node.Name);
