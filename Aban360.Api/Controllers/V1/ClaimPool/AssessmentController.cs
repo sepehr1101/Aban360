@@ -19,7 +19,6 @@ using Microsoft.AspNetCore.Authorization;
 using Newtonsoft.Json.Linq;
 using Aban360.Api.Cronjobs;
 using Aban360.ReportPool.Domain.Base;
-using Aban360.Api.Filters;
 using IAssessmentLookupsService = global::Aban360.ClaimPool.Application.Features.Request.Services.IAssessmentLookupsService;
 using IAssessmentApkService = global::Aban360.ClaimPool.Application.Features.AssessmentApk.Services.IAssessmentApkService;
 

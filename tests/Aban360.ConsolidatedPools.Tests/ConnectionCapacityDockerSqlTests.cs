@@ -28,9 +28,10 @@ internal static class ConnectionCapacityDockerSqlTests
             CREATE TABLE [Db70].dbo.UsageGroup3 (Group2Id int, UsageId int);
             INSERT INTO [Db70].dbo.T46 VALUES (1, N'Region');
             INSERT INTO [Db70].dbo.T51 VALUES (101, 1, N'North', '01'), (102, 1, N'South', '02');
+            INSERT INTO [Db70].dbo.T51 VALUES (140101, 1, N'Rural North', '03'), (140102, 1, N'Rural South', '04');
             INSERT INTO [Db70].dbo.Village VALUES
-                (101, 1, N'Village A', '011'), (101, 2, N'Village B', '012'),
-                (102, 1, N'Village C', '021'), (102, 2, N'Village D', '022');
+                (140101, 1, N'Village A', '031'), (140101, 2, N'Village B', '032'),
+                (140102, 1, N'Village C', '041'), (140102, 2, N'Village D', '042');
             INSERT INTO [Db70].dbo.UsageGroup2 VALUES (1, 1, N'Domestic'), (2, 1, N'Commercial');
             INSERT INTO [Db70].dbo.UsageGroup3 VALUES (1, 1), (2, 2);
             CREATE TABLE [CustomerWarehouse].dbo.Clients (
@@ -54,7 +55,7 @@ internal static class ConnectionCapacityDockerSqlTests
                 PhysicalWaterInstallDateJalali, PhysicalSewageInstallDateJalali,
                 WaterInstallDate, SewageInstallDate, DeletionStateId, WaterDiameterId
             )
-            SELECT ZoneId, CustomerNumber, SnapshotDate, LocalId, '100', UsageId,
+            SELECT ZoneId + ZoneOffset, CustomerNumber, SnapshotDate, LocalId, '100', UsageId,
                 CASE WHEN UsageId=1 THEN N'Domestic' ELSE N'Commercial' END,
                 CASE WHEN ZoneId=101 THEN N'North' ELSE N'South' END,
                 VillageId, 1, 0, 0, Capacity, RequestDate, RequestDate,
@@ -68,7 +69,8 @@ internal static class ConnectionCapacityDockerSqlTests
                 (102, 5, '1405/01/09', 6, 1, 1, 11,         '1405/01/01', '0000/00/00', 0),
                 (101, 6, '1405/01/10', 7, 1, 1, 100,        '1405/01/01', '1405/01/04', 1),
                 (101, 7, '1405/02/01', 8, 1, 1, 100,        '1405/01/01', '1405/01/04', 0)
-            ) AS v(ZoneId, CustomerNumber, SnapshotDate, LocalId, UsageId, VillageId, Capacity, RequestDate, InstallDate, Deleted);
+            ) AS v(ZoneId, CustomerNumber, SnapshotDate, LocalId, UsageId, VillageId, Capacity, RequestDate, InstallDate, Deleted)
+            CROSS JOIN (VALUES (0), (140000)) AS area(ZoneOffset);
             """, connection))
         {
             await seed.ExecuteNonQueryAsync();
@@ -119,7 +121,7 @@ internal static class ConnectionCapacityDockerSqlTests
         Check(await sp.GetRequiredService<ISewageWaterRequestSummaryByZoneAndUsageHandler>().Handle(request, ct), Requested, 4);
         Check(await sp.GetRequiredService<ISewageWaterRequestSummaryByZoneGroupingHandler>().HandleFlat(request, ct), Requested, 2, grouped: true);
         Check(await sp.GetRequiredService<ISewageWaterRequestSummaryByZoneWithStringCodeHandler>().Handle(code, ct), Requested, 2);
-        Check(await sp.GetRequiredService<ISewageWaterRequestSummaryByZoneWithStringCodeHandler>().Handle(code with { IsZone = false }, ct), Requested, 4);
+        Check(await sp.GetRequiredService<ISewageWaterRequestSummaryByZoneWithStringCodeHandler>().Handle(code with { IsZone = false, ZoneIds = [140101, 140102] }, ct), Requested, 4);
 
         Check(await sp.GetRequiredService<ISewageWaterInstallationDetailHandler>().Handle(install, ct), Installed, 3);
         Check(await sp.GetRequiredService<ISewageWaterInstallationSummaryHandler>().Handle(install, ct), Installed, 2);

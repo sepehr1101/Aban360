@@ -495,5 +495,4 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
 						radif = @customerNumber ";
         }
     }
-
 }
