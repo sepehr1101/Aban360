@@ -540,7 +540,8 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
 
     private async Task<int> SetBillIdGetCustomerNumber(int zoneId)
     {
-        int customerNumber = await _variabService.GetAndRenewRadif(zoneId);
+        string dbName = GetDbName(zoneId);
+        int customerNumber = await _variabService.GetAndRenewRadif(zoneId > 140000 ? 140000 : zoneId, dbName);
         int[] differentZoneIds =
         {
             131301,
@@ -555,8 +556,11 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
             int rightUnit = new Random().Next(0, 10);
             return int.Parse($"{leftUnit}{customerNumber}{rightUnit}");
         }
-
-        return customerNumber;
+        else
+        {
+            int rightUnit = new Random().Next(0, 10);
+            return int.Parse($"{customerNumber}{rightUnit}");
+        }
     }
 
     private string GetPackId(int meterDiameterId, int counterType)
