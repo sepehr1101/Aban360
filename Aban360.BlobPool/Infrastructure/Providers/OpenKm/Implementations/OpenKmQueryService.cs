@@ -6,6 +6,7 @@ using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
 using HttpClientToCurl;
 using Microsoft.Extensions.Options;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
@@ -73,33 +74,79 @@ namespace Aban260.BlobPool.Infrastructure.Features.DmsServices.Implementations
         }
         private async Task<FileListResponse> GetChildren(string fldId, bool isDiscount)
         {
-            var authHeader = await GetAuthenticationHeaderAsync();
+            AuthenticationHeaderValue authHeader = await GetArchiveReadAuthenticationHeaderAsync();
 
             // Only append the relative path/query; BaseAddress comes from DI
-            var requestUrl = $"{_options.GetFilesListEndpoint}?fldId={Uri.EscapeDataString(fldId)}";
+            string requestUrl = $"{_options.GetFilesListEndpoint}?fldId={Uri.EscapeDataString(fldId)}";
 
-            using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+            using HttpRequestMessage request = new(HttpMethod.Get, requestUrl);
             request.Headers.Authorization = authHeader;
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(applicationJson));
             request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
-            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-            if (response.StatusCode != System.Net.HttpStatusCode.OK)
+            using HttpResponseMessage response = await SendArchiveReadAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            if (response.StatusCode != HttpStatusCode.OK)
             {
-                throw new InvalidBillIdException(isDiscount ? ExceptionLiterals.InvalidDiscountFileName : ExceptionLiterals.DmsInfoNotFound);
+                string errorBody = await OpenKmReadErrors.TryReadBodyAsync(response.Content);
+                throw new InvalidBillIdException(OpenKmReadErrors.GetMessage(response.StatusCode, errorBody, isDiscount));
             }
             string stringContent = await response.Content.ReadAsStringAsync();
             try
-            {                
+            {
                 return JsonSerializer.Deserialize<FileListResponse>(stringContent, _jsonOptions);
             }
-            catch (Exception e)
-            {                
-                FileListResponseSingle document = JsonSerializer.Deserialize<FileListResponseSingle>(stringContent, _jsonOptions);
-                FileListResponse documents = new FileListResponse()
+            catch (Exception)
+            {
+                // Preserve the original single-document fallback.
+                try
                 {
-                    Documents = [document.Document]
-                };
-                return documents;
+                    FileListResponseSingle document = JsonSerializer.Deserialize<FileListResponseSingle>(stringContent, _jsonOptions);
+                    return new FileListResponse { Documents = [document.Document] };
+                }
+                catch (JsonException)
+                {
+                    // Only translate the error after both original deserializations fail.
+                    throw new JsonException(OpenKmReadErrors.GetMessage(response.StatusCode, stringContent, isDiscount));
+                }
+            }
+        }
+
+        private async Task<AuthenticationHeaderValue> GetArchiveReadAuthenticationHeaderAsync()
+        {
+            try
+            {
+                return await GetAuthenticationHeaderAsync();
+            }
+            catch (TaskCanceledException exception) when (exception.InnerException is TimeoutException)
+            {
+                throw new TaskCanceledException("مهلت احراز هویت سرویس بایگانی الکترونیک به پایان رسید.", null, exception.CancellationToken);
+            }
+            catch (HttpRequestException exception)
+            {
+                throw new HttpRequestException(exception.HttpRequestError, "احراز هویت سرویس بایگانی الکترونیک ناموفق بود.", null, exception.StatusCode);
+            }
+            catch (JsonException)
+            {
+                throw new JsonException("پاسخ احراز هویت سرویس بایگانی الکترونیک معتبر نیست.");
+            }
+            catch (InvalidOperationException exception) when (exception.GetType() == typeof(InvalidOperationException))
+            {
+                throw new InvalidOperationException("احراز هویت سرویس بایگانی الکترونیک ناموفق بود.");
+            }
+        }
+
+        private async Task<HttpResponseMessage> SendArchiveReadAsync(HttpRequestMessage request, HttpCompletionOption completionOption)
+        {
+            try
+            {
+                return await _httpClient.SendAsync(request, completionOption);
+            }
+            catch (TaskCanceledException exception) when (exception.InnerException is TimeoutException)
+            {
+                throw new TaskCanceledException("مهلت دریافت پاسخ از سرویس بایگانی الکترونیک به پایان رسید.", null, exception.CancellationToken);
+            }
+            catch (HttpRequestException exception)
+            {
+                throw new HttpRequestException(exception.HttpRequestError, "ارتباط با سرویس بایگانی الکترونیک برقرار نشد.", null, exception.StatusCode);
             }
         }
 
@@ -237,18 +284,19 @@ namespace Aban260.BlobPool.Infrastructure.Features.DmsServices.Implementations
 
         //Commands
         public async Task<bool> CheckFolderExists(string fldId)
-        {            
-            AuthenticationHeaderValue authHeader = await GetAuthenticationHeaderAsync();
+        {
+            AuthenticationHeaderValue authHeader = await GetArchiveReadAuthenticationHeaderAsync();
             string requestUrl = $"{_options.BaseUrl}{_options.PathExistsEndpoint}?fldId={HttpUtility.UrlEncode(_options.BaseDirectoryPath)}{fldId}";
-            using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+            using HttpRequestMessage request = new(HttpMethod.Get, requestUrl);
             request.Headers.Authorization = authHeader;
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(plainText));
-            var response = await _httpClient.SendAsync(request);
-            if(await response.Content.ReadAsStringAsync()== "PathNotFoundException: Invalid path")
-            {
+            using HttpResponseMessage response = await SendArchiveReadAsync(request, HttpCompletionOption.ResponseContentRead);
+            string body = await response.Content.ReadAsStringAsync();
+            // Keep the original exact sentinel and success predicate: this result can trigger folder creation.
+            if (body == "PathNotFoundException: Invalid path")
                 return false;
-            }
-            response.EnsureSuccessStatusCode();
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException(OpenKmReadErrors.GetMessage(response.StatusCode, body), null, response.StatusCode);
             return true;
         }
         public async Task<AddFileDto> AddFile(string path, StreamContent content, string fileName)

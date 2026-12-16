@@ -18,7 +18,7 @@ try {
     $regressionArguments = @()
     if ($All80) { $regressionArguments += '--all80' }
     elseif ($All50) { $regressionArguments += '--all50' }
-    dotnet tests/Aban360.PersistenceMerge20.RegressionTests/bin/Debug/net10.0/Aban360.PersistenceMerge20.RegressionTests.dll @regressionArguments
+    dotnet tests/Aban360.PersistenceMerge20.RegressionTests/bin/Debug/net8.0/Aban360.PersistenceMerge20.RegressionTests.dll @regressionArguments
     if ($LASTEXITCODE -ne 0) { throw 'Persistence regression checks failed.' }
 }
 finally {

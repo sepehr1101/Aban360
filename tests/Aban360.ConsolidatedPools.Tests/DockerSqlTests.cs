@@ -150,6 +150,8 @@ internal static class DockerSqlTests
         await PreviousReadingDockerSqlTests.RunAsync(database);
         await ConnectionCapacityDockerSqlTests.RunAsync(database);
         await ClaimPoolDockerSqlTests.RunAsync(database);
+        await RequestKartDockerSqlTests.RunAsync(database);
+        Console.WriteLine("PASS: request kart transfer, warehouse details, retry, isolation and rollback.");
         await MeterReadingDiscountDockerSqlTests.RunAsync(database);
         await BillIssuanceSettingsDockerSqlTests.RunAsync(database);
         await RunSqlScriptAsync(database, Path.Combine(AppContext.BaseDirectory, "Atlas", "001_NowGenerateBillRequest.sql"));

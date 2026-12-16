@@ -71,6 +71,19 @@ public sealed class ExistingScenariosTests
                 var name = oldType.Split('.').Last();
                 var source = File.ReadAllText(Path.Combine(testDirectory, "Baseline", name + ".cs.txt"));
                 var syntax = CSharpSyntaxTree.ParseText(source).GetRoot();
+                // PR 976 extended the query contract after consolidation. Keep the original snapshot intact.
+                if (query && item.Name == "EquipmentBrokerZone")
+                {
+                    ClassDeclarationSyntax broker = syntax.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
+                    MemberDeclarationSyntax lookup = SyntaxFactory.ParseMemberDeclaration("""
+                        public async Task<EquipmentBrokerZone?> GetByZoneId(int id)
+                        {
+                            return await _equipmentBrokerZone.Where(e => e.ZoneId == id)
+                                .Include(e => e.EquipmentBroker).FirstOrDefaultAsync();
+                        }
+                        """)!;
+                    syntax = syntax.ReplaceNode(broker, broker.AddMembers(lookup));
+                }
                 var original = syntax.DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
                 baselineTrees.Add(CSharpSyntaxTree.Create((CSharpSyntaxNode)new FrozenNamespace().Visit(syntax)!));
                 foreach (var method in original.Members.OfType<MethodDeclarationSyntax>())
@@ -190,6 +203,8 @@ public sealed class ExistingScenariosTests
             for (var i = 1; i <= seedCount; i++)
             {
                 var entity = Entity(metadata, i, 0);
+                if (entityType.Name == "EquipmentBrokerZone" && method.Name == "GetByZoneId")
+                    entityType.GetProperty("ZoneId")!.SetValue(entity, i == 2 ? 1 : i + 10);
                 if (entityType.Name == "RequestWaterMeter") entityType.GetProperty("BillId")!.SetValue(entity, i == 1 ? "match" : "other-" + i);
                 if (entityType.Name == "WaterMeter")
                 {
