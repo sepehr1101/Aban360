@@ -21,6 +21,9 @@
         public string WaterReplacementDate { get; set; } = default!;
         public string WaterReplacementNumber { get; set; } = default!;
         public int ZoneId { get; set; }
+        public string ZoneTitle { get; set; }
+        public int RegionId { get; set; }
+        public string RegionTitle { get; set; }
         public long Remained { get; set; }
         public string BranchTypeTitle { get; set; }
         public string DeletionStateTitle { get; set; }

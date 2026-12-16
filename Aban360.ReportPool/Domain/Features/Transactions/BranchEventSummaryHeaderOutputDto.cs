@@ -8,7 +8,9 @@ namespace Aban360.ReportPool.Domain.Features.Transactions
         public string FirstName { get; set; }
         public string Surname { get; set; }
         public string ZoneTitle { get; set; }
+        public string ZoneId { get; set; }
         public string RegionTitle { get; set; }
+        public int RegionId{ get; set; }
         public string BillId { get; set; }
         public string ReadingNumber { get; set; }
 

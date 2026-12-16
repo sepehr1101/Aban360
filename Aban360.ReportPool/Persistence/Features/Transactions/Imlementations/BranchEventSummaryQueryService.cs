@@ -92,7 +92,10 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
                     	TRIM(c.FirstName) AS FirstName ,
                     	TRIM(c.SureName) AS Surname,
                     	TRIM(c.FirstName) + ' ' + TRIM(c.SureName) AS FullName,
-                    	c.ZoneTitle ,
+                    	c.ZoneId AS ZoneId,
+						c.ZoneTitle,
+						t46.C0 RegionId,
+						t46.C2 RegionTitle,
                     	c.BillId,
                     	TRIM(c.ReadingNumber) ReadingNumber,
                     
@@ -108,6 +111,10 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
 						c.DeletionStateTitle DeletionStateTitle,
 						c.BranchType BranchTypeTitle
                     From [CustomerWarehouse].dbo.Clients c
+					Join [Db70].dbo.T51 t51
+						ON c.ZoneId=t51.C0
+					Join [Db70].dbo.T46 t46
+						ON t51.C1=t46.C0
                     Where 
                     	c.ToDayJalali IS NULL AND
                     	c.BillId=@billId";
