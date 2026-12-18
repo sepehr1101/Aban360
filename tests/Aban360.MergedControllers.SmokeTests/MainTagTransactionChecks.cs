@@ -97,6 +97,7 @@ sealed class SqlRecording
     public readonly List<string> Events = [];
     public Action<string>? Observer;
     public Func<string, int>? AffectedRows;
+    public Func<string, DataTable>? ReaderRows;
     public Func<string, Dictionary<string, object>, bool, Task<int?>>? ExecuteSql;
     public void Record(string value) { Events.Add(value); Observer?.Invoke(value); }
     public readonly List<(string Sql, Dictionary<string, object> Parameters, bool SameTransaction)> Commands = [];
@@ -170,6 +171,7 @@ sealed class RecordingCommand(SqlRecording state, DbConnection connection) : DbC
     protected override async Task<DbDataReader> ExecuteDbDataReaderAsync(CommandBehavior behavior, CancellationToken cancellationToken)
     {
         await state.Execute(this);
+        if (state.ReaderRows is not null) return state.ReaderRows(CommandText).CreateDataReader();
         var table = new DataTable();
         table.Columns.Add("Id", typeof(int));
         table.Rows.Add(17);
