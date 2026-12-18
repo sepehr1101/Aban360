@@ -77,30 +77,44 @@ public sealed class ExistingScenariosTests
             Check(sql.Contains("AND UserId = @UserId") == userFilter
                 && sql.Contains("AND RouteTemplate = @RouteTemplate") == routeFilter,
                 "Optional report filters remain parameterized and apply only when supplied");
-            var needsUser = kind != HttpRequestReportKind.Summary || userFilter;
-            var needsRoute = kind is HttpRequestReportKind.Routes or HttpRequestReportKind.Requests || routeFilter;
-            Check(sql.Contains("@key=\"UserId\"") == needsUser
-                && sql.Contains("@key=\"RouteTemplate\"") == needsRoute,
-                "Report extracts all grouping/filter fields without unrelated XML fields");
-            Check(sql.Contains("@key=\"TraceId\"") == (kind == HttpRequestReportKind.Requests),
-                "Trace IDs are extracted only for individual requests");
+            bool routeGroup = kind is HttpRequestReportKind.Routes or HttpRequestReportKind.SlowRoutes or HttpRequestReportKind.ErrorRates;
+            Check(sql.Contains("FROM [Aban360].dbo.HttpRequestMetrics") && !sql.Contains("@key=\"UserId\"")
+                && !sql.Contains("@key=\"RouteTemplate\""), "Ranking uses typed metric columns, not XML");
+            Check(sql.Contains("@key=\"MetricCorrelationId\"") == (kind != HttpRequestReportKind.Summary),
+                "Only paged error links require legacy log XML");
             Check(sql.Contains("TimeStamp >= @from AND TimeStamp < @to")
                 && sql.Contains("COUNT_BIG(*) OVER() TotalGroups")
                 && sql.Contains("OFFSET @offset ROWS FETCH NEXT @PageSize ROWS ONLY"),
                 "Date bounds, full result count and pagination are preserved");
             Check(sql.Contains("u.DisplayName") == (kind != HttpRequestReportKind.Summary)
-                && sql.Contains("LEFT JOIN Filtered error ON error.Id = r.ErrorId") == (kind != HttpRequestReportKind.Summary),
+                && sql.Contains("error ON error.Id = r.ErrorMetricId") == (kind != HttpRequestReportKind.Summary),
                 "Non-summary reports enrich existing rows with their error and display name without dropping anonymous requests");
             if (kind != HttpRequestReportKind.Summary)
             {
-                Check(sql.Contains("CASE WHEN StatusCode BETWEEN 400 AND 599 THEN Id END")
-                    && sql.Contains("error.UserId ErrorUserId"),
+                Check(sql.Contains("legacy.ErrorId") && sql.Contains("END ErrorUserId")
+                    && sql.Contains("= error.CorrelationId"),
                     "Only IDs accepted by the error-detail API are exposed with their matching error user");
-                var displayUser = kind == HttpRequestReportKind.Routes ? "error.UserId" : "r.UserId";
-                Check(sql.Contains($"u.Id = TRY_CONVERT(uniqueidentifier, {displayUser})"),
+                string displayUser = routeGroup ? "error.UserId" : "TRY_CONVERT(uniqueidentifier, r.UserId)";
+                Check(sql.Contains($"u.Id = {displayUser}"),
                     "Route display name belongs to the representative error; user and request names belong to the row's user");
             }
         }
+        string usersSql = HttpRequestReportQueryService.BuildSql(HttpRequestReportKind.TopUsers, false, false);
+        Check(usersSql.Contains("GROUP BY UserId") && usersSql.Contains("ORDER BY r.RequestCount DESC, r.UserId")
+            && usersSql.Contains("AND UserId IS NOT NULL"), "Top users count authenticated identities and sort before pagination");
+        string slowSql = HttpRequestReportQueryService.BuildSql(HttpRequestReportKind.SlowRoutes, false, false);
+        Check(slowSql.Contains("GROUP BY RequestMethod, RouteTemplate") && slowSql.Contains("ORDER BY r.AverageMilliseconds DESC")
+            && slowSql.Contains("AND StatusCode <> 499"), "Slow routes rank average elapsed for completed requests");
+        string errorSql = HttpRequestReportQueryService.BuildSql(HttpRequestReportKind.ErrorRates, false, false);
+        Check(errorSql.Contains("HAVING SUM") && errorSql.Contains("NULLIF(r.RequestCount - r.CancelledRequestCount, 0) DESC")
+            && errorSql.Contains("AND RouteTemplate <> '<unmatched>'"), "Error-rate ranking uses completed requests and excludes unmatched routes");
+        HttpRequestReportOutput metrics = new() { RequestCount = 10, ClientErrorCount = 2, ServerErrorCount = 1,
+            CancelledRequestCount = 2, AverageMilliseconds = 2450 };
+        Check(metrics.CompletedRequestCount == 8 && metrics.ErrorCount == 3 && metrics.ErrorRatePercent == 37.5
+            && metrics.ServerErrorRatePercent == 12.5 && metrics.AverageSeconds == 2.45,
+            "Dashboard rates distinguish client, server and cancellation; milliseconds convert to seconds");
+        Check(new HttpRequestReportOutput().ErrorRatePercent == 0 && new HttpRequestReportOutput { RequestCount = 2,
+            CancelledRequestCount = 2 }.ServerErrorRatePercent == 0, "Empty/cancelled-only reports have finite zero rates");
         var query = new CaptureQuery();
         var handler = new LoggingGetyDateTimeHandler(query);
         LoggingInputByStringDto Valid() => new()

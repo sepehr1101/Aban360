@@ -40,6 +40,13 @@ public sealed class ExistingScenariosTests
         Assert(query.Input == filtered && query.Kind == HttpRequestReportKind.Requests && query.Token == source.Token);
         await handler.HttpRequestReportAsync(filtered, HttpRequestReportKind.Summary, default);
         Assert(query.Input!.Page == 1 && query.Input.UserId == "42" && filtered.Page == 2);
+        foreach (HttpRequestReportKind kind in new[] { HttpRequestReportKind.TopUsers, HttpRequestReportKind.SlowRoutes, HttpRequestReportKind.ErrorRates })
+        {
+            HttpRequestReportInput dashboard = Valid();
+            dashboard.PageSize = 20;
+            await handler.HttpRequestReportAsync(dashboard, kind, source.Token);
+            Assert(query.Kind == kind && query.Input == dashboard && query.Input.PageSize == 20 && query.Token == source.Token);
+        }
         Console.WriteLine("All HTTP report handler checks passed (dates, validation, filters, paging, cancellation).");
     }
 }

@@ -12,5 +12,6 @@
     <Using Include="Microsoft.Extensions.Logging" />
     <Using Include="Microsoft.Extensions.Configuration" />
     <Compile Include="../../Aban360.Api/Middleware/HttpRequestLoggingMiddleware.cs" Link="Production/HttpRequestLoggingMiddleware.cs" />
+    <Compile Include="../../Aban360.Api/Middleware/HttpRequestMetricsBuffer.cs" Link="Production/HttpRequestMetricsBuffer.cs" />
   </ItemGroup>
 </Project>

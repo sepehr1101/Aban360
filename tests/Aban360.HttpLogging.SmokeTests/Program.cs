@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Claims;
+using System.Text.Json;
 using Aban360.Api.Middleware;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Routing;
@@ -112,16 +113,46 @@ public sealed class ExistingScenariosTests
             source.Cancel();
             context.RequestAborted = source.Token;
             var log = new CaptureLogger();
+            HttpRequestMetricsBuffer metrics = new(1);
             try
             {
-                await new HttpRequestLoggingMiddleware(_ => throw new OperationCanceledException(source.Token), log, Config()).InvokeAsync(context);
+                await new HttpRequestLoggingMiddleware(_ => throw new OperationCanceledException(source.Token), log, Config(), metrics).InvokeAsync(context);
                 throw new Exception("Cancellation swallowed");
             }
             catch (OperationCanceledException) { }
             Assert(log.Events.Single().Level == LogLevel.Warning);
             Assert(Equals(log.Events[0].Fields["StatusCode"], 499));
+            Assert(metrics.Reader.TryRead(out HttpRequestMetric? cancelled) && cancelled.StatusCode == 499);
+            Assert(log.LastCorrelationId is null);
         });
-        Console.WriteLine("All 9 HTTP logging smoke tests passed.");
+        // Check the shipped configuration as well as the middleware levels above.
+        DirectoryInfo? root = new(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Aban360.Api", "appsettings.json")))
+            root = root.Parent;
+        Assert(root is not null);
+        using JsonDocument appsettings = JsonDocument.Parse(File.ReadAllText(Path.Combine(root!.FullName, "Aban360.Api", "appsettings.json")),
+            new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        JsonElement levels = appsettings.RootElement.GetProperty("Serilog").GetProperty("MinimumLevel");
+        Assert(levels.GetString() == "Error");
+        await Check("independent metrics, correlation and bounded queue", async () =>
+        {
+            HttpRequestMetricsBuffer metrics = new(2);
+            CaptureLogger log = new();
+            Guid userId = Guid.NewGuid();
+            DefaultHttpContext context = Context();
+            context.User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, userId.ToString()) }, "test"));
+            await new HttpRequestLoggingMiddleware(c => { c.Response.StatusCode = 201; return Task.CompletedTask; }, log, Config(), metrics).InvokeAsync(context);
+            await new HttpRequestLoggingMiddleware(c => { c.Response.StatusCode = 400; return Task.CompletedTask; }, log, Config(), metrics).InvokeAsync(context);
+            await new HttpRequestLoggingMiddleware(c => { c.Response.StatusCode = 200; return Task.CompletedTask; }, log, Config(), metrics).InvokeAsync(context);
+            Assert(metrics.TakeDroppedCount() == 1 && metrics.TakeDroppedCount() == 0);
+            Assert(metrics.Reader.TryRead(out HttpRequestMetric? success) && success.UserId == userId
+                && success.StatusCode == 201 && success.RouteTemplate == "/users/{id}");
+            Assert(metrics.Reader.TryRead(out HttpRequestMetric? error) && error.StatusCode == 400 && error.CorrelationId != success!.CorrelationId);
+            Assert(log.Events[1].Level == LogLevel.Error && Equals(log.LastCorrelationId, error!.CorrelationId));
+            metrics.Complete();
+            Assert(await metrics.Reader.WaitToReadAsync() == false);
+        });
+        Console.WriteLine("HTTP logging, independent metrics buffer and shipped Serilog configuration checks passed.");
 
         static DefaultHttpContext Context()
         {
@@ -148,7 +179,12 @@ public sealed class ExistingScenariosTests
 sealed class CaptureLogger : ILogger<HttpRequestLoggingMiddleware>
 {
     public List<(LogLevel Level, Dictionary<string, object?> Fields, string Text, Exception? Exception)> Events { get; } = new();
-    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public object? LastCorrelationId { get; private set; }
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+    {
+        if (state is Dictionary<string, object> values && values.TryGetValue("MetricCorrelationId", out object? id)) LastCorrelationId = id;
+        return null;
+    }
     public bool IsEnabled(LogLevel level) => true;
     public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         => Events.Add((level, ((IEnumerable<KeyValuePair<string, object?>>)state!).ToDictionary(p => p.Key, p => p.Value), formatter(state, exception), exception));
