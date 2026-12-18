@@ -2,6 +2,7 @@
 {
     public static class OpLogLiterals
     {
+        public static string AdvancePaymentRequestOpLog => "درخواست قبض پیش دریافت بابت شناسه قبض: {0} به مبلغ: {1} ریال، شناسه پرداخت تولید شده: {2}";
         public static string MeterReadingFileInportOpLog => @"فایل قرائت آپلود شد.شناسه فایل:{0}  نام فایل:{1}  تعداد سطر{2}";
         public static string MeterReadingFileConsumptionCheckOpLog => @"فایل قرائت، تایید مصرف شد.شناسه فایل:{0}  نام فایل:{1}  ";
         public static string GenerateBillIssueRemianedOpLog => @"قبض تسویه صادر شد. شناسه قبض:{0}  شناسه پرداخت:{1}  مبلغ:{2}";
