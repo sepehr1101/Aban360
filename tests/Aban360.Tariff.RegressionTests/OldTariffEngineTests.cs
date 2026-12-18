@@ -11,6 +11,66 @@ using Xunit;
 
 public sealed class OldTariffEngineTests
 {
+    [Fact]
+    public async Task DiagnosticFirstReadingFromZeroSerializesNormally()
+    {
+        Fixture fixture = new();
+        AbBahaCalculationDetails bill = await fixture.Engine.Handle(Reading(0, 30), CancellationToken.None);
+        Assert.Equal(30d, bill.Consumption);
+        Assert.True(double.IsFinite(bill.SumItems));
+        System.Text.Json.JsonSerializer.Serialize(new NewBillOutputDto { AbBahaCalculationDetail = bill, PreviousBillsInfo = [], PreviousMeterNumber = 0 });
+    }
+
+    [Theory]
+    [InlineData(0, true, 1, true)]
+    [InlineData(100, true, 1, true)]
+    [InlineData(0, false, 1, false)]
+    [InlineData(0, true, 0, false)]
+    public async Task DiagnosticReadingWhenPreviousTariffEndsOnStartingDate(int previousNumber, bool includeEmptyRatePeriod, int sewageState, bool expectNonFinite)
+    {
+        const string previousDate = "1405/03/15";
+        const string currentDate = "1405/04/15";
+        Fixture fixture = new();
+        fixture.Customer.SewageCalcState = sewageState;
+        fixture.Customer.SewageInstallationDateJalali = "1405/03/01";
+        fixture.Customer.WaterInstallationDateJalali = previousDate;
+        fixture.Rates =
+        [
+            new() { Date1 = "1405/03/01", Date2 = previousDate, Vaj = "100" },
+            new() { Date1 = previousDate, Date2 = currentDate, AllowedFormula = "L * C", DisallowedFormula = "Q * C", AllowedSewageFormula = "L * C / 2", DisallowedSewageFormula = "Q * C / 2" }
+        ];
+        if (!includeEmptyRatePeriod)
+        {
+            fixture.Rates = fixture.Rates.Skip(1).ToArray();
+        }
+
+        AbBahaCalculationDetails bill = await fixture.Engine.Handle(Reading(previousNumber, previousNumber + 30) with { PreviousDateJalali = previousDate, CurrentDateJalali = currentDate }, CancellationToken.None);
+        Assert.Equal(30d, bill.Consumption);
+        Assert.True(bill.Duration > 0);
+        NewBillOutputDto output = new() { AbBahaCalculationDetail = bill, PreviousBillsInfo = [], PreviousMeterNumber = previousNumber };
+        if (expectNonFinite)
+        {
+            Assert.True(double.IsNaN(bill.FazelabAmount));
+            ArgumentException exception = Assert.Throws<ArgumentException>(() => System.Text.Json.JsonSerializer.Serialize(output));
+            Assert.Contains("infinity", exception.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        else
+        {
+            Assert.True(double.IsFinite(bill.FazelabAmount));
+            Assert.True(double.IsFinite(bill.SumItems));
+            System.Text.Json.JsonSerializer.Serialize(output);
+        }
+    }
+
+    [Fact]
+    public async Task DiagnosticFirstReadingOnInstallationDateRejectsZeroOverallDuration()
+    {
+        Fixture fixture = new();
+        await Assert.ThrowsAsync<InvalidBillIdException>(() => fixture.Engine.Handle(
+            Reading(0, 30) with { CurrentDateJalali = Start }, CancellationToken.None));
+        Assert.Empty(fixture.RateRequests);
+    }
+
     private const string BillId = "1234567890123";
     private const string Start = "1405/04/01";
     private const string Split = "1405/04/16";

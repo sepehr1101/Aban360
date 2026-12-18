@@ -69,6 +69,10 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Helpers
             string endSegmentJalali = endSegment.ToDateTime(TimeOnly.MinValue).ToShortPersianDateString();
 
             int durationPartial = endSegment.DayNumber - startSegment.DayNumber;
+            if (durationPartial == 0)
+            {
+                durationPartial = 1;
+            }
             double partialConsumption = (double)consumptionInfo.Consumption / (double)consumptionInfo.Duration * durationPartial;
             double olgooOrCapacityInDuration = (double)olgooOrCapacity / (double)_monthDays * durationPartial;
 

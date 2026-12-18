@@ -90,7 +90,9 @@ static class ServiceConsolidationChecks
                 // ReadingBoundValidityTests verifies these intentionally changed behaviors.
                 bool invalidatesBound = (operation.Feature == "ReadingBound" && operation.Method is "CreateAsync" or "UpdateAsync")
                     || (operation.Feature == "ReadingBlock" && operation.Method is "CreateAsync" or "UpdateAsync" or "DeleteAsync");
-                if (!invalidatesBound)
+                // BillIdAssignmentTests and the SQL counter/assignment fixtures verify the deliberately changed workflow.
+                bool revisedAssignment = operation.Feature == "RequestFinalization" && operation.Method == "SetBillIdAsync";
+                if (!invalidatesBound && !revisedAssignment)
                     await Compare(original, before, implementation, after, true, operation.Feature);
             }
         }
