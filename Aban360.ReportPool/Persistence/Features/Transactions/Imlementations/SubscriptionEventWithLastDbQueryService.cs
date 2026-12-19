@@ -123,8 +123,8 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
 						NULL CurrentMeterDate,
 						0 Duration,
 						b.date RegisterDate,
-						0 DebtAmount,
-						b.mandeh CreditAmount,
+						IIF(b.mandeh>=0, b.mandeh, 0) DebtAmount,
+						IIF(b.mandeh<0, b.mandeh , 0) CreditAmount,
 						N'مانده-ابتدا' [Description],--todo
 						0 ConsumptionAverage, 
 						0 Consumption,
@@ -163,28 +163,8 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
 						r.today_date CurrentMeterDate,
 						r.modat Duration,
 						r.date_bed RegisterDate,
-						
-							--کد قبل
-				--IIF((IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)<0,
-				--  IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha,
-				--  0) CreditAmount, 
-				--IIF((IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)<0,
-				--  0,
-				--  IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha) DebtAmount, 
-
-
-
-	 
-
-				IIF((IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)<0,
-				  0,
-				  IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)  CreditAmount, 
-				
- 
-				IIF((IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)<0,
-				  IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha,
-				  0) DebtAmount, 
-						
+						IIF((IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)<0, 0, IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha) DebtAmount,
+						IIF((IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)<0, (IIF(r.type in(1,9) or (r.type=4 and r.elat=1) or (r.type=6 and r.elat =1),1,-1)*r.baha)*-1, 0) CreditAmount,
 						N'برگشتی' [Description],--todo
 						0 ConsumptionAverage, 
 						0 Consumption,
@@ -212,7 +192,8 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
 						On r.group1=t41_consumption.c0 
 					Where 
 						r.town=@zoneId AND
-						r.radif=@customerNumber  
+						r.radif=@customerNumber AND
+						r.cod_vas NOT IN (4,7,8)
 					Union All
 					Select 
 						m.bill_id BillId,

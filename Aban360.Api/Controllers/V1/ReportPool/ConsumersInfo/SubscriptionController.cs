@@ -58,7 +58,7 @@ namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
         [HttpPost]
         [Route("events-summary-lastdb")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<WaterEventsSummaryOutputHeaderDto, WaterEventsSummaryOutputDataDto>>), StatusCodes.Status200OK)]
-        [Authorize(Roles = BaseRoles.Admin)]
+        //[Authorize(Roles = BaseRoles.Admin)]
         public async Task<IActionResult> GetEventsSummaryInfo_LastDb([FromBody] SubscriptionCardexInput searchInput, CancellationToken cancellationToken)
         {
             ReportOutput<WaterEventsSummaryOutputHeaderDto, WaterEventsSummaryOutputDataDto> items = await _subscriptionEventHandler.HandleWithLastDb(searchInput, cancellationToken);

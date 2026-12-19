@@ -14,4 +14,4 @@ public sealed class HttpRequestReportInput
     [Range(1, 200)] public int PageSize { get; set; } = 50;
 }
 
-public enum HttpRequestReportKind { Summary, Routes, Users, Requests }
+public enum HttpRequestReportKind { Summary, Routes, Users, Requests, TopUsers, SlowRoutes, ErrorRates }

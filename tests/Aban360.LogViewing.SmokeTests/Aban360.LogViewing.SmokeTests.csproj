@@ -14,5 +14,9 @@
     <Using Include="Microsoft.AspNetCore.Http" />
     <Using Include="Microsoft.Extensions.Logging" />
     <Compile Include="../../Aban360.Api/ExceptionHandlers/GlobalExceptionHandler.cs" />
+    <Compile Include="../../Aban360.Api/Middleware/HttpRequestMetricsBuffer.cs" />
+    <Compile Include="../../Aban360.Api/Middleware/HttpRequestMetricsWriter.cs" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Configuration" />
   </ItemGroup>
 </Project>

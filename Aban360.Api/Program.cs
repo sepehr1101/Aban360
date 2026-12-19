@@ -32,6 +32,8 @@ builder.Services.AddCustomOptions(configuration);
 
 //Exceptions
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddSingleton<Aban360.Api.Middleware.HttpRequestMetricsBuffer>();
+builder.Services.AddHostedService<Aban360.Api.Middleware.HttpRequestMetricsWriter>();
 
 //serilog
 //builder.Services.AddSerilog(configuration);

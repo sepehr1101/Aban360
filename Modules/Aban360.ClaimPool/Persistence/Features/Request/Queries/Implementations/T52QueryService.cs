@@ -35,6 +35,13 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
             }
             return _3digitZoneId;
         }
+        public async Task<string> GetForAssignment(ZoneIdAndCustomerNumber input, System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, CancellationToken cancellationToken)
+        {
+            string?[] codes = (await connection.QueryAsync<string?>(new CommandDefinition(GetByZoneIdAndCustomerNumberQuery(), input, transaction, cancellationToken: cancellationToken))).ToArray();
+            if (codes.Length != 1 || codes[0] is not string code || code.Trim().Length is < 1 or > 3 || !code.Trim().All(c => c >= '0' && c <= '9'))
+                throw new InvalidBillCommandException("کد سه رقمی ناحیه برای ردیف تخصیصی معتبر و یکتا نیست.");
+            return code.Trim().PadLeft(3, '0');
+        }
 
         private string GetByZoneIdAndCustomerNumberQuery()
         {

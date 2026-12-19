@@ -56,7 +56,6 @@ namespace Aban360.Api.Controllers.V1.BeforeBatch151.ReportPool.ConsumersInfo
         [HttpPost]
         [Route("sti-lastdb")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<JsonReportId>), StatusCodes.Status200OK)]
-        [AllowAnonymous]
         public async Task<IActionResult> GetStiReport_LastDb([FromBody] SubscriptionCardexInput searchInput, CancellationToken cancellationToken)
         {
             int reportCode = 230;

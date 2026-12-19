@@ -1,5 +1,6 @@
 ﻿using Aban360.Common.Db.Dapper;
 using Aban360.Common.Literals;
+using Aban360.Common.Exceptions;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Dapper;
 using Microsoft.Extensions.Configuration;
@@ -59,9 +60,30 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
         }
         public async Task<int> GetAndRenewRadif(int zoneId)
         {
-            int radif = await _sqlReportConnection.QuerySingleAsync<int>(GetRadifQuery(GetDbName(zoneId)), new { zoneId });
-            await _sqlReportConnection.ExecuteAsync(IncreaseRadif(GetDbName(zoneId)), new { zoneId });
+            using Microsoft.Data.SqlClient.SqlConnection connection = _sqlReportConnection;
+            await connection.OpenAsync();
+            using System.Data.IDbTransaction transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            int radif = await GetAndRenewRadif(zoneId, connection, transaction, CancellationToken.None);
+            transaction.Commit();
             return radif;
+        }
+
+        public async Task<int> GetAndRenewRadif(int zoneId, System.Data.IDbConnection connection, System.Data.IDbTransaction transaction, CancellationToken cancellationToken)
+        {
+            bool isRural = zoneId >= 140000;
+            string dbName = isRural ? "Abfar" : GetDbName(zoneId);
+            int counterZone = isRural ? 140000 : zoneId;
+            string query = $@"DECLARE @Reserved TABLE (radif int);
+                              IF (SELECT COUNT_BIG(*) FROM [{dbName}].dbo.variab WITH (UPDLOCK, HOLDLOCK) WHERE town = @counterZone) = 1
+                              UPDATE [{dbName}].dbo.variab WITH (UPDLOCK, HOLDLOCK)
+                              SET radif = radif + 1
+                              OUTPUT DELETED.radif INTO @Reserved
+                              WHERE town = @counterZone AND radif > 0 AND radif < 2147483647 AND radif = FLOOR(radif);
+                              SELECT radif FROM @Reserved;";
+            int[] reserved = (await connection.QueryAsync<int>(new CommandDefinition(query, new { counterZone }, transaction, cancellationToken: cancellationToken))).ToArray();
+            if (reserved.Length != 1)
+                throw new InvalidBillCommandException("شمارنده ردیف ناحیه نامعتبر است یا به‌صورت یکتا یافت نشد.");
+            return reserved[0];
         }
         public async Task<string> GetDateCheck(int zoneId)
         {
@@ -94,18 +116,6 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
             return query;
         }
 
-        private string GetRadifQuery(string dbName)
-        {
-            string query = $"USE [{dbName}] " +
-                $"SELECT radif FROM variab Where town=@zoneId";
-            return query;
-        }
-        private string IncreaseRadif(string dbName)
-        {
-            string query = $"USE [{dbName}] " +
-                $"UPDATE variab SET radif=radif+1 Where town=@zoneId;";
-            return query;
-        }
 
         private string GetBargeMotamQuery(string dbName, bool isAtlas)
         {

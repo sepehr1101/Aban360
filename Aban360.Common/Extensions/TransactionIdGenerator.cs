@@ -24,6 +24,11 @@ namespace Aban360.Common.Extensions
             return billId;
         }
 
+        public static string AppendCheckDigit(string number)
+        {
+            return CheckDigitManager.GetAppendedCheckDigitString(number);
+        }
+
         /// <summary>
         /// تولید شناسه پرداخت
         /// </summary>

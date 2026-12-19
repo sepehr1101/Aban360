@@ -1,5 +1,7 @@
 # تحویل به Agent فرانت — صفحه پایش درخواست‌های HTTP
 
+**به‌روزرسانی:** برای نمودار کاربران بر اساس تعداد درخواست، رتبه‌بندی میانگین زمان پاسخ و نرخ خطای API، راهنمای تکمیلی [frontend-http-request-dashboard.fa.md](frontend-http-request-dashboard.fa.md) را مبنا قرار دهید. مسیرهای قبلی همچنان فعال‌اند.
+
 ## مأموریت و قواعد اجرا
 
 یک صفحه فارسی و RTL برای پایش درخواست‌ها در بخش SystemPool بساز. ساختار پروژه فرانت، مسیرها، کنترل دسترسی، کلاینت HTTP، مدیریت وضعیت، جدول، انتخابگر تاریخ و نمایش خطای موجود را ابتدا بررسی و همان الگوها را استفاده کن. وابستگی، فریمورک یا سرویس بیرونی جدید اضافه نکن؛ محیط مقصد ایزوله است. این سند قرارداد فعلی بک‌اند است؛ قابلیت پشتیبانی‌نشده را به API نسبت نده.
@@ -108,7 +110,7 @@ GET /v1/logging/http-requests/users?FromDate=1405%2F08%2F01&ToDate=1405%2F08%2F0
 - حالت loading، بدون داده، خطا و تلاش مجدد مستقل داشته باش. نبود داده را صفر برای تمام تب‌ها فرض نکن.
 - 401: جریان ورود/تمدید نشست موجود؛ 403: عدم دسترسی؛ 400: خطای ورودی؛ 5xx یا خطای شبکه: پیام عمومی و تلاش مجدد.
 - شکل پاسخ 400 ممکن است envelope خطای برنامه یا ValidationProblemDetails خود ASP.NET باشد؛ کلاینت باید هر دو را با الگوی موجود مدیریت کند. 401/403 الزاماً بدنه JSON ندارند.
-- auto-refresh پیش‌فرض خاموش باشد؛ دریافت دستی و بارگیری تنبل تب‌ها فشار پرس‌وجوی XML را کم می‌کند.
+- auto-refresh پیش‌فرض خاموش باشد؛ دریافت دستی و بارگیری تنبل تب‌ها فشار پرس‌وجوی جدول آمار را کم می‌کند. بازه پیش‌فرض ۱۰ روز اخیر باشد.
 
 ## محدودیت‌هایی که باید به کاربر توضیح داده شوند
 
@@ -133,5 +135,5 @@ GET /v1/logging/http-requests/users?FromDate=1405%2F08%2F01&ToDate=1405%2F08%2F0
 - API: `Aban360.Api/Controllers/V1/SystemPool/Logging/Queries/HttpRequestReportsController.cs`
 - ورودی: `Aban360.SystemPool.Domain/Features/Logging/Dto/Input/HttpRequestReportInput.cs`
 - خروجی: `Aban360.SystemPool.Domain/Features/Logging/Dto/Output/HttpRequestReportOutput.cs`
-- قواعد بازه: `Aban360.SystemPool.Application/Features/Logging/Handlers/Queries/Implementations/HttpRequestReportHandler.cs`
+- قواعد بازه: `Aban360.SystemPool/Application/Features/Logging/Services/HttpLogQueriesService.cs`
 - جزئیات فنی: `docs/http-request-reports.md`

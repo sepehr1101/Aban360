@@ -30,6 +30,16 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
         }
 
         [HttpPost]
+        [Route("update")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<MeterChangeUpdateDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> UpdateMeterChange([FromBody] MeterChangeUpdateDto inputDto,
+            [FromServices] IMeterChangeUpdateService meterChangeUpdateService, CancellationToken cancellationToken)
+        {
+            await meterChangeUpdateService.UpdateAsync(inputDto, CurrentUser, cancellationToken);
+            return Ok(inputDto);
+        }
+
+        [HttpPost]
         [Route("get")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<MeterChangeInputDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetMeterChange([FromBody] SearchInput inputDto, CancellationToken cancellationToken)

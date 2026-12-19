@@ -11,12 +11,14 @@ public sealed class HttpRequestLoggingMiddleware
     private readonly RequestDelegate _next;
     private readonly ILogger<HttpRequestLoggingMiddleware> _logger;
     private readonly double _slowMilliseconds;
+    private readonly HttpRequestMetricsBuffer? _metrics;
 
     public HttpRequestLoggingMiddleware(RequestDelegate next,
-        ILogger<HttpRequestLoggingMiddleware> logger, IConfiguration configuration)
+        ILogger<HttpRequestLoggingMiddleware> logger, IConfiguration configuration, HttpRequestMetricsBuffer? metrics = null)
     {
         _next = next;
         _logger = logger;
+        _metrics = metrics;
         _slowMilliseconds = double.TryParse(configuration["HttpRequestLogging:SlowRequestMilliseconds"],
             NumberStyles.Float, CultureInfo.InvariantCulture, out var threshold) ? threshold : 2000;
         if (!double.IsFinite(_slowMilliseconds) || _slowMilliseconds <= 0)
@@ -64,9 +66,23 @@ public sealed class HttpRequestLoggingMiddleware
             var exception = status >= StatusCodes.Status500InternalServerError
                 ? failure ?? context.Features.Get<IExceptionHandlerFeature>()?.Error
                 : null;
+            Guid correlationId = Guid.NewGuid();
+            if (_metrics is not null && status is >= 100 and <= 599)
+            {
+                Guid? metricUserId = Guid.TryParse(userId, out Guid parsedId) ? parsedId : null;
+                _metrics.TryEnqueue(new HttpRequestMetric(DateTime.Now, metricUserId,
+                    Limit(context.Request.Method, 64), Limit(route, 2048), (short)status, elapsed,
+                    Limit(traceId, 256), correlationId));
+            }
+            // Existing message template and status/exception behavior remain unchanged.
+            // One additive structured property enables exact linking to the legacy error log.
+            using IDisposable? scope = status is >= 400 and <= 599 && !aborted && _metrics is not null
+                ? _logger.BeginScope(new Dictionary<string, object> { ["MetricCorrelationId"] = correlationId }) : null;
             _logger.Log(level, exception,
                 "HTTP {RequestMethod} {RouteTemplate} completed {StatusCode} in {ElapsedMilliseconds} ms; TraceId {TraceId}; UserId {UserId}",
                 context.Request.Method, route, status, elapsed, traceId, userId);
         }
     }
+
+    private static string Limit(string value, int maxLength) => value.Length <= maxLength ? value : value[..maxLength];
 }

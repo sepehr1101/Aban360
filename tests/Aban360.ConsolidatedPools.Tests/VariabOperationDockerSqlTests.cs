@@ -30,7 +30,7 @@ internal static class VariabOperationDockerSqlTests
             CREATE TABLE [101].dbo.variab (town int NOT NULL, date_check varchar(10) NOT NULL, radif int NOT NULL, barge decimal(18, 0) NOT NULL);
             CREATE TABLE [Abfar].dbo.variab (town int NOT NULL, date_check varchar(10) NOT NULL, radif int NOT NULL, barge decimal(18, 0) NOT NULL);
             INSERT INTO [101].dbo.variab VALUES (101, @recentCutoff, 1200, 5100);
-            INSERT INTO [Abfar].dbo.variab VALUES (140101, @oldCutoff, 2200, 6100), (140102, @recentCutoff, 3200, 7100);
+            INSERT INTO [Abfar].dbo.variab VALUES (140000, @oldCutoff, 9500000, 0), (140101, @oldCutoff, 2200, 6100), (140102, @recentCutoff, 3200, 7100);
             """, connection))
         {
             seed.Parameters.AddWithValue("@recentCutoff", recentCutoff);
@@ -64,7 +64,22 @@ internal static class VariabOperationDockerSqlTests
         IVariabService numbers = scope.ServiceProvider.GetRequiredService<IVariabService>();
         Xunit.Assert.Equal(1200, await numbers.GetAndRenewRadif(regionalZone));
         Xunit.Assert.Equal(1201, await numbers.GetAndRenewRadif(regionalZone));
-        Xunit.Assert.Equal(2200, await numbers.GetAndRenewRadif(abfarZone));
+        Xunit.Assert.Equal(9500000, await numbers.GetAndRenewRadif(abfarZone));
+        Xunit.Assert.Equal(9500001, await numbers.GetAndRenewRadif(140102));
+        using (SqlTransaction transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable))
+        {
+            Xunit.Assert.Equal(1202, await numbers.GetAndRenewRadif(regionalZone, connection, transaction, CancellationToken.None));
+            transaction.Rollback();
+        }
+        Xunit.Assert.Equal(1202, await numbers.GetAndRenewRadif(regionalZone));
+        int[] parallel = await Task.WhenAll(numbers.GetAndRenewRadif(regionalZone), numbers.GetAndRenewRadif(regionalZone));
+        Xunit.Assert.Equal(new[] { 1203, 1204 }, parallel.OrderBy(n => n).ToArray());
+        await using (SqlCommand verify = new("SELECT radif FROM [Abfar].dbo.variab WHERE town=140000", connection))
+            Xunit.Assert.Equal(9500002, (int)(await verify.ExecuteScalarAsync())!);
+        await using (SqlCommand verify = new("SELECT radif FROM [Abfar].dbo.variab WHERE town=140101", connection))
+            Xunit.Assert.Equal(2200, (int)(await verify.ExecuteScalarAsync())!);
+        await using (SqlCommand verify = new("SELECT radif FROM [101].dbo.variab WHERE town=101", connection))
+            Xunit.Assert.Equal(1205, (int)(await verify.ExecuteScalarAsync())!);
         Xunit.Assert.Equal(new decimal[] { 5100, 5101, 5102 }, await numbers.GetAndRenew(regionalZone, 3));
         Xunit.Assert.Equal(new decimal[] { 5103 }, await numbers.GetAndRenew(regionalZone, 1));
         Xunit.Assert.Equal(new decimal[] { 6100, 6101 }, await numbers.GetAndRenew(abfarZone, 2));
