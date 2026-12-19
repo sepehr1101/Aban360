@@ -149,11 +149,6 @@ public sealed class ExistingScenariosTests
         expected = expected.Select(ProjectReviewedDtoChanges).ToArray();
         expected = expected.Select(contract => (contract.Project, contract.Route) switch
         {
-            ("Api", "v1/subscription/events-summary-lastdb") => contract with
-            {
-                Authorization = contract.Authorization.Append("|Admin|").Order().ToArray(),
-                Filters = contract.Filters.Append("AuthorizeAttribute::Roles=Admin").Order().ToArray(),
-            },
             ("Api", "v1/subscription/sti-lastdb") => contract with
             {
                 Anonymous = false,
@@ -179,13 +174,20 @@ public sealed class ExistingScenariosTests
         int checks = 0, httpCases = 0;
         static Contract ProjectReviewedDtoChanges(Contract contract)
         {
+            if ((contract.Project, contract.Route) is ("Api", "v1/subscription/events-summary" or "v1/subscription/events-summary-lastdb") or ("Bridge", "v1/water/events-summary"))
+                return contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape
+                        .Replace(";readingNumber:String:NotNull:;remained:Int64:NotNull:;reportDateJalali:", ";readingNumber:String:NotNull:;regionId:Int32:NotNull:;regionTitle:String:NotNull:;remained:Int64:NotNull:;reportDateJalali:", StringComparison.Ordinal)
+                        .Replace(";waterReplacementNumber:String:NotNull:;zoneId:Int32:NotNull:}", ";waterReplacementNumber:String:NotNull:;zoneId:Int32:NotNull:;zoneTitle:String:NotNull:}", StringComparison.Ordinal)).ToArray()
+                };
             if (contract.Project != "Api") return contract;
             const string sortShape = "sort:List<T><TicketSortCriterion{direction:String:Nullable:;field:String:Nullable:}>:Nullable:;";
             return contract.Route switch
             {
                 "v1/assessment/set-light-result" or "v1/assessment/set-pre-result" => contract with
                 {
-                    Shapes = contract.Shapes.Select(shape => shape.Replace(";siphon100:",
+                    Shapes = contract.Shapes.Select(shape => shape.Replace(";counterType:Boolean:NotNull:", ";counterType:Int32:NotNull:", StringComparison.Ordinal).Replace(";siphon100:",
                         ";sewageCommercialUnit:Int32:NotNull:;sewageContractualCapacity:Int32:NotNull:;sewageDomesticUnit:Int32:NotNull:;sewageOtherUnit:Int32:NotNull:;siphon100:",
                         StringComparison.Ordinal)).ToArray()
                 },

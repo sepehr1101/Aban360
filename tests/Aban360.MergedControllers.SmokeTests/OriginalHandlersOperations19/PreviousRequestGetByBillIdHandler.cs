@@ -32,7 +32,11 @@ namespace BeforeServiceOperations19.Aban360.ClaimPool.Application.Features.Reque
             ICollection<PreviousRequestDataOutputDto> result = new List<PreviousRequestDataOutputDto>();
             foreach (var item in previousRequest)
             {
+#if REVIEWED_OPERATIONS19
+                MoshtrakServiceDto sDto = _moshtrakService.GetMoshtrakServiceDto(item);
+#else
                 MoshtrakServiceDto sDto = GetMoshtrakDto(item);
+#endif
                 IEnumerable<SelectionDto> companyService = await _moshtrakService.GetMoshtrakCompanyServiceDto(sDto, item.ServiceGroupId);
                 IEnumerable<string> companyServiceTitles = companyService.Where(c => c.IsSelected).Select(c => c.Title);
                 PreviousRequestDataOutputDto outPut = GeOutput(item, string.Join(", ", companyServiceTitles));

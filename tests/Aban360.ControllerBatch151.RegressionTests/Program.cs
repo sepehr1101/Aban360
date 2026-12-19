@@ -3,6 +3,9 @@ using System.Text.Json;
 using Aban360.Api.Controllers.V1;
 using Aban360.Api.Controllers.V1.MeterPool.Reading;
 using Aban360.Api.Filters;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Commands;
+using Aban360.CalculationPool.Domain.Features.MeterReading.Dtos.Queries;
+using Aban360.Common.BaseEntities;
 using Aban360.Common.Categories.ApiResponse;
 using Aban360.UserPool.Application.Features.Auth.Services;
 using Aban360.UserPool.Domain.Constants;
@@ -87,7 +90,20 @@ public sealed class ExistingScenariosTests
         Xunit.Assert.Equal(nameof(MeterReadersController.GetReadersByZone), meterReaders.ActionName);
         Xunit.Assert.Equal(new[] { "GET" }, Verbs(meterReaders));
         Xunit.Assert.Equal(new[] { "zoneId", "cancellationToken" }, meterReaders.Parameters.Select(parameter => parameter.Name));
-        now = now.Where(action => action != reconcile && action != androidBackup).ToArray();
+        // GenerateBill was intentionally added after the original Batch151 consolidation.
+        ControllerActionDescriptor generateBill = Xunit.Assert.Single(now,
+            action => action.AttributeRouteInfo?.Template == "v1/meter-reading/generate-bill/{boundId}");
+        Xunit.Assert.Equal(typeof(MeterReadingController), generateBill.ControllerTypeInfo.AsType());
+        Xunit.Assert.Equal(nameof(MeterReadingController.GenerateBill), generateBill.ActionName);
+        Xunit.Assert.Equal(new[] { "GET" }, Verbs(generateBill));
+        Xunit.Assert.Equal(new[] { "boundId", "cancellationToken" }, generateBill.Parameters.Select(parameter => parameter.Name));
+        Xunit.Assert.Equal(new[] { typeof(Guid), typeof(CancellationToken) }, generateBill.Parameters.Select(parameter => parameter.ParameterType));
+        Xunit.Assert.Equal(typeof(Task<IActionResult>), generateBill.MethodInfo.ReturnType);
+        ProducesResponseTypeAttribute generateBillResponse = Xunit.Assert.Single(generateBill.MethodInfo.GetCustomAttributes<ProducesResponseTypeAttribute>());
+        Xunit.Assert.Equal(200, generateBillResponse.StatusCode);
+        Xunit.Assert.Equal(typeof(ApiResponseEnvelope<ReportOutput<MeterReadingDetailHeaderOutputDto, MeterReadingDetailCreateDto>>), generateBillResponse.Type);
+        Xunit.Assert.Single(all, action => action.AttributeRouteInfo?.Template == generateBill.AttributeRouteInfo?.Template);
+        now = now.Where(action => action != reconcile && action != androidBackup && action != generateBill).ToArray();
         Check(old.Length == now.Length,
             $"Action count changed from {old.Length} to {now.Length}. " +
             $"Removed: {string.Join(", ", old.Select(Key).Except(now.Select(Key)))}. " +
@@ -95,14 +111,13 @@ public sealed class ExistingScenariosTests
         foreach(var a in old){var group=groups.Single(g=>g.Originals.Contains(a.ControllerTypeInfo.FullName!.Replace(".BeforeBatch151.",".")));var b=now.Single(n=>n.ControllerTypeInfo.FullName==group.Controller&&n.AttributeRouteInfo?.Template==a.AttributeRouteInfo?.Template&&Verbs(n).SequenceEqual(ExpectedVerbs(a)));Check(a.ActionName==b.ActionName,"Action name "+Key(a));
          string Param(ParameterInfo p)=>p.ParameterType.FullName+" "+p.Name+" "+p.IsOptional+" "+p.DefaultValue+" "+string.Join("|",p.GetCustomAttributes().Where(x=>x.GetType().Namespace!="System.Runtime.CompilerServices").Select(x=>x.GetType().FullName).Order());
          Check(a.MethodInfo.GetParameters().Select(Param).SequenceEqual(b.MethodInfo.GetParameters().Select(Param)),"Parameters "+Key(a));Check(a.MethodInfo.ReturnType==b.MethodInfo.ReturnType,"Return type "+Key(a));
-         bool isAdminOnly = Key(b) == "v1/subscription/events-summary-lastdb|POST";
          bool removedAnonymousAccess = Key(b) == "v1/subscription/sti-lastdb|POST";
-         if (isAdminOnly)
+         if (Key(b) == "v1/subscription/events-summary-lastdb|POST")
          {
-             AuthorizeAttribute authorization = Xunit.Assert.Single(b.MethodInfo.GetCustomAttributes<AuthorizeAttribute>());
-             Xunit.Assert.Equal(BaseRoles.Admin, authorization.Roles);
-             Xunit.Assert.Null(authorization.Policy);
-             Xunit.Assert.Null(authorization.AuthenticationSchemes);
+             // The admin-only restriction was deliberately removed; inherited authentication remains mandatory.
+             Xunit.Assert.Empty(b.MethodInfo.GetCustomAttributes<AuthorizeAttribute>());
+             Xunit.Assert.False(b.MethodInfo.IsDefined(typeof(AllowAnonymousAttribute), true));
+             Xunit.Assert.True(b.ControllerTypeInfo.IsDefined(typeof(AuthorizeAttribute), true));
          }
          string[] Metadata(MethodInfo m, Type? expectedDifference) => m.GetCustomAttributesData()
              .Where(c => c.AttributeType.Namespace != "System.Runtime.CompilerServices"
@@ -114,11 +129,11 @@ public sealed class ExistingScenariosTests
              .Select(c => c.AttributeType.FullName + ":" + string.Join("|", c.ConstructorArguments) + ":" + string.Join("|", c.NamedArguments.OrderBy(n => n.MemberName)))
              .Order().ToArray();
          Check(Metadata(a.MethodInfo, removedAnonymousAccess ? typeof(AllowAnonymousAttribute) : null)
-             .SequenceEqual(Metadata(b.MethodInfo, isAdminOnly ? typeof(AuthorizeAttribute) : null)),
+             .SequenceEqual(Metadata(b.MethodInfo, null)),
              "Action filters, authorization policy or request limits changed " + Key(a));
          string[] Responses(MethodInfo m)=>m.GetCustomAttributes<ProducesResponseTypeAttribute>().Select(r=>r.Type.FullName+":"+r.StatusCode).Order().ToArray();Check(Responses(a.MethodInfo).SequenceEqual(Responses(b.MethodInfo)),"Response "+Key(a));
          bool Attr<T>(ControllerActionDescriptor d)where T:Attribute=>d.MethodInfo.IsDefined(typeof(T),true)||d.ControllerTypeInfo.IsDefined(typeof(T),true);
-         Check((isAdminOnly || Attr<AuthorizeAttribute>(a)) == Attr<AuthorizeAttribute>(b)
+         Check(Attr<AuthorizeAttribute>(a) == Attr<AuthorizeAttribute>(b)
              && (!removedAnonymousAccess && Attr<AllowAnonymousAttribute>(a)) == Attr<AllowAnonymousAttribute>(b), "Authorization " + Key(a));
          var auth=a.MethodInfo.GetCustomAttributes<TypeFilterAttribute>().SingleOrDefault(f=>f.ImplementationType==typeof(EndpointAuthorizationFilter));Check(auth==null?b.MethodInfo.GetCustomAttribute<EndpointAuthorizationAttribute>()==null:b.MethodInfo.GetCustomAttribute<EndpointAuthorizationAttribute>()?.ControllerName==a.ControllerName,"Permission key "+Key(a));
          Check(a.MethodInfo.GetCustomAttribute<ConsumesAttribute>()?.ContentTypes.SequenceEqual(b.MethodInfo.GetCustomAttribute<ConsumesAttribute>()?.ContentTypes??[])??b.MethodInfo.GetCustomAttribute<ConsumesAttribute>()==null,"Consumes "+Key(a));

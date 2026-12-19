@@ -15,6 +15,8 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 static class ServiceConsolidationChecks
 {
@@ -533,6 +535,10 @@ public sealed class ServiceProbe(IMapper? mapper, CancellationToken token)
         if (type == typeof(IConfiguration)) return new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             { ["FileManagement:ExcelExpireDay"] = "7" }).Build();
         if (type == typeof(IMapper) && mapper is not null) return mapper;
+        // A closed ILogger<T> with an internal category cannot be implemented by the dynamic proxy assembly.
+        // Use the framework's no-op logger for this test-only dependency without changing service visibility.
+        if (!type.IsVisible && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ILogger<>))
+            return Activator.CreateInstance(typeof(NullLogger<>).MakeGenericType(type.GetGenericArguments()))!;
         if (RealService is not null && type.IsAssignableFrom(RealService))
             return RealService.GetConstructors().Single().Invoke(RealService.GetConstructors().Single().GetParameters().Select(p => Proxy(p.ParameterType)).ToArray());
         if (type == typeof(HubConnectionRegistry))
@@ -541,7 +547,15 @@ public sealed class ServiceProbe(IMapper? mapper, CancellationToken token)
             if (SeedConnection) registry.Add(ServiceHubCaller.Connection);
             Tracked.Add(registry); return registry;
         }
-        var proxy = (ServiceDependencyProxy)DispatchProxy.Create(type, typeof(ServiceDependencyProxy));
+        ServiceDependencyProxy proxy;
+        try
+        {
+            proxy = (ServiceDependencyProxy)DispatchProxy.Create(type, typeof(ServiceDependencyProxy));
+        }
+        catch (TypeLoadException exception)
+        {
+            throw new InvalidOperationException($"Unable to create test proxy for {type.AssemblyQualifiedName} (visible: {type.IsVisible}).", exception);
+        }
         proxy.Contract = type; proxy.State = this; return proxy;
     }
     public object? Invoke(Type contract, MethodInfo method, object?[] args)

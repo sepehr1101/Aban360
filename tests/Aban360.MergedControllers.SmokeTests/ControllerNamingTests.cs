@@ -78,10 +78,8 @@ public sealed class ControllerNamingTests
             bool expectedAnonymous = route == "v1/subscription/sti";
             Assert.True(expectedAnonymous == anonymous, $"Unexpected anonymous access for {route} ({action.MethodInfo.Name}).");
             AuthorizeAttribute[] authorization = action.MethodInfo.GetCustomAttributes<AuthorizeAttribute>(inherit: true).ToArray();
-            if (route == "v1/subscription/events-summary-lastdb")
-                Assert.Equal("Admin", Assert.Single(authorization).Roles);
-            else
-                Assert.Empty(authorization);
+            // All non-anonymous actions use the inherited authorization policy, including the legacy cardex.
+            Assert.Empty(authorization);
         }
     }
 }

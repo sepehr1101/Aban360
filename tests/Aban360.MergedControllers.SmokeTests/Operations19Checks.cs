@@ -220,6 +220,7 @@ static class Operations19Checks
             if (old && value is ToCalculationConfirmGetDto display && request is not null)
             {
                 display.KitId = request.KitId;
+                display.CounterTypeTitle = request.CounterTypeTitle;
                 display.SewageCommercialUnit = request.SewageCommercialUnit;
                 display.SewageContractualCapacity = request.SewageContractualCapacity;
                 display.SewageDomesticUnit = request.SewageDomesticUnit;
