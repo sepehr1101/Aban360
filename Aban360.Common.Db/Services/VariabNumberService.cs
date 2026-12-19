@@ -58,7 +58,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
             decimal bargeMotam = await _sqlReportConnection.QueryFirstOrDefaultAsync<decimal>(GetBargeMotamQuery(dbName, isAtlas), new { zoneId });
             return bargeMotam;
         }
-        public async Task<int> GetAndRenewRadif(int zoneId, string dbName)
+        public async Task<int> GetAndRenewRadif(int zoneId)
         {
             using Microsoft.Data.SqlClient.SqlConnection connection = _sqlReportConnection;
             await connection.OpenAsync();
