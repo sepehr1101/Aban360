@@ -108,10 +108,14 @@ internal sealed class ConCompanyPersonnelService : AbstractBaseConnection, IConC
     {
         await UpdateValidate(inputDto, cancellationToken);
         ConCompanyGetDto conCompanyInfo = await _conCompanyQueryService.GetValid(inputDto.CompanyId);
-        int personnelIndex = await _conCompanyQueryService.GetPersonnelIndex(inputDto.CompanyId, inputDto.Id);
+        ConCompanyPersonnelPersonalGetDto personnelIndex = await _conCompanyQueryService.GetPersonnelById(inputDto.CompanyId, inputDto.Id);
+        if (personnelIndex.RemovedBy is not null)
+        {
+            throw new InvalidTrackingException(ExceptionLiterals.InvalidRemovedUser);
+        }
         string ConCompanyPersonnelUpdateJson = UpdateGetPersonnelUpdateJson(inputDto, appUser);
         string opLogText = string.Format(OpLogLiterals.ConCompanyPersonnelUpdateOpLog, inputDto.FullName, inputDto.NationalCode);
-        await UpdateExecSql(ConCompanyPersonnelUpdateJson, appUser, inputDto.CompanyId, personnelIndex, opLogText);
+        await UpdateExecSql(ConCompanyPersonnelUpdateJson, appUser, inputDto.CompanyId, personnelIndex.Index, opLogText);
     }
 
     private async Task UpdateExecSql(string conCompanyPersonnelUpdateJson, IAppUser appUser, int companyId, int personnelIndex, string opLogText)
@@ -168,8 +172,13 @@ internal sealed class ConCompanyPersonnelService : AbstractBaseConnection, IConC
     public async Task RemoveAsync(ConCompanyPersonnelRemoveInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
     {
         ConCompanyPersonnelPersonalGetDto conCompanyIPersonnelnfo = await _conCompanyQueryService.GetPersonnelById(inputDto.CompanyId, inputDto.Id);
-        int personnelIndex = await _conCompanyQueryService.GetPersonnelIndex(inputDto.CompanyId, inputDto.Id);
-        ConCompanyPersonnelRemoveDto ConCompanyPersonnelRemoveDto = new(inputDto.CompanyId, personnelIndex, appUser.UserId);
+        if (conCompanyIPersonnelnfo.RemovedBy is not null)
+        {
+            throw new InvalidTrackingException(ExceptionLiterals.InvalidRemovedUser);
+        }
+
+        ConCompanyPersonnelPersonalGetDto personnelIndex = await _conCompanyQueryService.GetPersonnelById(inputDto.CompanyId, inputDto.Id);
+        ConCompanyPersonnelRemoveDto ConCompanyPersonnelRemoveDto = new(inputDto.CompanyId, personnelIndex.Index, appUser.UserId);
         string opLogText = string.Format(OpLogLiterals.ConCompanyPersonnelRemoveOpLog, conCompanyIPersonnelnfo.FullName, conCompanyIPersonnelnfo.NationalCode);
         await RemoveExecSql(ConCompanyPersonnelRemoveDto, appUser, opLogText);
     }

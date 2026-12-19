@@ -65,8 +65,11 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
     private static int _operator = ReportLiterals.RayabOperator;
     public async Task<ReportOutput<SaleAndAfterSaleHeaderOutputDto, SaleAndAfterSaleDataOutputDto>> CalculationRequestAsync(int trackNumber, int userCode, CancellationToken cancellationToken)
     {
-        //validation ->todo: whitch status enable?  
         TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(trackNumber);
+        if (trackingInfo.StatusId != (int)TrackingStatusEnum.SetAssessmentResult)
+        {
+            //throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
+        }
         MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, trackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
         await SewageStateValdiate(moshtrakInfo, trackingInfo.ServiceGroupId);
 

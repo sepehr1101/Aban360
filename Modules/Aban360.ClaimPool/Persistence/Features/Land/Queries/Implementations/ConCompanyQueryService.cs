@@ -63,16 +63,6 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Queries.Implementations
             }
             return result;
         }
-        public async Task<int> GetPersonnelIndex(int companyId, Guid personnelId)
-        {
-            string query = GetPersonnelIndexQuery();
-            int? index = await _sqlReportConnection.QueryFirstOrDefaultAsync<int>(query, new { companyId, personnelId });
-            if (index is null)
-            {
-                throw new InvalidTrackingException(ExceptionLiterals.InvalidConCompanyPersonnelId);
-            }
-            return index.Value;
-        }
 
         private string GetValidQuery()
         {
@@ -189,21 +179,17 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Queries.Implementations
         private string GetPersonnelByIdQuery()
         {
             return @$"SELECT 
+                        Cast([key] as int) [Index],         
                         CAST(JSON_VALUE(value, '$.Id') AS uniqueidentifier) AS Id,
                         JSON_VALUE(value, '$.FullName') AS FullName,
                         JSON_VALUE(value, '$.MobileNumber') AS MobileNumber,
-                        JSON_VALUE(value, '$.NationalCode') AS NationalCode
+                        JSON_VALUE(value, '$.NationalCode') AS NationalCode,
+                        TRY_CAST(JSON_VALUE(value, '$.RemovedBy') AS UNIQUEIDENTIFIER) AS RemovedBy,
+                        TRY_CAST(JSON_VALUE(value, '$.RemovedDateTime') AS DATETIME2) AS RemovedDateTime
                     FROM [Db70].dbo.ConCompany 
                     CROSS APPLY OPENJSON(ConCompanyPersonnel)
                     WHERE Id = @companyId 
                       AND JSON_VALUE(value, '$.Id') = @personnelId ;";
-        }
-        private string GetPersonnelIndexQuery()
-        {
-            return $@"Select Cast([key] as int)
-                    From [Db70].dbo.ConCompany 
-                    Cross Apply openjson(ConCompanyPersonnel)
-                    Where Id=@CompanyId and  JSON_VALUE(value,'$.Id')=@personnelId ";
         }
     }
 }

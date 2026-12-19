@@ -10,6 +10,5 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts
         Task<ConCompanyPersonnelGetDto> GetPersonnel(int id);
         Task<IEnumerable<ConCompanyPersonnelGetDto>> GetPersonnel();
         Task<ConCompanyPersonnelPersonalGetDto> GetPersonnelById(int companyId, Guid personnelId);
-        Task<int> GetPersonnelIndex(int companyId, Guid personnelId);
     }
 }
