@@ -73,5 +73,6 @@
         public DateTime? ExcludeDateTime { get; set; }
         public int? ExcludeCauseId { get; set; }
         public string? ExcludeCauseTitle { get; set; }
+        public ReaderAlarmsGetDto Alarms { get; set; }
     }
 }
