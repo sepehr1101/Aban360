@@ -215,8 +215,22 @@ internal sealed class CustomerMaintenanceService : AbstractBaseConnection, ICust
     {
         await UpdateInputValidate(inputDto, cancellationToken);
         MemberInfoGetDto memberInfo = await UpdateValidateAndGetMemberInfo(appUser, inputDto.BillId, inputDto.Id);
-        MeterInstallationUpdateDto updateDto = new(memberInfo.Id, memberInfo.ZoneId, memberInfo.CustomerNumber, memberInfo.BillId, inputDto.MeterInstallationDateJalali, inputDto.SiphonInstallationDateJalali);
+        MeterInstallationUpdateDto updateDto = new(memberInfo.Id, memberInfo.ZoneId, memberInfo.CustomerNumber, memberInfo.BillId, inputDto.MeterInstallationDateJalali, inputDto.SiphonInstallationDateJalali)
+        {
+            MeterRequestDateJalali = inputDto.MeterRequestDateJalali,
+            SiphonRequestDateJalali = inputDto.SiphonRequestDateJalali
+        };
         string opLogText = string.Format(OpLogLiterals.MeterInstallationUpdateOpLog, inputDto.BillId);
+        if (updateDto.MeterRequestDateJalali is not null || updateDto.SiphonRequestDateJalali is not null)
+        {
+            opLogText = updateDto.MeterInstallationDateJalali is null && updateDto.SiphonInstallationDateJalali is null
+                ? $"تاریخ واگذاری ویرایش شد. شناسه قبض:{inputDto.BillId} "
+                : opLogText;
+            if (updateDto.MeterRequestDateJalali is not null)
+                opLogText += $" تاریخ واگذاری آب: {updateDto.MeterRequestDateJalali}";
+            if (updateDto.SiphonRequestDateJalali is not null)
+                opLogText += $" تاریخ واگذاری فاضلاب: {updateDto.SiphonRequestDateJalali}";
+        }
         await UpdateExecSql(updateDto, appUser, opLogText);
     }
 

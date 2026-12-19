@@ -10,6 +10,8 @@ namespace Aban360.ClaimPool.Domain.Features.Land.Dto.Commands
         public string BillId { get; set; }
         public string? MeterInstallationDateJalali { get; set; }
         public string? SiphonInstallationDateJalali { get; set; }
+        public string? MeterRequestDateJalali { get; set; }
+        public string? SiphonRequestDateJalali { get; set; }
         public string ToDayDateJalali { get; set; } = DateTime.Now.ToShortPersianDateString();
         public MeterInstallationUpdateDto(int id, int zoneId, int customerNumber, string billId, string? meterInstallationDateJalali, string? siphonInstallationDateJalali)
         {
