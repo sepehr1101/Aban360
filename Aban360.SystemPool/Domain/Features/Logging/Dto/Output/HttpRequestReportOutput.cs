@@ -15,7 +15,14 @@ public sealed class HttpRequestReportOutput
     public int? StatusCode { get; set; }
     public long RequestCount { get; set; }
     public long ServerErrorCount { get; set; }
+    public long ClientErrorCount { get; set; }
+    public long CancelledRequestCount { get; set; }
+    public long ErrorCount => ClientErrorCount + ServerErrorCount;
+    public long CompletedRequestCount => RequestCount - CancelledRequestCount;
+    public double ErrorRatePercent => CompletedRequestCount > 0 ? 100.0 * ErrorCount / CompletedRequestCount : 0;
+    public double ServerErrorRatePercent => CompletedRequestCount > 0 ? 100.0 * ServerErrorCount / CompletedRequestCount : 0;
     public double AverageMilliseconds { get; set; }
+    public double AverageSeconds => AverageMilliseconds / 1000;
     public double MaximumMilliseconds { get; set; }
     public double TotalMilliseconds { get; set; }
 }

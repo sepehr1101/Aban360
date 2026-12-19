@@ -502,7 +502,19 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
     };
     public async Task SetBillIdAsync(int trackNumber, CancellationToken cancellationToken)
     {
-        TrackingOutputDto latestTrackingInfo = await _trackingQueryService.GetLatest(trackNumber);
+        if (trackNumber <= 0)
+            throw new InvalidTrackNumberException(ExceptionLiterals.InvalidTrackNumber);
+        IAppUser appUser = new AppUser(_contextAccessor.HttpContext?.User
+            ?? throw new InvalidTrackingException("اطلاعات کاربر در دسترس نیست."));
+
+        using Microsoft.Data.SqlClient.SqlConnection connection = _sqlReportConnection;
+        await connection.OpenAsync(cancellationToken);
+        using IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable);
+        BillIdAssignmentStore store = new(connection, transaction);
+        await store.AcquireAssignmentLock(cancellationToken);
+        TrackingOutputDto latestTrackingInfo = await store.GetTracking(trackNumber, cancellationToken);
+        if (latestTrackingInfo.ServiceGroupId != _saleGroupServiceId)
+            throw new InvalidTrackingException("اختصاص ردیف فقط برای فروش انشعاب جدید مجاز است.");
         if (!_allowedStatus.Contains(latestTrackingInfo.StatusId))
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
@@ -513,53 +525,44 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
             throw new InvalidTrackingException(ExceptionLiterals.CantSetBillIdDuplicate);
         }
 
-        int customerNumber = await SetBillIdGetCustomerNumber(latestTrackingInfo.ZoneId);
-        string _3digitZoneId = await _t52QueryService.Get(new ZoneIdAndCustomerNumber(latestTrackingInfo.ZoneId, customerNumber));
-        string billId = TransactionIdGenerator.GenerateBillId(customerNumber.ToString(), _3digitZoneId);
-        TrackingBillIdUpdateDto trackingBillIdUpdateDto = new(trackNumber, billId);
-        MoshtrakCustomerNumberUpdateDto moshtrackCustomerNumberUpdateDto = new(trackNumber, customerNumber);
-        string dbName = GetDbName(latestTrackingInfo.ZoneId);
-        using (IDbConnection connection = _sqlReportConnection)
-        {
-            if (connection.State != ConnectionState.Open)
-            {
-                connection.Open();
-            }
+        int zoneId = latestTrackingInfo.ZoneId;
+        if (zoneId <= 0 || zoneId == 140000)
+            throw new InvalidTrackingException("ناحیه پرونده برای تخصیص ردیف معتبر نیست.");
+        await _commonZoneService.IsUserInZone(appUser, zoneId);
+        string dbName = GetDbName(zoneId);
+        BillIdAssignmentStore.AssignmentRequest request = await store.GetRequest(dbName, zoneId, trackNumber, cancellationToken);
+        if (request.RegistrationState != 0)
+            throw new InvalidTrackingException(ExceptionLiterals.TrackingRegistered);
+        if ((request.CustomerNumber ?? 0) != 0)
+            throw new InvalidTrackingException("این پرونده دارای ردیف است یا ردیف نامعتبر دارد.");
+        if (string.IsNullOrWhiteSpace(request.StringTrackNumber))
+            throw new InvalidTrackingException(ExceptionLiterals.InvalidTrackNumber);
 
-            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
-            {
-                TrackingCommandService trackingCommandService = new(connection, transaction);
-                MoshtrakCommandService moshtrakCommandService = new(connection, transaction);
-                await trackingCommandService.UpdateBillId(trackingBillIdUpdateDto);
-                await moshtrakCommandService.Update(moshtrackCustomerNumberUpdateDto, dbName);
-                transaction.Commit();
-            }
-        }
+        int rawCustomerNumber = await _variabService.GetAndRenewRadif(zoneId, connection, transaction, cancellationToken);
+        int customerNumber = SetBillIdGetCustomerNumber(rawCustomerNumber, zoneId);
+        string _3digitZoneId = await _t52QueryService.GetForAssignment(new ZoneIdAndCustomerNumber(zoneId, customerNumber), connection, transaction, cancellationToken);
+        string billId = TransactionIdGenerator.GenerateBillId(customerNumber.ToString(), _3digitZoneId);
+        if (!TransactionIdGenerator.IsBillIdStructureValid(billId))
+            throw new InvalidTrackingException("ساختار شناسه قبض تولیدشده نامعتبر است.");
+        await store.EnsureAvailable(dbName, zoneId, customerNumber, billId, trackNumber, cancellationToken);
+        await store.Assign(dbName, latestTrackingInfo, request, customerNumber, billId, cancellationToken);
+        OpLogWithTransactionCommandService opLog = new(_contextAccessor, connection, transaction);
+        await opLog.Insert(string.Format(OpLogLiterals.SetBillIdAssignment, trackNumber, zoneId, customerNumber, billId), appUser);
+        transaction.Commit();
     }
 
-    private async Task<int> SetBillIdGetCustomerNumber(int zoneId)
+    private static int SetBillIdGetCustomerNumber(int rawCustomerNumber, int zoneId)
     {
-        string dbName = GetDbName(zoneId);
-        int customerNumber = await _variabService.GetAndRenewRadif(zoneId > 140000 ? 140000 : zoneId, dbName);
-        int[] differentZoneIds =
-        {
-            131301,
-            131302,
-            131303,
-            131304,
-            131305
-        };
-        if (differentZoneIds.Contains(zoneId))
-        {
-            int leftUnit = int.Parse(zoneId.ToString().Substring(zoneId.ToString().Length - 1, 1));
-            int rightUnit = new Random().Next(0, 10);
-            return int.Parse($"{leftUnit}{customerNumber}{rightUnit}");
-        }
-        else
-        {
-            int rightUnit = new Random().Next(0, 10);
-            return int.Parse($"{customerNumber}{rightUnit}");
-        }
+        if (rawCustomerNumber <= 0)
+            throw new InvalidTrackingException("ردیف آماده تخصیص نامعتبر است.");
+        string raw = rawCustomerNumber.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string formatted = zoneId is >= 131301 and <= 131305
+            ? $"{zoneId % 10}{TransactionIdGenerator.AppendCheckDigit(raw)}"
+            : zoneId >= 140000 ? TransactionIdGenerator.AppendCheckDigit(raw) : raw;
+        if (!int.TryParse(formatted, out int customerNumber) || customerNumber is <= 0 or > 99999999
+            || (zoneId >= 140000 && customerNumber < 95000000))
+            throw new InvalidTrackingException("ردیف تولیدشده خارج از محدوده معتبر است.");
+        return customerNumber;
     }
 
     private async Task TrySendEquipmentPurchaseSmsAsync(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)

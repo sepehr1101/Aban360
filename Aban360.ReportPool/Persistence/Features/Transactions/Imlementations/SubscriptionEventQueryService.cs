@@ -274,7 +274,7 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
                     	c.BranchType AS UsageStateTitle,
                     	c.WaterRequestDate,
                     	c.SewageRequestDate,
-                    	c.WaterInstallDate AS WaterInstallationDate,
+                        c.PhysicalWaterInstallDateJalali AS WaterInstallationDate,
                     	c.SewageInstallDate AS SewageInstallationDate,
 						'-' AS WaterReplacementDate,
 						'-' AS WaterReplacementNumber,

@@ -92,6 +92,18 @@ internal static class Next28Checks
                             ["RemovedBillCommandService"] = "RemoveBillCommandService"
                         }).Visit(expected)!;
                     }
+                    if (op.Name == "SetBillIdHandler")
+                    {
+                        // The assignment is deliberately no longer equivalent to the unsafe legacy implementation.
+                        // Preserve the public signature; dedicated assignment fixtures verify the new behavior.
+                        MethodDeclarationSyntax assignment = service.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == expected.Identifier.ValueText);
+                        if (method.Identifier.ValueText == "Handle")
+                            Check(Tokens(assignment.ParameterList) == Tokens(expected.ParameterList) && Tokens(assignment.ReturnType) == Tokens(expected.ReturnType), "BillId assignment contract changed");
+                        else
+                            Check(assignment.Modifiers.Any(SyntaxKind.PrivateKeyword), "Assignment formatting must remain private");
+                        expectedMethods++;
+                        continue;
+                    }
                     var actual = service.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == expected.Identifier.ValueText && Tokens(m.ParameterList) == Tokens(expected.ParameterList));
                     Check(Tokens(expected) == Tokens(actual), "Operation changed: " + op.Name + "." + method.Identifier);
                     expectedMethods++;

@@ -8,6 +8,22 @@ using Xunit;
 
 public sealed class SubscriptionCardexDescriptionTests
 {
+    [Fact]
+    public void CardexHeaderUsesPhysicalWaterInstallationDate()
+    {
+        Type type = typeof(ISubscriptionEventQueryService).Assembly.GetTypes().Single(candidate =>
+            candidate.Name == "SubscriptionEventQueryService" && typeof(ISubscriptionEventQueryService).IsAssignableFrom(candidate));
+        object service = Activator.CreateInstance(type, new ConfigurationBuilder().Build())!;
+        string query = (string)type.GetMethod("GetSubscriptionEventHeaderQuery", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(service, null)!;
+
+        Assert.Contains("c.PhysicalWaterInstallDateJalali AS WaterInstallationDate", query);
+        Assert.DoesNotContain("c.WaterInstallDate AS WaterInstallationDate", query);
+        Assert.Contains("[CustomerWarehouse].dbo.Clients c", query);
+        Assert.Contains("c.ToDayJalali IS NULL", query);
+        Assert.Contains("c.BillId=@billId", query);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

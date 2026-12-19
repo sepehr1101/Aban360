@@ -2,6 +2,7 @@
 {
     public static class OpLogLiterals
     {
+        public static string AdvancePaymentRequestOpLog => "درخواست قبض پیش دریافت بابت شناسه قبض: {0} به مبلغ: {1} ریال، شناسه پرداخت تولید شده: {2}";
         public static string MeterReadingFileInportOpLog => @"فایل قرائت آپلود شد.شناسه فایل:{0}  نام فایل:{1}  تعداد سطر{2}";
         public static string MeterReadingFileConsumptionCheckOpLog => @"فایل قرائت، تایید مصرف شد.شناسه فایل:{0}  نام فایل:{1}  ";
         public static string GenerateBillIssueRemianedOpLog => @"قبض تسویه صادر شد. شناسه قبض:{0}  شناسه پرداخت:{1}  مبلغ:{2}";
@@ -85,6 +86,7 @@
         public static string RequestAssessmentSetTimeOpLog => @"";
         public static string RequestAssessmentCompletionOpLog => @"درخواست تکمیل ارزیابی انجام شد. شماره پیگیری:{0}  شناسه یکتا جدول ارزیابی:{1}";
         public static string RequestConfirmTracking => @"ثبت قطعی درخواست انجام شد. شماره پیگیری:{0} ناحیه:{1}  شناسه جدول لاگ اطلاعات کاربر:{2}";
+        public static string SetBillIdAssignment => "اختصاص ردیف و شناسه قبض. شماره پیگیری:{0} ناحیه:{1} ردیف:{2} شناسه قبض:{3}";
         public static string SubscriptionAssignmentByTrackNumberUpdateOpLog => @"انتساب اشتراک با شماره پیگیری انجام شد. شماره پیگیری:{0}";
 
         public static string MeterApkFileInsertOpLog => @"فایل برنامه قرائت ذخیره شد. نام:{0}  ورژن:{1}";
