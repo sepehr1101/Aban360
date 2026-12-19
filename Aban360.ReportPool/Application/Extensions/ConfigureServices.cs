@@ -12,6 +12,9 @@ namespace Aban360.ReportPool.Application.Extensions
         public static void AddReportPoolApplicationInjections(this IServiceCollection services)
         {
             services.TryAddSingleton<IQueryCache, MemoryQueryCache>();
+            services.AddOptions<ReportCacheOptions>();
+            services.TryAddSingleton<ReportCachePolicy>();
+            services.TryAddSingleton<ReportQueryCache>();
             services.AddAutoMapper(Assembly.GetExecutingAssembly());
             services.AddValidatorsFromAssemblies(AppDomain.CurrentDomain.GetAssemblies());
 

@@ -1,24 +1,30 @@
 ﻿using Aban360.Common.BaseEntities;
 using Aban360.Common.Exceptions;
+using Aban360.Common.Caching;
 using Aban360.Common.Extensions;
+using Aban360.Common.Reporting;
 using Aban360.ReportPool.Application.Features.BuiltsIns.WaterTransactions.Handlers.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using Aban360.ReportPool.Domain.Features.BuiltIns.WaterTransactions.Inputs;
 using Aban360.ReportPool.Domain.Features.BuiltIns.WaterTransactions.Outputs;
 using Aban360.ReportPool.Persistence.Features.BuiltIns.WaterTransactions.Contracts;
 using FluentValidation;
+using DNTPersianUtils.Core;
 
 namespace Aban360.ReportPool.Application.Features.BuiltsIns.WaterTransactions.Handlers.Implementations
 {
+    [ReportCategory(ReportCategory.Statistical)]
     internal sealed class ConsumptionAverageManagementSummaryByUsageHandler : IConsumptionAverageManagementSummaryByUsageHandler
     {
         private readonly IConsumptionAverageManagementSummaryByUsageQueryService _consumptionAverageManagerQueryService;
         private readonly IValidator<ConsumptionAverageManagementInputDto> _managementValidator;
         private readonly IValidator<ConsumptionAverageManagementSummrayInputDto> _summaryValidator;
+        private readonly ReportQueryCache _cache;
         public ConsumptionAverageManagementSummaryByUsageHandler(
             IConsumptionAverageManagementSummaryByUsageQueryService consumptionAverageManagerQueryService,
             IValidator<ConsumptionAverageManagementInputDto> managementValidator,
-            IValidator<ConsumptionAverageManagementSummrayInputDto> summaryValidator)
+            IValidator<ConsumptionAverageManagementSummrayInputDto> summaryValidator,
+            ReportQueryCache cache)
         {
             _consumptionAverageManagerQueryService = consumptionAverageManagerQueryService;
             _consumptionAverageManagerQueryService.NotNull(nameof(consumptionAverageManagerQueryService));
@@ -28,6 +34,7 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.WaterTransactions.Ha
 
             _summaryValidator = summaryValidator;
             _summaryValidator.NotNull(nameof(summaryValidator));
+            _cache = cache;
         }
 
         public async Task<ReportOutput<ConsumptionAverageManagementHeaderOutputDto, ConsumptionAverageManagementSummaryDataOutputDto>> Handle(ConsumptionAverageManagementInputDto input, CancellationToken cancellationToken)
@@ -39,9 +46,13 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.WaterTransactions.Ha
                 throw new CustomValidationException(message);
             }
 
-            ReportOutput<ConsumptionAverageManagementHeaderOutputDto, ConsumptionAverageManagementSummaryDataOutputDto> result = await _consumptionAverageManagerQueryService.Get(input, ReportLiterals.UsageTitle);
+            ReportOutput<ConsumptionAverageManagementHeaderOutputDto, ConsumptionAverageManagementSummaryDataOutputDto> result = await _cache.GetOrCreateAsync(
+                typeof(ConsumptionAverageManagementSummaryByUsageHandler), input,
+                (request, _) => _consumptionAverageManagerQueryService.Get(request, ReportLiterals.UsageTitle), cancellationToken);
 
-            return result;
+            return new(result.Title,
+                result.ReportHeader with { ReportDateJalali = DateTime.Now.ToShortPersianDateString() },
+                result.ReportData.Select(row => row with { }).ToArray());
         }
 
         public async Task<ReportOutput<QuarterDto, KeyValueDto>> HandleSummary(ConsumptionAverageManagementSummrayInputDto input, CancellationToken cancellationToken)
@@ -53,6 +64,15 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.WaterTransactions.Ha
                 throw new CustomValidationException(message);
             }
 
+            ReportOutput<QuarterDto, KeyValueDto> result = await _cache.GetOrCreateAsync(
+                typeof(ConsumptionAverageManagementSummaryByUsageHandler), input, CalculateSummaryAsync, cancellationToken);
+            return new(result.Title,
+                result.ReportHeader with { ReportDateJalali = DateTime.Now.ToShortPersianDateString() },
+                result.ReportData.Select(row => row with { }).ToArray());
+        }
+
+        private async Task<ReportOutput<QuarterDto, KeyValueDto>> CalculateSummaryAsync(ConsumptionAverageManagementSummrayInputDto input, CancellationToken cancellationToken)
+        {
             IEnumerable<ConsumptionAverageManagementSummaryOutputDto> management = await _consumptionAverageManagerQueryService.Get(input);
 
             IEnumerable<KeyValueDto> usageGroupConsumptionAverage = management
