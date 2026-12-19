@@ -28,7 +28,7 @@ internal sealed class MeterChangeService : AbstractBaseConnection, IMeterChangeS
     private readonly ICommonMemberQueryService _memberQueryService;
     private readonly IChangeMeterCauseQueryService _changeMeterCauseQueryService;
     private readonly IValidator<MeterChangeInputDto> _validator;
-    const int _meterChangeDateLimitMonth = -1;
+    const int _meterChangeDateLimitMonth = -6;
     const int _changeCounterState = 2;
     private readonly ITavizQueryService _tavizQueryService;
     public MeterChangeService(ICommonMemberQueryService memberQueryService, IChangeMeterCauseQueryService changeMeterCauseQueryService, IValidator<MeterChangeInputDto> validator, IConfiguration configuration, ITavizQueryService tavizQueryService) : base(configuration)
