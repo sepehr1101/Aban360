@@ -424,6 +424,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                 DiscountCount = moshtrakInfo.DiscountCount,
                 IsSpecial = moshtrakInfo.IsSpecial,
                 CounterType = moshtrakInfo.CounterType,
+                CounterTypeTitle = moshtrakInfo.CounterTypeTitle,
                 NotificationNumber = moshtrakInfo.NotificationMobile,
                 Description = moshtrakInfo.Description,
                 HouseValue = moshtrakInfo.HouseValue,

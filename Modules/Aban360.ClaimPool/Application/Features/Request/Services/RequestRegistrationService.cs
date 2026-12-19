@@ -527,7 +527,7 @@ internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequ
             InstallAgentState = 0, //todo
             BlockId = string.IsNullOrWhiteSpace(memberInfo.BlockCode) ? string.Empty : memberInfo.BlockCode,
             InsertWayTitle = _createAfterSaleInsertWayTitle,
-            PostalCode = memberInfo.PostalCode,
+            PostalCode = inputDto.PostalCode??memberInfo.PostalCode,
             IsSpecial = memberInfo.IsSpecial,
             ReadingNumber = memberInfo.ReadingNumber,
             CertificateNumber = string.Empty,
