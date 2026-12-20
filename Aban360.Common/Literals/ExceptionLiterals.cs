@@ -422,6 +422,7 @@
         public static string InvalidServiceLinkReturnRemoveBeforDateCheck => "قبض برگشتی جاری، قبل از بسته شدن دوره صادر شده.";
         public static string InvalidServiceLinkReturnRemoveLessThan7Days => "قبض برگشتی جاری، بیش از 7 روز گذشته صادر شده.";
         public static string InvalidConCompanyPersonnelDeserialize => "خطا در نمایش پرسنل";
+        public static string InvalidRemovedUser => "پرسنل حذف شده.";
 
         public static string InvalidInsertNerkh => " خطا در ایجاد نرخ کاربری ";
         public static string InvalidUpdateNerkh => " خطا در ویرایش نرخ ";

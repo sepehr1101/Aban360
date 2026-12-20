@@ -1,5 +1,4 @@
 ﻿using Aban360.Common.BaseEntities;
-using Newtonsoft.Json.Linq;
 using System.Text.Json;
 
 namespace Aban360.MeterPool.Domain.Features.Reading.Dtos.Queries
