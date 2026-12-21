@@ -315,7 +315,7 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             FinalAmount = s.FinalAmount,
             Amount = s.Amount,
             DiscountAmount = s.Discount ?? 0,
-            PardN = 0,
+            PardN = 0, 
             PardG = 0,
             Sum = s.FinalAmount,
             AmountItemId = s.Id, //todo: check has same id
