@@ -151,8 +151,14 @@ internal static class DockerSqlTests
         await ConnectionCapacityDockerSqlTests.RunAsync(database);
         await ClaimPoolDockerSqlTests.RunAsync(database);
         await BillIdAssignmentDockerSqlTests.RunAsync(database);
+        await NewSaleComparisonDockerSqlTests.RunAsync(database);
+        Console.WriteLine("PASS: new sale archive comparison selects original debits by tracking number, date and zone, without writes.");
         await RequestKartDockerSqlTests.RunAsync(database);
         Console.WriteLine("PASS: request kart transfer, warehouse details, retry, isolation and rollback.");
+        await RequestFinalizationDockerSqlTests.RunAsync(database);
+        Console.WriteLine("PASS: request finalization guards, concurrent duplicate, stale tracking, rollback and retry.");
+        await ManualCalculationDockerSqlTests.RunAsync(database);
+        Console.WriteLine("PASS: manual kart ownership, installment amount/payment ID, split-installment rejection and rollback.");
         await MeterReadingDiscountDockerSqlTests.RunAsync(database);
         await BillIssuanceSettingsDockerSqlTests.RunAsync(database);
         await RunSqlScriptAsync(database, Path.Combine(AppContext.BaseDirectory, "Atlas", "001_NowGenerateBillRequest.sql"));

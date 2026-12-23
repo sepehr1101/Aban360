@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Domain.Constants;
+using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.BaseEntities;
@@ -70,6 +70,24 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
             }
             return result;
         }
+        public async Task<MoshtrakOutputDto?> GetPreviousFinalizedCalculationAsync(int zoneId, int customerNumber, int trackNumber)
+        {
+            string dbName = GetDbName(zoneId);
+            // Do not read the open request or an arbitrary moshtrak row for the customer.
+            string query = $"""
+                SELECT TOP (1) master_sif MainSiphon,
+                    N_Ted_Mas SewageDomesticUnit, N_Ted_Tej SewageCommercialUnit,
+                    N_Ted_Vhd SewageOtherUnit, N_Fix SewageContractualCapacity,
+                    cod_takh DiscountTypeId, ted_takh DiscountCount, s34, s35
+                FROM [{dbName}].dbo.moshtrak
+                WHERE town = @ZoneId AND radif = @CustomerNumber
+                    AND sabt = 1 AND ISNULL(TrackingNumber, 0) <> @TrackNumber
+                ORDER BY date_sabt DESC, Id DESC
+                """;
+            return await _sqlReportConnection.QueryFirstOrDefaultAsync<MoshtrakOutputDto>(query,
+                new { zoneId, customerNumber, trackNumber });
+        }
+
         public async Task<MoshtrakOutputDto> Get(int id, int zoneId)
         {
             string dbName = GetDbName(zoneId);

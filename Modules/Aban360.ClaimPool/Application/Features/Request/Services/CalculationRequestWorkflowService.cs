@@ -37,44 +37,20 @@ internal sealed class CalculationRequestWorkflowService : AbstractBaseConnection
     private readonly ITrackingQueryService _trackingQueryService;
     private readonly IMoshtrakQueryService _moshtrakQueryService;
     private readonly IGhestQueryService _ghestQueryService;
-    static int _requestOrigin = 12;
-    static int _calculationConfirmedStatus = (int)TrackingStatusEnum.CalculationConfirmed;
-    static int _setAssessmentResult = (int)TrackingStatusEnum.SetAssessmentResult;
-    static int _reCalculateRequired = (int)TrackingStatusEnum.ReCalculation;
-    static int[] _allowedStatus =
-    {
-        _reCalculateRequired,
-        _setAssessmentResult,
-        _calculationConfirmedStatus 
-    };
+    private readonly IKartQueryService _kartQueryService;
+    private const int RequestOrigin = 12;
+
     public async Task CalculationRequestConfirmAsync(SetCalculationRequestInputDto inputDto, int userCode, CancellationToken cancellationToken)
     {
         TrackingOutputDto latestTrackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
         MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.GetValid(new MoshtrakGetDto(latestTrackingInfo.ZoneId, null, null, latestTrackingInfo.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
         IEnumerable<InstallmentRequestDataOutputDto> installments = await _ghestQueryService.Get(latestTrackingInfo.StringTrackNumber, latestTrackingInfo.ZoneId);
-        CalculationRequestConfirmValidation(installments, latestTrackingInfo, moshtrakInfo.CustomerNumber);
-        TrackingInsertDuplicateDto trackingInsertDuplicateDto = new(latestTrackingInfo.TrackNumber, _calculationConfirmedStatus, inputDto.Description, userCode, _requestOrigin, true, false);
-        await CalculationRequestConfirmExecuteSqlCommand(trackingInsertDuplicateDto);
+        ValidateConfirmation(installments, latestTrackingInfo, moshtrakInfo.CustomerNumber);
+        TrackingInsertDuplicateDto trackingStep = new(latestTrackingInfo.TrackNumber, (int)TrackingStatusEnum.CalculationConfirmed, inputDto.Description, userCode, RequestOrigin, true, false);
+        await RecordCalculationStatusAsync(trackingStep, latestTrackingInfo);
     }
 
-    private TrackingInsertDto CalculationRequestConfirmGetTrackingCreateDto(SetCalculationRequestInputDto inputDto, TrackingOutputDto latestTrackingInfo, int userCode)
-    {
-        return new TrackingInsertDto()
-        {
-            TrackNumber = latestTrackingInfo.TrackNumber,
-            ZoneId = latestTrackingInfo.ZoneId,
-            BillId = latestTrackingInfo.BillId,
-            ServiceGroupId = latestTrackingInfo.ServiceGroupId,
-            StatusId = _calculationConfirmedStatus,
-            InsertByUserId = userCode,
-            Description = inputDto.Description,
-            NotificationMobile = latestTrackingInfo.NotificationMobile,
-            NeighbourBillId = latestTrackingInfo.NeighbourBillId,
-            RequestOrigin = _requestOrigin,
-        };
-    }
-
-    private async Task CalculationRequestConfirmExecuteSqlCommand(TrackingInsertDuplicateDto trackingInsertDuplicateDto)
+    private async Task RecordCalculationStatusAsync(TrackingInsertDuplicateDto trackingStep, TrackingOutputDto trackingInfo)
     {
         using (IDbConnection connection = _sqlReportConnection)
         {
@@ -83,17 +59,17 @@ internal sealed class CalculationRequestWorkflowService : AbstractBaseConnection
                 connection.Open();
             }
 
-            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.ReadUncommitted))
+            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
                 TrackingCommandService trackingCommandService = new(connection, transaction);
-                await trackingCommandService.UpdateIsConsiderdLatest(trackingInsertDuplicateDto.TrackNumber, true);
-                await trackingCommandService.InsertDuplicate(trackingInsertDuplicateDto);
+                await trackingCommandService.MarkLatestForFinalizationAsync(trackingInfo);
+                await trackingCommandService.InsertDuplicate(trackingStep);
                 transaction.Commit();
             }
         }
     }
 
-    private void CalculationRequestConfirmValidation(IEnumerable<InstallmentRequestDataOutputDto> installments, TrackingOutputDto latestTrackingInfo, int customerNumber)
+    private void ValidateConfirmation(IEnumerable<InstallmentRequestDataOutputDto> installments, TrackingOutputDto latestTrackingInfo, int customerNumber)
     {
         if (!installments.Any())
         {
@@ -105,63 +81,42 @@ internal sealed class CalculationRequestWorkflowService : AbstractBaseConnection
             throw new InvalidTrackingException(ExceptionLiterals.SetBillId);
         }
 
-        if (!_allowedStatus.Contains(latestTrackingInfo.StatusId))
+        TrackingStatusEnum status = (TrackingStatusEnum)latestTrackingInfo.StatusId;
+        if (status is not (TrackingStatusEnum.ReCalculation or TrackingStatusEnum.SetAssessmentResult or TrackingStatusEnum.CalculationConfirmed))
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
         }
     }
 
-    static int _recalculateStatus = (int)TrackingStatusEnum.ReCalculation;
-    static int _deletedSatatus = (int)TrackingStatusEnum.Deleted;
-    static int[] _disallowedStatusIds =
-    {
-        _recalculateStatus,
-        _deletedSatatus
-    };
     public async Task ReCalculationRequestAsync(TrackNumberWithDescriptionInputDto inputDto, int userCode, CancellationToken cancellationToken)
     {
         TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
         MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, inputDto.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
-        ReCalculationRequestValidate(inputDto.TrackNumber, trackingInfo.StatusId, moshtrakInfo.IsRegistered);
-        TrackingInsertDuplicateDto trackingInsertDto = ReCalculationRequestGetTrackingInsertDto(inputDto, userCode);
-        string dbName = GetDbName(trackingInfo.ZoneId);
-        using (IDbConnection connection = _sqlReportConnection)
-        {
-            if (connection.State != ConnectionState.Open)
-                connection.Open();
-            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
-            {
-                TrackingCommandService trackingCommandService = new(connection, transaction);
-                await trackingCommandService.UpdateIsConsiderdLatest(inputDto.TrackNumber, true);
-                await trackingCommandService.InsertDuplicate(trackingInsertDto);
-                transaction.Commit();
-            }
-        }
+        ValidateRecalculation(trackingInfo.StatusId, moshtrakInfo.IsRegistered);
+        TrackingInsertDuplicateDto trackingStep = new(inputDto.TrackNumber, (int)TrackingStatusEnum.ReCalculation, inputDto.Description, userCode, RequestOrigin, true, false);
+        await RecordCalculationStatusAsync(trackingStep, trackingInfo);
     }
 
-    private void ReCalculationRequestValidate(int trackNumber, int statusId, bool isRegistered)
+    private void ValidateRecalculation(int statusId, bool isRegistered)
     {
-        if (isRegistered == true || _disallowedStatusIds.Contains(statusId)) //and not Deleted
+        TrackingStatusEnum status = (TrackingStatusEnum)statusId;
+        if (isRegistered || status is TrackingStatusEnum.ReCalculation or TrackingStatusEnum.Deleted)
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
         }
     }
 
-    private TrackingInsertDuplicateDto ReCalculationRequestGetTrackingInsertDto(TrackNumberWithDescriptionInputDto inputDto, int userCode)
-    {
-        return new TrackingInsertDuplicateDto(inputDto.TrackNumber, _recalculateStatus, inputDto.Description, userCode, _requestOrigin, true, false);
-    }
-
-    private readonly IKartQueryService _kartQueryService;
     static string _title = "مبالغ و تخفیفات";
     public async Task<ReportOutput<SaleAndAfterSaleHeaderOutputDto, SaleAndAfterSaleDataOutputDto>> CalculationRequestDisplayAsync(int trackNumber, CancellationToken cancellationToken)
     {
         TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(trackNumber);
-        IEnumerable<CalculationRequestDisplayDataOutputDto> data = await _kartQueryService.Get(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
-        IEnumerable<SaleAndAfterSaleDataOutputDto> resultData = data.Select(s => new SaleAndAfterSaleDataOutputDto(s.Id, s.Title, s.Amount + s.Discount, s.Discount, s.Amount, s.DiscountTypeId, s.DiscountTypeTitle, s.Removable));
-        long amount = resultData?.Sum(c => c.Amount) ?? 0;
-        long discount = resultData?.Sum(c => c.Discount) ?? 0;
-        SaleAndAfterSaleHeaderOutputDto header = new(amount, discount, amount - discount, resultData?.Count() ?? 0, trackingInfo.TrackId); //todo: true or not
+        IEnumerable<CalculationRequestDisplayDataOutputDto> kartRows = await _kartQueryService.Get(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
+        List<SaleAndAfterSaleDataOutputDto> resultData = kartRows.Select(row => new SaleAndAfterSaleDataOutputDto(
+            row.Id, row.Title, row.Amount, row.Discount, row.FinalAmount,
+            row.DiscountTypeId, row.DiscountTypeTitle, row.Removable)).ToList();
+        long amount = resultData.Sum(row => row.Amount);
+        long discount = resultData.Sum(row => row.Discount) ?? 0;
+        SaleAndAfterSaleHeaderOutputDto header = new(amount, discount, resultData.Sum(row => row.FinalAmount), resultData.Count, trackingInfo.TrackId);
         return new ReportOutput<SaleAndAfterSaleHeaderOutputDto, SaleAndAfterSaleDataOutputDto>(_title, header, resultData);
     }
 }

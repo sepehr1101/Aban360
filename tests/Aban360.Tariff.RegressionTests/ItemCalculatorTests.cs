@@ -170,6 +170,42 @@ public sealed class ItemCalculatorTests
     }
 
     [Theory]
+    [InlineData("1234567890123", 30, false)]
+    [InlineData("1179720112", 30, true)]
+    [InlineData("1179720112", 0, false)]
+    public void MontazeriSewageFormulaDoesNotReadNullableInputsOutsideItsEligibility(
+        string billId, int duration, bool subscription)
+    {
+        CustomerInfoOutputDto customer = Customer();
+        customer.BillId = billId;
+        customer.SewageCalcState = 0;
+        ConsumptionPartialInfo period = new(0, 0, 0, duration, default, default, Start, End, 20);
+        TariffItemResult result = Invoke("FazelabCalculator", "Calculate",
+            new ConsumptionInfo(Start, End, 0, 30, 0, 1), new NerkhGetDto { Date2 = End },
+            null!, null!, 1, new ZaribGetDto(), Start, End, 30, customer, 0d, End,
+            subscription, false, period, new TariffItemResult(), Array.Empty<int>(), 0d);
+        Assert.Equal(0d, result.Summation);
+    }
+
+    [Fact]
+    public void MontazeriSewageFormulaStillRunsForEligibleSubscriber()
+    {
+        CustomerInfoOutputDto customer = Customer();
+        customer.BillId = "1179720112";
+        customer.DomesticUnit = 1300;
+        customer.SewageCalcState = 0;
+        ConsumptionPartialInfo period = new(0, 0, 0, 30, default, default, Start, End, 20);
+        ZaribGetDto coefficient = new() { Zb = 1, Zb1 = 1, Zb3 = 1 };
+        TariffItemResult result = Invoke("FazelabCalculator", "Calculate",
+            new ConsumptionInfo(Start, End, 0, 30, 0, 1), new NerkhGetDto { Date2 = End },
+            0d, 20, 100, coefficient, Start, End, 30, customer, 0d, End,
+            false, false, period, new TariffItemResult(), Array.Empty<int>(), 0d);
+        // Preserve the existing special-case formula, including its excess component.
+        Assert.Equal(469840d, result.Allowed, 3);
+        Assert.Equal(-421500d, result.Disallowed, 3);
+    }
+
+    [Theory]
     [InlineData(0, 0, 0)]
     [InlineData(15, 1500, 0)]
     [InlineData(30, 2000, 2000)]

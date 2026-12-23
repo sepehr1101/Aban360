@@ -21,6 +21,7 @@ using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;
 using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -39,7 +40,7 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
 {
     public RequestFinalizationService(IHttpContextAccessor contextAccessor, ITrackingQueryService trackingQueryService, IMoshtrakQueryService moshtrakQueryService, IExaminationQueryService examinationQueryService, ICommonMemberQueryService commonMemberQueryService, ICommonZoneService commonZoneService, IValidator<RequestConfirmInputDto> validator, IConfiguration configuration, IGhestQueryService ghestQueryService, IVariabService variabService, IT52QueryService t52QueryService,
         IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler,
-        ILogger<RequestFinalizationService> logger) : base(configuration)
+        ILogger<RequestFinalizationService> logger, IKartQueryService kartQueryService) : base(configuration)
     {
         _contextAccessor = contextAccessor;
         _contextAccessor.NotNull(nameof(contextAccessor));
@@ -68,6 +69,8 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         _smsOldHandler = smsOldHandler;
         _smsOldHandler.NotNull(nameof(smsOldHandler));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _kartQueryService = kartQueryService;
+        _kartQueryService.NotNull(nameof(kartQueryService));
     }
 
     private readonly IEquipmentBrokerZoneQueryService _equipmentBrokerZoneQueryService;
@@ -81,7 +84,6 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
     private readonly ICommonZoneService _commonZoneService;
     private readonly IValidator<RequestConfirmInputDto> _validator;
     private string _currentDateJalali = DateTime.Now.ToShortPersianDateString();
-    private int _amountConfirmedStatusId = (int)TrackingStatusEnum.AmountIsConfirmed;
     private int _requestConfirmStatusId = (int)TrackingStatusEnum.Registered;
     private int _validCounterStateCode = (int)CounterStateCodeEnum.Common;
     private int _saleGroupServiceId = ReportLiterals.SaleRequestTypeId;
@@ -89,27 +91,27 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
     static int _requestOrigin = 12;
     public async Task RequestCofirmeAsync(RequestConfirmInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
     {
-        await RequestCofirmeInputValidate(inputDto, cancellationToken);
+        await ValidateConfirmationInputAsync(inputDto, cancellationToken);
         TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
         AssessmentDataOutputDto assessmentInfo = await _examinationQueryService.GetLatestByTrackNumber(inputDto.TrackNumber);
         MoshtrakOutputDto? moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, inputDto.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
-        RequestCofirmeValidate(moshtrakInfo, trackingInfo);
+        ValidateConfirmation(moshtrakInfo, trackingInfo);
         bool isSale = trackingInfo.ServiceGroupId == _saleGroupServiceId;
         MoshtrakSabtUpdateDto moshtrakUpdateDto = new(moshtrakInfo.Id, true, inputDto.Description);
         TrackingInsertDuplicateDto trackingInsertDto = new(inputDto.TrackNumber, _requestConfirmStatusId, inputDto.Description, int.Parse(appUser.Username), _requestOrigin, true, false);
-        CustomerInsertDto? customerInsertDto = new();
-        CustomerUpdateDto? customerUpdateDto = new();
+        CustomerInsertDto? customerInsertDto = null;
+        CustomerUpdateDto? customerUpdateDto = null;
         if (isSale)
         {
-            customerInsertDto = RequestCofirmeGetCustomerInsertDto(moshtrakInfo, trackingInfo, assessmentInfo);
+            customerInsertDto = CreateSaleCustomer(moshtrakInfo, trackingInfo, assessmentInfo);
         }
         else
         {
             MemberInfoGetDto memberInfo = await _commonMemberQueryService.Get(new ZoneIdAndCustomerNumber(trackingInfo.ZoneId, moshtrakInfo.CustomerNumber));
-            customerUpdateDto = RequestCofirmeGetCustomerUpdateAfterSetNewValues(moshtrakInfo, memberInfo);
+            customerUpdateDto = CreateAfterSaleCustomerUpdate(moshtrakInfo, memberInfo);
         }
 
-        await RequestCofirmeExecSql(moshtrakUpdateDto, trackingInsertDto, customerInsertDto, customerUpdateDto, appUser, trackingInfo, moshtrakInfo, isSale);
+        await PersistConfirmationAsync(moshtrakUpdateDto, trackingInsertDto, customerInsertDto, customerUpdateDto, appUser, trackingInfo, moshtrakInfo, isSale);
 
         if (isSale && moshtrakInfo.HasBroker)
         {
@@ -117,52 +119,52 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         }
     }
 
-    private async Task RequestCofirmeExecSql(MoshtrakSabtUpdateDto moshtrakUpdateDto, TrackingInsertDuplicateDto trackingInsertDto, CustomerInsertDto? customerInsertDto, CustomerUpdateDto? customerUpdateDto, IAppUser appUser, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo, bool isSale)
+    private async Task PersistConfirmationAsync(MoshtrakSabtUpdateDto moshtrakUpdateDto, TrackingInsertDuplicateDto trackingInsertDto, CustomerInsertDto? customerInsertDto, CustomerUpdateDto? customerUpdateDto, IAppUser appUser, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo, bool isSale)
     {
         int trackNumber = trackingInsertDto.TrackNumber;
         int zoneId = moshtrakInfo.ZoneId;
         string dbName = GetDbName(zoneId);
-        int archMemRecordId = 0;
-        using (IDbConnection connection = _sqlReportConnection)
+        int archMemRecordId;
+        using IDbConnection connection = _sqlReportConnection;
+        if (connection.State != ConnectionState.Open)
         {
-            if (connection.State != ConnectionState.Open)
-            {
-                connection.Open();
-            }
-
-            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
-            {
-                MoshtrakCommandService moshtrakCommandService = new(connection, transaction);
-                TrackingCommandService trackingCommandService = new(connection, transaction);
-                MembersCommandService membersCommandService = new(connection, transaction);
-                ArchMemCommandService archMemCommandService = new(connection, transaction);
-                ClientsCommandService clientsCommandService = new(connection, transaction);
-                OpLogWithTransactionCommandService opLogCommandService = new(_contextAccessor, connection, transaction);
-                await moshtrakCommandService.UpdateSabt(moshtrakUpdateDto, dbName);
-                await trackingCommandService.UpdateIsConsiderdLatest(trackNumber, true);
-                await trackingCommandService.InsertDuplicate(trackingInsertDto);
-                if (isSale)
-                {
-                    await membersCommandService.Insert(customerInsertDto, dbName);
-                    archMemRecordId = await archMemCommandService.InsertNew(customerInsertDto, dbName);
-                }
-                else
-                {
-                    await membersCommandService.Update(customerUpdateDto, dbName);
-                    archMemRecordId = await archMemCommandService.Insert(customerUpdateDto, dbName, dbName);
-                }
-
-                string opLogText = string.Format(OpLogLiterals.RequestConfirmTracking, trackNumber, zoneId, archMemRecordId);
-                await clientsCommandService.InsertByArchMemId(archMemRecordId, dbName);
-                KartCommandService kartCommandService = new(connection, transaction);
-                await kartCommandService.FinalizeRequestAsync(dbName, trackingInfo, moshtrakInfo);
-                await opLogCommandService.Insert(opLogText, appUser);
-                transaction.Commit();
-            }
+            connection.Open();
         }
+
+        using IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable);
+        MoshtrakCommandService moshtrakCommandService = new(connection, transaction);
+        TrackingCommandService trackingCommandService = new(connection, transaction);
+        MembersCommandService membersCommandService = new(connection, transaction);
+        ArchMemCommandService archMemCommandService = new(connection, transaction);
+        ClientsCommandService clientsCommandService = new(connection, transaction);
+        OpLogWithTransactionCommandService opLogCommandService = new(_contextAccessor, connection, transaction);
+
+        // Claim the still-open request and confirm the latest tracking state before other writes.
+        await trackingCommandService.MarkLatestForFinalizationAsync(trackingInfo);
+        await moshtrakCommandService.RegisterForFinalizationAsync(moshtrakUpdateDto, dbName, trackNumber, zoneId);
+        KartCommandService kartCommandService = new(connection, transaction);
+        await kartCommandService.ValidateRequestInstallmentsAsync(trackingInfo, dbName);
+        await trackingCommandService.InsertDuplicate(trackingInsertDto);
+
+        if (isSale)
+        {
+            await membersCommandService.Insert(customerInsertDto, dbName);
+            archMemRecordId = await archMemCommandService.InsertNew(customerInsertDto, dbName);
+        }
+        else
+        {
+            await membersCommandService.Update(customerUpdateDto, dbName);
+            archMemRecordId = await archMemCommandService.Insert(customerUpdateDto, dbName, dbName);
+        }
+
+        string opLogText = string.Format(OpLogLiterals.RequestConfirmTracking, trackNumber, zoneId, archMemRecordId);
+        await clientsCommandService.InsertByArchMemId(archMemRecordId, dbName);
+        await kartCommandService.FinalizeRequestAsync(dbName, trackingInfo, moshtrakInfo);
+        await opLogCommandService.Insert(opLogText, appUser);
+        transaction.Commit();
     }
 
-    private CustomerInsertDto RequestCofirmeGetCustomerInsertDto(MoshtrakOutputDto moshtrakInfo, TrackingOutputDto trackingInfo, AssessmentDataOutputDto assessmentInfo)
+    private CustomerInsertDto CreateSaleCustomer(MoshtrakOutputDto moshtrakInfo, TrackingOutputDto trackingInfo, AssessmentDataOutputDto assessmentInfo)
     {
         return new CustomerInsertDto()
         {
@@ -224,7 +226,7 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         };
     }
 
-    private CustomerUpdateDto RequestCofirmeGetCustomerUpdateDto(MemberInfoGetDto memberInfo)
+    private CustomerUpdateDto CreateExistingCustomerSnapshot(MemberInfoGetDto memberInfo)
     {
         return new CustomerUpdateDto()
         {
@@ -283,26 +285,18 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         };
     }
 
-    private CustomerUpdateDto RequestCofirmeGetCustomerUpdateAfterSetNewValues(MoshtrakOutputDto moshtrakInfo, MemberInfoGetDto memberInfo)
+    private CustomerUpdateDto CreateAfterSaleCustomerUpdate(MoshtrakOutputDto moshtrakInfo, MemberInfoGetDto memberInfo)
     {
-        CustomerUpdateDto updateDto = RequestCofirmeGetCustomerUpdateDto(memberInfo);
-        MoshtrakServiceDto moshtrackService = RequestCofirmeGetMoshtrakService(moshtrakInfo);
-        if (moshtrackService.HasEnsheabFazelab)
+        CustomerUpdateDto updateDto = CreateExistingCustomerSnapshot(memberInfo);
+        if (moshtrakInfo.HasEnsheabFazelab)
         {
             updateDto.SewageRequestDateJalali = _currentDateJalali;
-            updateDto.Siphon100 = moshtrakInfo.Siphon100;
-            updateDto.Siphon125 = moshtrakInfo.Siphon125;
-            updateDto.Siphon150 = moshtrakInfo.Siphon150;
-            updateDto.Siphon200 = moshtrakInfo.Siphon200;
-            updateDto.Siphon5 = 0;
-            updateDto.Siphon6 = 0;
-            updateDto.Siphon7 = 0;
-            updateDto.Siphon8 = 0;
+            ApplySiphonCounts(updateDto, moshtrakInfo);
             updateDto.MainSiphon = moshtrakInfo.MainSiphon;
             updateDto.CommonSiphon = moshtrakInfo.CommonSiphon;
         }
 
-        if (moshtrackService.HasTaqirName)
+        if (moshtrakInfo.HasTaqirName)
         {
             updateDto.FirstName = moshtrakInfo.FirstName ?? string.Empty;
             updateDto.Surname = moshtrakInfo.Surname ?? string.Empty;
@@ -314,7 +308,7 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
             updateDto.PostalCode = moshtrakInfo.PostalCode ?? string.Empty;
         }
 
-        if (moshtrackService.HasTaqirVahed)
+        if (moshtrakInfo.HasTaqirVahed)
         {
             updateDto.CommertialUnit = moshtrakInfo.CommercialUnit;
             updateDto.DomesticUnit = moshtrakInfo.DomesticUnit;
@@ -324,34 +318,27 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
             updateDto.ImprovementOverall = moshtrakInfo.ImprovementOverall;
         }
 
-        if (moshtrackService.HasTaqirKarbari)
+        if (moshtrakInfo.HasTaqirKarbari)
         {
             updateDto.UsageSellId = moshtrakInfo.UsageId;
         }
 
-        if (moshtrackService.HasTaqirQotrEnsheab)
+        if (moshtrakInfo.HasTaqirQotrEnsheab)
         {
             updateDto.MeterDiameterId = moshtrakInfo.MeterDiameterId;
         }
 
-        if (moshtrackService.HasSifoonEzafe)
+        if (moshtrakInfo.HasSifoonEzafe)
         {
-            updateDto.Siphon100 = moshtrakInfo.Siphon100;
-            updateDto.Siphon125 = moshtrakInfo.Siphon125;
-            updateDto.Siphon150 = moshtrakInfo.Siphon150;
-            updateDto.Siphon200 = moshtrakInfo.Siphon200;
-            updateDto.Siphon5 = 0;
-            updateDto.Siphon6 = 0;
-            updateDto.Siphon7 = 0;
-            updateDto.Siphon8 = 0;
+            ApplySiphonCounts(updateDto, moshtrakInfo);
         }
 
-        if (moshtrackService.HasTaqirQotrSifoon)
+        if (moshtrakInfo.HasTaqirQotrSifoon)
         {
             updateDto.MainSiphon = moshtrakInfo.MainSiphon;
         }
 
-        if (moshtrackService.HasZarfiatQarardadi)
+        if (moshtrakInfo.HasZarfiatQarardadi)
         {
             updateDto.ContractualCapacity = moshtrakInfo.ContractualCapacity;
         }
@@ -359,17 +346,29 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         return updateDto;
     }
 
-    private async Task RequestCofirmeInputValidate(RequestConfirmInputDto inputDto, CancellationToken cancellationToken)
+    private static void ApplySiphonCounts(CustomerUpdateDto updateDto, MoshtrakOutputDto moshtrakInfo)
     {
-        var validationResult = await _validator.ValidateAsync(inputDto, cancellationToken);
+        updateDto.Siphon100 = moshtrakInfo.Siphon100;
+        updateDto.Siphon125 = moshtrakInfo.Siphon125;
+        updateDto.Siphon150 = moshtrakInfo.Siphon150;
+        updateDto.Siphon200 = moshtrakInfo.Siphon200;
+        updateDto.Siphon5 = 0;
+        updateDto.Siphon6 = 0;
+        updateDto.Siphon7 = 0;
+        updateDto.Siphon8 = 0;
+    }
+
+    private async Task ValidateConfirmationInputAsync(RequestConfirmInputDto inputDto, CancellationToken cancellationToken)
+    {
+        ValidationResult validationResult = await _validator.ValidateAsync(inputDto, cancellationToken);
         if (!validationResult.IsValid)
         {
-            var message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
+            string message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
             throw new CustomValidationException(message);
         }
     }
 
-    private void RequestCofirmeValidate(MoshtrakOutputDto? moshtrakInfo, TrackingOutputDto trackingInfo)
+    private void ValidateConfirmation([System.Diagnostics.CodeAnalysis.NotNull] MoshtrakOutputDto? moshtrakInfo, TrackingOutputDto trackingInfo)
     {
         if (moshtrakInfo is null)
         {
@@ -381,7 +380,7 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
             throw new InvalidTrackingException(ExceptionLiterals.NotFoundAnyOpenTrack);
         }
 
-        if (trackingInfo.StatusId != _amountConfirmedStatusId)
+        if (trackingInfo.StatusId != (int)TrackingStatusEnum.AmountIsConfirmed)
         {
             throw new InvalidTrackingException("پرونده در وضعیت «تأیید مبلغ شده» نیست. جزئیات را در بخش پیگیری درخواست مشاهده نمایید.");
         }
@@ -392,86 +391,50 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
         }
     }
 
-    private MoshtrakServiceDto RequestCofirmeGetMoshtrakService(MoshtrakOutputDto serviceSelected)
-    {
-        return new MoshtrakServiceDto()
-        {
-            s0 = serviceSelected.s0,
-            s1 = serviceSelected.s1,
-            s2 = serviceSelected.s2,
-            s3 = serviceSelected.s3,
-            s4 = serviceSelected.s4,
-            s5 = serviceSelected.s5,
-            s8 = serviceSelected.s8,
-            s9 = serviceSelected.s9,
-            s10 = serviceSelected.s10,
-            s11 = serviceSelected.s11,
-            s12 = serviceSelected.s12,
-            s13 = serviceSelected.s13,
-            s14 = serviceSelected.s14,
-            s15 = serviceSelected.s15,
-            s16 = serviceSelected.s16,
-            s17 = serviceSelected.s17,
-            s18 = serviceSelected.s18,
-            s19 = serviceSelected.s19,
-            s20 = serviceSelected.s20,
-            s21 = serviceSelected.s21,
-            s22 = serviceSelected.s22,
-            s23 = serviceSelected.s23,
-            s24 = serviceSelected.s24,
-            s25 = serviceSelected.s25,
-            s26 = serviceSelected.s26,
-            s27 = serviceSelected.s27,
-            s28 = serviceSelected.s28,
-            s29 = serviceSelected.s29,
-            s30 = serviceSelected.s30,
-            s31 = serviceSelected.s31,
-            s32 = serviceSelected.s32,
-            s33 = serviceSelected.s33,
-            s34 = serviceSelected.s34,
-            s35 = serviceSelected.s35,
-            s36 = serviceSelected.s36,
-            s37 = serviceSelected.s37,
-            s38 = serviceSelected.s38,
-            s39 = serviceSelected.s39,
-            s40 = serviceSelected.s40,
-            s41 = serviceSelected.s41,
-            s42 = serviceSelected.s42,
-            s43 = serviceSelected.s43,
-            s44 = serviceSelected.s44,
-            s45 = serviceSelected.s45,
-            s46 = serviceSelected.s46,
-            s47 = serviceSelected.s47,
-            s48 = serviceSelected.s48,
-        };
-    }
-
     private readonly IGhestQueryService _ghestQueryService;
-    static int _amountIsConfirmedStatus = (int)TrackingStatusEnum.AmountIsConfirmed;
-    static int _calculationConfirmedStatus = (int)TrackingStatusEnum.CalculationConfirmed;
+    private readonly IKartQueryService _kartQueryService;
     public async Task AmountRequestConfirmAsync(SetCalculationRequestInputDto inputDto, int userCode, CancellationToken cancellationToken)
     {
-        TrackingOutputDto latestTrackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
-        IEnumerable<InstallmentRequestDataOutputDto> installments = await _ghestQueryService.Get(latestTrackingInfo.StringTrackNumber, latestTrackingInfo.ZoneId);
-        AmountRequestConfirmValidate(installments, latestTrackingInfo.StatusId);
-        TrackingInsertDuplicateDto trackingInsertDuplicateDto = new(latestTrackingInfo.TrackNumber, _amountIsConfirmedStatus, inputDto.Description, userCode, _requestOrigin, true, false);
-        await AmountRequestConfirmExecuteSqlCommand(trackingInsertDuplicateDto);
+        TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
+        IEnumerable<InstallmentRequestDataOutputDto> installments = await _ghestQueryService.Get(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
+        ValidateAmountConfirmation(installments, trackingInfo.StatusId);
+
+        IEnumerable<KartGetDto> kartRows = await _kartQueryService.GetAll(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
+        ValidateInstallmentTotal(installments, kartRows);
+
+        TrackingInsertDuplicateDto trackingStep = CreateAmountConfirmationStep(trackingInfo.TrackNumber, inputDto.Description, userCode);
+        await PersistAmountConfirmationAsync(trackingStep, trackingInfo);
     }
 
-    private void AmountRequestConfirmValidate(IEnumerable<InstallmentRequestDataOutputDto> installments, int previousStatusId)
+    private static void ValidateAmountConfirmation(IEnumerable<InstallmentRequestDataOutputDto> installments, int previousStatusId)
     {
         if (!installments.Any())
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidEmpyInstallment);
         }
 
-        if (previousStatusId != _calculationConfirmedStatus)
+        if (previousStatusId != (int)TrackingStatusEnum.CalculationConfirmed)
         {
             throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
         }
     }
 
-    private async Task AmountRequestConfirmExecuteSqlCommand(TrackingInsertDuplicateDto trackingInsertDuplicateDto)
+    private static void ValidateInstallmentTotal(IEnumerable<InstallmentRequestDataOutputDto> installments, IEnumerable<KartGetDto> kartRows)
+    {
+        long installmentTotal = installments.Sum(installment => installment.Amount);
+        long payableTotal = kartRows.Sum(row => row.Sum);
+        if (installmentTotal != payableTotal)
+        {
+            throw new InvalidTrackingException(ExceptionLiterals.InstallmentTotalMismatch(installmentTotal, payableTotal));
+        }
+    }
+
+    private static TrackingInsertDuplicateDto CreateAmountConfirmationStep(int trackNumber, string? description, int userCode)
+    {
+        return new TrackingInsertDuplicateDto(trackNumber, (int)TrackingStatusEnum.AmountIsConfirmed, description, userCode, _requestOrigin, true, false);
+    }
+
+    private async Task PersistAmountConfirmationAsync(TrackingInsertDuplicateDto trackingInsertDuplicateDto, TrackingOutputDto trackingInfo)
     {
         using (IDbConnection connection = _sqlReportConnection)
         {
@@ -480,10 +443,12 @@ internal sealed class RequestFinalizationService : AbstractBaseConnection, IRequ
                 connection.Open();
             }
 
-            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.ReadUncommitted))
+            using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
                 TrackingCommandService trackingCommandService = new(connection, transaction);
-                await trackingCommandService.UpdateIsConsiderdLatest(trackingInsertDuplicateDto.TrackNumber, true);
+                await trackingCommandService.MarkLatestForFinalizationAsync(trackingInfo);
+                KartCommandService kartCommandService = new(connection, transaction);
+                await kartCommandService.ValidateRequestInstallmentsAsync(trackingInfo, GetDbName(trackingInfo.ZoneId));
                 await trackingCommandService.InsertDuplicate(trackingInsertDuplicateDto);
                 transaction.Commit();
             }

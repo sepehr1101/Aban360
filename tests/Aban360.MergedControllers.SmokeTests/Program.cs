@@ -191,6 +191,13 @@ public sealed class ExistingScenariosTests
                         ";sewageCommercialUnit:Int32:NotNull:;sewageContractualCapacity:Int32:NotNull:;sewageDomesticUnit:Int32:NotNull:;sewageOtherUnit:Int32:NotNull:;siphon100:",
                         StringComparison.Ordinal)).ToArray()
                 },
+                // Assessment result accepts independent, optional sewage measurements.
+                "v1/assessment/result" or "v1/assessment/result-completion" => contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape.Replace(";siphon100:",
+                        ";sewageCommercialUnit:Int32?:Nullable:;sewageContractualCapacity:Int32?:Nullable:;sewageDomesticUnit:Int32?:Nullable:;sewageOtherUnit:Int32?:Nullable:;siphon100:",
+                        StringComparison.Ordinal)).ToArray()
+                },
                 "v1/bill-return-cause/all" or "v1/bill-return-cause/get/{id}" or "v1/bill-return-cause/create" or "v1/bill-return-cause/update" => contract with
                 {
                     Shapes = contract.Shapes.Select(shape => shape
@@ -240,6 +247,7 @@ public sealed class ExistingScenariosTests
         static string ProjectReadingDetail(string shape)
         {
             // Reading DTO cleanup removed unused fields and exposed Traverse and EmptyUnit.
+            // ReadingLoad also added the calculated per-customer alarm flags.
             const string marker = "DetailDataOutputDto{";
             int start = shape.IndexOf(marker, StringComparison.Ordinal);
             if (start < 0) return shape;
@@ -252,7 +260,8 @@ public sealed class ExistingScenariosTests
             IEnumerable<string> fields = shape[start..end].Split(';')
                 .Where(field => !removed.Contains(field[..field.IndexOf(':')]))
                 .Select(field => field.Replace("sureName:", "surName:", StringComparison.Ordinal))
-                .Concat(["emptyUnit:Int32:NotNull:", "traverse:String:Nullable:"])
+                .Concat(["emptyUnit:Int32:NotNull:", "traverse:String:Nullable:",
+                    "alarms:ReaderAlarmsGetDto{isCloseCounterState:Boolean:NotNull:;isConstructionBranchType:Boolean:NotNull:;isMalfunctionCounterState:Boolean:NotNull:;isNoramalDeletionState:Boolean:NotNull:}:NotNull:"])
                 .Order();
             return shape[..start] + string.Join(";", fields) + shape[end..];
         }

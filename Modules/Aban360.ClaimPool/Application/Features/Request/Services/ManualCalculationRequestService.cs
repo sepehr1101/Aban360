@@ -1,5 +1,4 @@
 using Aban360.CalculationPool.Domain.Features.Sale.Dto.Output;
-using Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
@@ -17,6 +16,7 @@ using Aban360.Common.Extensions;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;
 using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using System.Data;
@@ -35,15 +35,14 @@ internal sealed class ManualCalculationRequestService : AbstractBaseConnection, 
     private readonly IMoshtrakQueryService _moshtrakQueryService;
     private readonly IT100QueryService _t100QueryService;
     private readonly IT15QueryService _discountTypeQueryService;
-    private readonly IValidator<KartInsertManualInputDto> _validator;
-    static string _insertBy = ReportLiterals.RayabPersian;
-    static int _manualSerial = 10000;
-    static int _operator = 666;
-    static int _kartTypeId = 8;
-    private readonly IKartQueryService _kartQueryService;
+    private readonly IValidator<KartInsertManualInputDto> _insertValidator;
     private readonly IValidator<KartRemoveManualInputDto> _removeValidator;
-    static int _removeManualSerial = 10000;
-    public ManualCalculationRequestService(IHttpContextAccessor contextAccessor, ITrackingQueryService trackingQueryService, IMoshtrakQueryService moshtrakQueryService, IT100QueryService t100QueryService, IT15QueryService discountTypeQueryService, IValidator<KartInsertManualInputDto> validator, IConfiguration configuration, IKartQueryService kartQueryService, IValidator<KartRemoveManualInputDto> removeValidator) : base(configuration)
+    private static readonly string ManualInsertedBy = ReportLiterals.RayabPersian;
+    private const int ManualSerial = 10000;
+    private const int ManualOperator = 666;
+    private const int ManualKartTypeId = 8;
+
+    public ManualCalculationRequestService(IHttpContextAccessor contextAccessor, ITrackingQueryService trackingQueryService, IMoshtrakQueryService moshtrakQueryService, IT100QueryService t100QueryService, IT15QueryService discountTypeQueryService, IValidator<KartInsertManualInputDto> validator, IConfiguration configuration, IValidator<KartRemoveManualInputDto> removeValidator) : base(configuration)
     {
         _contextAccessor = contextAccessor;
         _contextAccessor.NotNull(nameof(contextAccessor));
@@ -55,88 +54,121 @@ internal sealed class ManualCalculationRequestService : AbstractBaseConnection, 
         _t100QueryService.NotNull(nameof(t100QueryService));
         _discountTypeQueryService = discountTypeQueryService;
         _discountTypeQueryService.NotNull(nameof(discountTypeQueryService));
-        _validator = validator;
-        _validator.NotNull(nameof(validator));
-        _kartQueryService = kartQueryService;
-        _kartQueryService.NotNull(nameof(kartQueryService));
+        _insertValidator = validator;
+        _insertValidator.NotNull(nameof(validator));
         _removeValidator = removeValidator;
         _removeValidator.NotNull(nameof(removeValidator));
     }
 
     public async Task<SaleAndAfterSaleDataOutputDto> InsertAsync(KartInsertManualInputDto inputDto, IAppUser appUser, CancellationToken cancellationToken)
     {
-        await InsertInputValidate(inputDto, cancellationToken);
+        await ValidateAsync(_insertValidator, inputDto, cancellationToken);
         TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
+        ValidateManualStatus(trackingInfo.StatusId);
         MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, inputDto.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
-        KartInsertDto kartInsertDto = InsertGetKartInsertDto(inputDto, moshtrakInfo);
-        GhestUpdateDto ghestInsertDto = new(trackingInfo.StringTrackNumber, kartInsertDto.FinalAmount);
+        KartInsertDto kartRow = CreateManualKartRow(inputDto, moshtrakInfo);
+        GhestUpdateDto installmentUpdate = new(trackingInfo.StringTrackNumber, kartRow.FinalAmount);
         NumericDictionary amountItemInfo = await _t100QueryService.Get(inputDto.AmountItemId, true);
-        NumericDictionary discountTypeInfo = await _discountTypeQueryService.Get(kartInsertDto.DiscountTypeId, false);
-        string opLogText = string.Format(OpLogLiterals.RequestOfferingInsertOpLog, amountItemInfo.Title, inputDto.TrackNumber, kartInsertDto.FinalAmount, inputDto.CategoryType.ToString()); //todo: CategoryType not persian -> user dateBase
+        NumericDictionary discountTypeInfo = await _discountTypeQueryService.Get(kartRow.DiscountTypeId, false);
+        string opLogText = string.Format(OpLogLiterals.RequestOfferingInsertOpLog, amountItemInfo.Title, inputDto.TrackNumber, kartRow.FinalAmount, inputDto.CategoryType.ToString());
         string dbName = GetDbName(trackingInfo.ZoneId);
+        await PersistInsertionAsync(kartRow, installmentUpdate, trackingInfo, dbName, opLogText, appUser);
+
+        return new SaleAndAfterSaleDataOutputDto(
+            (short)kartRow.AmountItemId,
+            amountItemInfo.Title,
+            kartRow.FinalAmount + kartRow.DiscountAmount,
+            kartRow.DiscountAmount,
+            kartRow.FinalAmount,
+            kartRow.DiscountTypeId,
+            discountTypeInfo.Title,
+            true);
+    }
+
+    public async Task RemoveAsync(KartRemoveManualInputDto inputDto, CancellationToken cancellationToken)
+    {
+        await ValidateAsync(_removeValidator, inputDto, cancellationToken);
+        TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
+        ValidateManualStatus(trackingInfo.StatusId);
+        string dbName = GetDbName(trackingInfo.ZoneId);
+        await PersistRemovalAsync(inputDto.Id, trackingInfo, dbName);
+    }
+
+    private static void ValidateManualStatus(int statusId)
+    {
+        if ((TrackingStatusEnum)statusId is not (TrackingStatusEnum.SetAssessmentResult or TrackingStatusEnum.ReCalculation or TrackingStatusEnum.CalculationConfirmed))
+            throw new InvalidTrackingException(Aban360.Common.Literals.ExceptionLiterals.InvalidStatusId);
+    }
+
+    private async Task PersistInsertionAsync(KartInsertDto kartRow, GhestUpdateDto installmentUpdate, TrackingOutputDto trackingInfo, string dbName, string opLogText, IAppUser appUser)
+    {
         using (IDbConnection connection = _sqlReportConnection)
         {
             if (connection.State != ConnectionState.Open)
+            {
                 connection.Open();
+            }
             using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
+                TrackingCommandService trackingCommandService = new(connection, transaction);
+                await trackingCommandService.EnsureLatestAsync(trackingInfo);
                 KartCommandService kartCommandService = new(connection, transaction);
                 GhestCommandService ghestCommandService = new(connection, transaction);
                 OpLogWithTransactionCommandService opLogCommandService = new(_contextAccessor, connection, transaction);
-                await kartCommandService.Insert(kartInsertDto, false, dbName);
-                await ghestCommandService.Update(ghestInsertDto, dbName);
+                await kartCommandService.Insert(kartRow, false, dbName);
+                await ghestCommandService.UpdateManualAmountAsync(installmentUpdate, trackingInfo.ZoneId, dbName);
                 await opLogCommandService.Insert(opLogText, appUser);
                 transaction.Commit();
             }
         }
-
-        return new SaleAndAfterSaleDataOutputDto((short)kartInsertDto.AmountItemId, amountItemInfo.Title, kartInsertDto.FinalAmount + kartInsertDto.DiscountAmount, kartInsertDto.DiscountAmount, kartInsertDto.FinalAmount, kartInsertDto.DiscountTypeId, discountTypeInfo.Title, true);
     }
 
-    private async Task InsertInputValidate(KartInsertManualInputDto inputDto, CancellationToken cancellationToken)
+    private async Task ValidateAsync<T>(IValidator<T> validator, T inputDto, CancellationToken cancellationToken)
     {
-        var validationResult = await _validator.ValidateAsync(inputDto, cancellationToken);
+        ValidationResult validationResult = await validator.ValidateAsync(inputDto, cancellationToken);
         if (!validationResult.IsValid)
         {
-            var message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
+            string message = string.Join(", ", validationResult.Errors.Select(error => error.ErrorMessage));
             throw new CustomValidationException(message);
         }
     }
 
-    private KartInsertDto InsertGetKartInsertDto(KartInsertManualInputDto inputDto, MoshtrakOutputDto moshtrakInfo) //todo
+    private KartInsertDto CreateManualKartRow(KartInsertManualInputDto inputDto, MoshtrakOutputDto moshtrakInfo)
     {
+        // Manual items have no discount; keep the entered amount and its sign for every category.
+        long amount = inputDto.Amount;
         return new KartInsertDto()
         {
             ZoneId = moshtrakInfo.ZoneId,
             CustomerNumber = moshtrakInfo.CustomerNumber,
             ReadingNumber = moshtrakInfo.ReadingNumber,
             StringTrackNumber = moshtrakInfo.TrackNumber.ToString().PadLeft(11, '0'),
-            Serial = _manualSerial,
+            Serial = ManualSerial,
             Barge = 0,
             CurrentDateJalali = DateTime.Now.ToShortPersianDateString(),
             DueDateJalali = DateTime.Now.AddMonths(1).ToShortPersianDateString(),
             DiscountTypeId = 0,
-            FinalAmount = inputDto.Amount,
-            Amount = inputDto.Amount,
+            FinalAmount = amount,
+            Amount = amount,
             DiscountAmount = 0,
-            PardN = inputDto.Amount,
+            PardN = amount,
             PardG = 0,
-            Sum = inputDto.Amount,
+            Sum = amount,
             AmountItemId = inputDto.AmountItemId, //From T100
             SiphonId = moshtrakInfo.MainSiphon,
             UsageId = moshtrakInfo.UsageId,
             IsRegister = false,
-            TotalServicesAmount = inputDto.Amount,
-            FirstInstallment = inputDto.Amount,
+            TotalServicesAmount = amount,
+            FirstInstallment = amount,
             JGEST_FA = 0,
             PishFa = 0,
             InstallmentPercent = 100,
-            Operator = _operator,
+            Operator = ManualOperator,
             DomesticUnit = moshtrakInfo.DomesticUnit,
             CommercialUnit = moshtrakInfo.CommercialUnit,
             OtherUnit = moshtrakInfo.OtherUnit,
-            KartTypeId = _kartTypeId,
-            InsertedBy = _insertBy,
+            KartTypeId = ManualKartTypeId,
+            InsertedBy = ManualInsertedBy,
             BankDateJalali = string.Empty,
             Installment = 0,
             InstallmentCount = 1,
@@ -146,36 +178,26 @@ internal sealed class ManualCalculationRequestService : AbstractBaseConnection, 
         };
     }
 
-    public async Task RemoveAsync(KartRemoveManualInputDto inputDto, CancellationToken cancellationToken)
+    private async Task PersistRemovalAsync(int kartId, TrackingOutputDto trackingInfo, string dbName)
     {
-        await RemoveInputValidation(inputDto, cancellationToken);
-        TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
-        CalculationRequestDisplayDataOutputDto kartData = await _kartQueryService.Get(inputDto.Id, trackingInfo.ZoneId);
-        GhestUpdateDto ghestInsertDto = new(trackingInfo.StringTrackNumber, kartData.Amount * -1);
-        KartRemoveDto kartRemoveDto = new(inputDto.Id, _removeManualSerial);
-        string dbName = GetDbName(trackingInfo.ZoneId);
         using (IDbConnection connection = _sqlReportConnection)
         {
             if (connection.State != ConnectionState.Open)
+            {
                 connection.Open();
+            }
             using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
             {
+                TrackingCommandService trackingCommandService = new(connection, transaction);
+                await trackingCommandService.EnsureLatestAsync(trackingInfo);
                 KartCommandService kartCommandService = new(connection, transaction);
                 GhestCommandService ghestCommandService = new(connection, transaction);
-                await kartCommandService.Remove(kartRemoveDto, dbName);
-                await ghestCommandService.Update(ghestInsertDto, dbName);
+                long removedAmount = await kartCommandService.RemoveManualItemAsync(kartId, ManualSerial,
+                    trackingInfo.ZoneId, trackingInfo.StringTrackNumber, dbName);
+                GhestUpdateDto installmentUpdate = new(trackingInfo.StringTrackNumber, checked(-removedAmount));
+                await ghestCommandService.UpdateManualAmountAsync(installmentUpdate, trackingInfo.ZoneId, dbName);
                 transaction.Commit();
             }
-        }
-    }
-
-    private async Task RemoveInputValidation(KartRemoveManualInputDto inputDto, CancellationToken cancellationToken)
-    {
-        var validationResult = await _removeValidator.ValidateAsync(inputDto, cancellationToken);
-        if (!validationResult.IsValid)
-        {
-            var message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
-            throw new CustomValidationException(message);
         }
     }
 }

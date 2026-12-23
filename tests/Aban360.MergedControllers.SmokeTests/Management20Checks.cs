@@ -68,6 +68,18 @@ static class Management20Checks
                     {
                         if(old.GetConstructors().Single().GetParameters().Any(p=>p.ParameterType.IsGenericType&&p.ParameterType.GetGenericTypeDefinition()==typeof(FluentValidation.IValidator<>)))
                             Check((await Compare("invalid-validation")).Error is not null,"Invalid input reached SQL");
+                        if (op.Feature == "ConCompanyPersonnel" && op.Method is "UpdateAsync" or "RemoveAsync")
+                        {
+                            // Unlike the historical handler, production must reject removed personnel before writing.
+                            ServiceProbe removed = Probe(mapper, CancellationToken.None, op.Feature, op.Method);
+                            removed.Mode = "removed-personnel";
+                            ServiceConsolidationChecks.Outcome result = await ServiceConsolidationChecks.Execute(current, after!, removed);
+                            Check(result.Error == "Aban360.Common.Exceptions.InvalidTrackingException:" +
+                                Aban360.Common.Literals.ExceptionLiterals.InvalidRemovedUser &&
+                                result.Calls.Count(call => call.Contains(".GetPersonnelById(", StringComparison.Ordinal)) == 1,
+                                "Removed personnel must be rejected before persistence: " + result.Error);
+                            scenarios++;
+                        }
                         await Compare("success",fail:1);await Compare("success",cancel:1);
                         if(op.Method is "InsertAsync"&&op.Feature is "UsageGroup1" or "UsageGroup2")await Compare("duplicate");
                         continue;
@@ -156,6 +168,11 @@ static class Management20Checks
                 while(children.Count>1)children.RemoveAt(children.Count-1);
             void Personnel(object? value)
             {
+                if (value is Aban360.ClaimPool.Domain.Features.Land.Dto.Queries.ConCompanyPersonnelPersonalGetDto personnel)
+                {
+                    personnel.Index = 2;
+                    personnel.RemovedBy = state.Mode == "removed-personnel" ? Guid.Parse("22222222-2222-2222-2222-222222222222") : null;
+                }
                 if(value is Aban360.ClaimPool.Domain.Features.Land.Dto.Queries.ConCompanyPersonnelGetDto company)
                     company.ConCompanyPersonnel=JsonSerializer.Serialize(new[]{
                         new Aban360.ClaimPool.Domain.Features.Land.Dto.Queries.ConCompanyPersonnelDetailOutputDto{Id=Guid.Parse("22222222-2222-2222-2222-222222222222"),FullName="Active member",MobileNumber="09120000001",PersonnelCode="A",RemovedBy=null},

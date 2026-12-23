@@ -68,7 +68,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create
             TrackingInsertDuplicateDto trackingInsertSeenAssessmentDto = new(inputDto.TrackNumber, _seenByAssessmentStatus, inputDto.Description, assessmentCode, _requestOrigin, true, true);
             TrackingInsertDuplicateDto trackingInsertSetAssessmentResultDto = new(inputDto.TrackNumber, _setAssessmentResultStatus, inputDto.Description, assessmentCode, _requestOrigin, isSuccessResult, false, 1);
             AssessmentUpdateDto assessmentUpdateDto = await GetAssessmentUpdateDto(inputDto, assessmentCode, trackingInsertSetAssessmentResultDto.TrackId, requestBody);
-            MoshtrkUpdateDto moshtrakUpdateDto = GetMoshtrackUpdateDto(inputDto);
+            MoshtrkUpdateDto moshtrakUpdateDto = GetMoshtrackUpdateDto(inputDto, moshtrakInfo);
             await Validate(moshtrakInfo, inputDto.TrackingId);
             await ExecSql(inputDto, moshtrakUpdateDto, assessmentUpdateDto, trackingInsertSetAssessmentResultDto, trackingInsertSeenAssessmentDto);
             return inputDto;
@@ -99,7 +99,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create
             }
         }
 
-        private MoshtrkUpdateDto GetMoshtrackUpdateDto(AssessmentResultInputDto inputDto)
+        private MoshtrkUpdateDto GetMoshtrackUpdateDto(AssessmentResultInputDto inputDto, MoshtrakOutputDto moshtrakInfo)
         {
             MoshtrakServiceDto serviceSelected = _moshtrakService.GetServicesSelected(inputDto.SelectedServices);
             return new MoshtrkUpdateDto()
@@ -135,6 +135,11 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create
                 CommertialUnit = inputDto.CommertialUnit,
                 DomesticUnit = inputDto.DomesticUnit,
                 OtherUnit = inputDto.OtherUnit,
+                // Older assessment clients omit sewage fields; do not erase saved values.
+                SewageDomesticUnit = inputDto.SewageDomesticUnit ?? moshtrakInfo.SewageDomesticUnit,
+                SewageCommercialUnit = inputDto.SewageCommercialUnit ?? moshtrakInfo.SewageCommercialUnit,
+                SewageOtherUnit = inputDto.SewageOtherUnit ?? moshtrakInfo.SewageOtherUnit,
+                SewageContractualCapacity = inputDto.SewageContractualCapacity ?? moshtrakInfo.SewageContractualCapacity,
                 DiscountTypeId = inputDto.DiscountTypeId,
                 NationalCode = inputDto.NationalCode,
                 FatherName = inputDto.FatherName ?? string.Empty,

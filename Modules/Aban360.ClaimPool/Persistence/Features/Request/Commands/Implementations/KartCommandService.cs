@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
+using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Constants.Literals;
 using Aban360.Common.Exceptions;
@@ -25,6 +25,31 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
             _transaction.NotNull(nameof(transaction));
         }
 
+        public async Task<long> GetRequestPayableAsync(TrackingOutputDto tracking, string dbName)
+        {
+            string sql = $"""
+                SELECT COALESCE(SUM(CAST(jam_ha AS bigint)), 0)
+                FROM [{dbName}].dbo.kart WITH (UPDLOCK, HOLDLOCK)
+                WHERE town = @ZoneId AND par_no = @StringTrackNumber
+                """;
+            return await _connection.QuerySingleAsync<long>(sql, tracking, _transaction);
+        }
+
+        public async Task ValidateRequestInstallmentsAsync(TrackingOutputDto tracking, string dbName)
+        {
+            long payable = await GetRequestPayableAsync(tracking, dbName);
+            string sql = $"""
+                SELECT SUM(CAST(pard AS bigint))
+                FROM [{dbName}].dbo.ghest WITH (UPDLOCK, HOLDLOCK)
+                WHERE town = @ZoneId AND par_no = @StringTrackNumber
+                """;
+            long? installments = await _connection.QuerySingleAsync<long?>(sql, tracking, _transaction);
+            if (!installments.HasValue)
+                throw new InvalidTrackingException(Aban360.Common.Literals.ExceptionLiterals.InvalidEmpyInstallment);
+            if (installments.Value != payable)
+                throw new InvalidTrackingException(Aban360.Common.Literals.ExceptionLiterals.InstallmentTotalMismatch(installments.Value, payable));
+        }
+
         public async Task FinalizeRequestAsync(string dbName, TrackingOutputDto tracking, MoshtrakOutputDto request)
         {
             string sql = $"""
@@ -48,8 +73,11 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
                      DomesticCount, CommercialCount, OtherCount, ContractualCapacity, OffAmount, OffTitle,
                      FinalAmount, RegisterDate, ZoneTitle, TypeCode, UsageId, UsageTitle, PayId)
                 SELECT k.par_no, k.town, @CustomerNumber, m.Title, k.noe_bed, i.C1, k.pard, @BillId,
-                       k.tedad_mas, k.tedad_tej, k.tedad_vahd, @ContractualCapacity, k.takhfif, ISNULL(d.C1, N''),
-                       k.total, k.[date], @ZoneTitle, m.RequestBillDetailsId, k.cod_enshab, u.C1,
+                       k.tedad_mas, k.tedad_tej, k.tedad_vahd, @ContractualCapacity,
+                       IIF(k.[type] = 3, 0, k.takhfif), ISNULL(d.C1, N''),
+                       -- Match the nightly ETL calculation; jam_ha remains unchanged in the regional archive.
+                       IIF(k.[type] IN (3, 5), -1 * k.pard, k.pard) - IIF(k.[type] = 3, 0, k.takhfif),
+                       k.[date], @ZoneTitle, m.RequestBillDetailsId, k.cod_enshab, u.C1,
                        (SELECT g.sh_pard1 FROM [{dbName}].dbo.ghest g
                         WHERE g.town = @ZoneId AND g.par_no = @StringTrackNumber AND g.no_gest = 0)
                 FROM [{dbName}].dbo.kart k
@@ -92,6 +120,12 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidInsertKart);
             }
         }
+        public async Task RemoveRequestRowsAsync(string stringTrackNumber, int zoneId, string dbName)
+        {
+            string sql = $"DELETE FROM [{dbName}].dbo.kart WHERE par_no = @StringTrackNumber AND town = @ZoneId";
+            await _connection.ExecuteAsync(sql, new { StringTrackNumber = stringTrackNumber, ZoneId = zoneId }, _transaction);
+        }
+
         public async Task Remove(string stringTrackNumber, string dbName)
         {
             string command = GetRemoveCommand(dbName);
@@ -105,6 +139,25 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
             {
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidRemoveKart);
             }
+        }
+
+        public async Task<long> RemoveManualItemAsync(int id, int serial, int zoneId, string stringTrackNumber, string dbName)
+        {
+            // Return the amount of the actual deleted row, not a separate, potentially stale lookup.
+            string command = $"""
+                DECLARE @Deleted TABLE (Amount bigint);
+                DELETE FROM [{dbName}].dbo.kart
+                OUTPUT DELETED.jam_ha INTO @Deleted (Amount)
+                WHERE id = @Id AND Serial = @Serial AND town = @ZoneId AND par_no = @StringTrackNumber;
+                SELECT Amount FROM @Deleted;
+                """;
+            long? removedAmount = await _connection.QuerySingleOrDefaultAsync<long?>(command,
+                new { Id = id, Serial = serial, ZoneId = zoneId, StringTrackNumber = stringTrackNumber }, _transaction);
+            if (!removedAmount.HasValue)
+            {
+                throw new InvalidTrackingException("آیتم دستی موردنظر متعلق به این پرونده نیست یا قبلاً حذف شده است.");
+            }
+            return removedAmount.Value;
         }
         public async Task Remove(IEnumerable<KartRemoveByIdDto> inputDto, string dbName)
         {

@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create.Contracts;
+using Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create.Contracts;
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
@@ -14,6 +14,7 @@ using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;
 using FluentValidation;
+using FluentValidation.Results;
 using Microsoft.Extensions.Configuration;
 using System.Data;
 
@@ -26,14 +27,12 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create
         private readonly IKartQueryService _kartQueryService;
         private readonly IVariabService _variabService;
         private readonly IValidator<InstallmentRequestInputDto> _validator;
-        private static int _calculationConfirmedStatusId = (int)TrackingStatusEnum.CalculationConfirmed;
-        private static int _amountIsConfirmedStatusId= (int)TrackingStatusEnum.AmountIsConfirmed;
-        static int[] _enableStatus = { _calculationConfirmedStatusId, _amountIsConfirmedStatusId };
-        static int _maxInterval = 3;
-        static int _maxInstallmentCount = 9;
-        static int _prePaymentType = 0;
-        static int _installmentType = 1;
-        static int _operator = ReportLiterals.RayabOperator;
+        private const int MaxMonthlyInterval = 3;
+        private const int MaxInstallmentCount = 9;
+        private const int PrePaymentType = 0;
+        private const int InstallmentType = 1;
+        private const int RoundingUnit = 1000;
+        private static readonly int _operator = ReportLiterals.RayabOperator;
         static string _title = "تقسیط";
         static string _insertBy = ReportLiterals.RayabPersian;
         public SetInstallmentRequestHandler(
@@ -63,170 +62,173 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create
 
         public async Task<ReportOutput<InstallmentRequestHeaderOutputDto, InstallmentRequestDataOutputDto>> Handle(InstallmentRequestInputDto inputDto, CancellationToken cancellationToken)
         {
-            await InputValidate(inputDto, cancellationToken);
-            TrackingOutputDto trackingInfo = await GetTrackingWithValidation(inputDto, cancellationToken);
+            await ValidateInputAsync(inputDto, cancellationToken);
+            TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
+            ValidateRequest(trackingInfo.StatusId, inputDto);
             MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, inputDto.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
-            IEnumerable<CalculationRequestDisplayDataOutputDto> kartInfo = await _kartQueryService.Get(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
+            IEnumerable<KartGetDto> kartInfo = await _kartQueryService.GetAll(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
             if (string.IsNullOrWhiteSpace(trackingInfo.BillId))
             {
                 throw new InvalidBillIdException(ExceptionLiterals.InvalidBillId);
             }
 
-            ReportOutput<InstallmentRequestHeaderOutputDto, InstallmentRequestDataOutputDto> result = GetResult(inputDto, kartInfo, trackingInfo, moshtrakInfo);
-            IEnumerable<GhestInsertDto> ghestsInsertDto = await GetGhestsInsertDto(result.ReportData, trackingInfo, moshtrakInfo);
+            ReportOutput<InstallmentRequestHeaderOutputDto, InstallmentRequestDataOutputDto> result = CreateReport(inputDto, kartInfo, trackingInfo, moshtrakInfo);
+            List<GhestInsertDto> ghests = await CreateGhestRowsAsync(result.ReportData.ToList(), trackingInfo, moshtrakInfo);
             MoshtrakInstallmentUpdateDto moshtrakUpdate = new(trackingInfo.TrackNumber, inputDto.PrepaymentPercent, inputDto.InstallmentCount);
-            KartInstallmentUpdateDto kartUpdateDto = new()
-            {
-                ZoneId = moshtrakInfo.ZoneId,
-                StringTrackNumber = moshtrakInfo.StringTrackNumber,
-                FirstInstallment = ghestsInsertDto?.Where(g => g.InstallmentNumber == 0)?.FirstOrDefault()?.Cod3 ?? 0,
-                InstallmentPercent = inputDto.PrepaymentPercent,
-                InstallmentCount = inputDto.InstallmentCount,
-                Installment = ghestsInsertDto?.Where(g => g.InstallmentNumber != 0)?.FirstOrDefault()?.Cod3 ?? 0,
-                InsertedBy = _insertBy,
-                Operator = _operator
-            };
-            await ExecSql(ghestsInsertDto, moshtrakUpdate, kartUpdateDto, trackingInfo.ZoneId);
+            KartInstallmentUpdateDto kartUpdate = CreateKartUpdate(inputDto, moshtrakInfo, ghests);
+            await PersistInstallmentsAsync(ghests, moshtrakUpdate, kartUpdate, trackingInfo);
 
             return result;
         }
-        private async Task ExecSql(IEnumerable<GhestInsertDto> ghestsInsertDto, MoshtrakInstallmentUpdateDto moshtrakUpdate, KartInstallmentUpdateDto kartUpdateDto, int zoneId)
+
+        private static KartInstallmentUpdateDto CreateKartUpdate(InstallmentRequestInputDto inputDto, MoshtrakOutputDto moshtrakInfo, List<GhestInsertDto> ghests)
         {
-            string dbName = GetDbName(zoneId);
+            return new KartInstallmentUpdateDto()
+            {
+                ZoneId = moshtrakInfo.ZoneId,
+                StringTrackNumber = moshtrakInfo.StringTrackNumber,
+                FirstInstallment = ghests.FirstOrDefault(g => g.InstallmentNumber == 0)?.Cod3 ?? 0,
+                InstallmentPercent = inputDto.PrepaymentPercent,
+                InstallmentCount = inputDto.InstallmentCount,
+                Installment = ghests.FirstOrDefault(g => g.InstallmentNumber != 0)?.Cod3 ?? 0,
+                InsertedBy = _insertBy,
+                Operator = _operator
+            };
+        }
+
+        private async Task PersistInstallmentsAsync(List<GhestInsertDto> ghests, MoshtrakInstallmentUpdateDto moshtrakUpdate, KartInstallmentUpdateDto kartUpdate, TrackingOutputDto trackingInfo)
+        {
+            string dbName = GetDbName(trackingInfo.ZoneId);
             using (IDbConnection connection = _sqlReportConnection)
             {
                 if (connection.State != ConnectionState.Open)
                     connection.Open();
                 using (IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable))
                 {
+                    TrackingCommandService trackingCommandService = new(connection, transaction);
+                    await trackingCommandService.EnsureLatestAsync(trackingInfo);
                     GhestCommandService ghestCommandService = new(connection, transaction);
                     KartCommandService kartCommandService = new(connection, transaction);
                     MoshtrakCommandService moshtrakCommandService = new(connection, transaction);
 
-                    await ghestCommandService.Remove(ghestsInsertDto?.FirstOrDefault()?.StringTrackNumber ?? string.Empty, dbName);
-                    await ghestCommandService.Insert(ghestsInsertDto, dbName);
+                    long payable = await kartCommandService.GetRequestPayableAsync(trackingInfo, dbName);
+                    long installmentTotal = ghests.Sum(row => row.Payable);
+                    if (payable != installmentTotal)
+                        throw new InvalidTrackingException(ExceptionLiterals.InstallmentTotalMismatch(installmentTotal, payable));
+                    await ghestCommandService.RemoveRequestRowsAsync(trackingInfo.StringTrackNumber, trackingInfo.ZoneId, dbName);
+                    await ghestCommandService.Insert(ghests, dbName);
                     await moshtrakCommandService.Update(moshtrakUpdate, dbName);
-                    await kartCommandService.Update(kartUpdateDto, dbName);
+                    await kartCommandService.Update(kartUpdate, dbName);
 
                     transaction.Commit();
                 }
             }
         }
-        private async Task<TrackingOutputDto> GetTrackingWithValidation(InstallmentRequestInputDto inputDto, CancellationToken cancellationToken)
+        private static void ValidateRequest(int statusId, InstallmentRequestInputDto inputDto)
         {
-            TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
-            if (!_enableStatus.Contains(trackingInfo.StatusId))
+            TrackingStatusEnum status = (TrackingStatusEnum)statusId;
+            if (status is not (TrackingStatusEnum.CalculationConfirmed or TrackingStatusEnum.AmountIsConfirmed))
             {
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
             }
-            if (inputDto.MonthlyDuration > _maxInterval)
+            if (inputDto.MonthlyDuration > MaxMonthlyInterval)
             {
-                throw new InvalidTrackingException(ExceptionLiterals.InvalidMonthlyDuration(_maxInterval));
+                throw new InvalidTrackingException(ExceptionLiterals.InvalidMonthlyDuration(MaxMonthlyInterval));
             }
-            if (inputDto.InstallmentCount > _maxInstallmentCount)
+            if (inputDto.InstallmentCount > MaxInstallmentCount)
             {
-                throw new InvalidTrackingException(ExceptionLiterals.InvalidFewInstallmentCount(_maxInstallmentCount));
+                throw new InvalidTrackingException(ExceptionLiterals.InvalidFewInstallmentCount(MaxInstallmentCount));
             }
-            if (inputDto.InstallmentCount == 0 && inputDto.PrepaymentPercent != 100 )
+            if (inputDto.InstallmentCount == 0 && inputDto.PrepaymentPercent != 100)
             {
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidInstallmentCount);
             }
-
-            return trackingInfo;
         }
-        private (long, long, long) GetInstallmentAmount(InstallmentRequestInputDto inputDto, long payable)
+
+        private static (long Prepayment, long EachInstallment, long Remainder) CalculateInstallmentAmounts(InstallmentRequestInputDto inputDto, long payable)
         {
-            long firstInstallmentWithZero = (long)(payable * (inputDto.PrepaymentPercent / 100.0));
-            long firstInstallmentWithoutZero = (firstInstallmentWithZero / 1000) * 1000;
+            long firstInstallment = (long)(payable * (inputDto.PrepaymentPercent / 100.0));
+            long roundedPrepayment = RoundToThousands(firstInstallment);
             if (inputDto.InstallmentCount == 0 && inputDto.PrepaymentPercent == 100)
             {
-                return (firstInstallmentWithoutZero, 0, 0);
+                return (roundedPrepayment, 0, 0);
             }
 
-            long otherAmount = payable - firstInstallmentWithoutZero;
-            long eachInstallmentAmountWithZero = otherAmount / (inputDto.InstallmentCount);
-            long eachInstallmentAmountWithoutZero = (eachInstallmentAmountWithZero / 1000) * 1000;
-            long remain = otherAmount - (eachInstallmentAmountWithoutZero * (inputDto.InstallmentCount));
+            long amountAfterPrepayment = payable - roundedPrepayment;
+            long eachInstallment = RoundToThousands(amountAfterPrepayment / inputDto.InstallmentCount);
+            long remainder = amountAfterPrepayment - eachInstallment * inputDto.InstallmentCount;
 
-            return (firstInstallmentWithoutZero, eachInstallmentAmountWithoutZero, remain);
+            return (roundedPrepayment, eachInstallment, remainder);
         }
-        private IEnumerable<InstallmentRequestDataOutputDto> GetData(InstallmentRequestInputDto inputDto, IEnumerable<CalculationRequestDisplayDataOutputDto> kartInfo, string billId)
+
+        private static long RoundToThousands(long amount) => amount / RoundingUnit * RoundingUnit;
+
+        private static List<InstallmentRequestDataOutputDto> CreateSchedule(InstallmentRequestInputDto inputDto, IEnumerable<KartGetDto> kartInfo, string billId, string currentDateJalali)
         {
-            string[] dueDatesJalali = GetDate(inputDto.InstallmentCount + 1, inputDto.MonthlyDuration);
-            long amount = kartInfo?.Sum(x => x.Amount) ?? 0;
-            long discount = kartInfo?.Sum(x => x.Discount) ?? 0;
-            long payable = amount - discount;//todo: true or not?
+            string[] dueDatesJalali = CalculateDueDates(currentDateJalali, inputDto.InstallmentCount + 1, inputDto.MonthlyDuration);
+            // jam_ha stores the final payable for each item, including adjusted refunds.
+            long payable = kartInfo?.Sum(row => row.Sum) ?? 0;
 
             if (inputDto.PrepaymentPercent == 100)
             {
-                return GetCashInstallments(billId, dueDatesJalali[0], payable);
+                return [CreatePayment(payable, billId, dueDatesJalali[0], 0)];
             }
-            else
-            {
-                return GetInstallments(inputDto, billId, dueDatesJalali, payable);
-            }
+            return CreateSplitPayments(inputDto, billId, dueDatesJalali, payable);
         }
-        private ReportOutput<InstallmentRequestHeaderOutputDto, InstallmentRequestDataOutputDto> GetResult(InstallmentRequestInputDto inputDto, IEnumerable<CalculationRequestDisplayDataOutputDto> kartInfo, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
+        private static ReportOutput<InstallmentRequestHeaderOutputDto, InstallmentRequestDataOutputDto> CreateReport(InstallmentRequestInputDto inputDto, IEnumerable<KartGetDto> kartInfo, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
         {
-            IEnumerable<InstallmentRequestDataOutputDto> data = GetData(inputDto, kartInfo, trackingInfo.BillId);
+            List<InstallmentRequestDataOutputDto> data = CreateSchedule(inputDto, kartInfo, trackingInfo.BillId, DateTime.Now.ToShortPersianDateString());
             InstallmentRequestHeaderOutputDto header = new()
             {
-                Amount = data?.Sum(x => x.Amount) ?? 0,
+                Amount = data.Sum(x => x.Amount),
                 InstallmentCount = inputDto.InstallmentCount,
-                PrePaymentAmount = data?.FirstOrDefault()?.Amount ?? 0,
-                PrePaymentPercent = inputDto.PrepaymentPercent,//todo,
-                InstallmentAmount = (data?.Count() ?? 0) > 1 ? data?.ElementAt(1)?.Amount ?? 0 : 0,//todo
+                PrePaymentAmount = data.FirstOrDefault()?.Amount ?? 0,
+                PrePaymentPercent = inputDto.PrepaymentPercent,
+                InstallmentAmount = data.Count > 1 ? data[1].Amount : 0,
                 TrackNumber = trackingInfo.TrackNumber,
                 ServiceGroupTitle = trackingInfo.ServiceGroupTitle,
                 BillId = trackingInfo.BillId,
                 RegionTitle = trackingInfo.RegionTitle,
                 ZoneTitle = trackingInfo.ZoneTitle,
                 FullName = $"{moshtrakInfo?.FirstName ?? string.Empty} {moshtrakInfo?.Surname ?? string.Empty}",
-                RecordCount = data?.Count() ?? 0,
+                RecordCount = data.Count,
                 Title = _title,
             };
             return new ReportOutput<InstallmentRequestHeaderOutputDto, InstallmentRequestDataOutputDto>(_title, header, data);
         }
-        private IEnumerable<InstallmentRequestDataOutputDto> GetInstallments(InstallmentRequestInputDto inputDto, string billId, string[] dueDatesJalali, long payable)
+        private static List<InstallmentRequestDataOutputDto> CreateSplitPayments(InstallmentRequestInputDto inputDto, string billId, string[] dueDatesJalali, long payable)
         {
-            var (firstInstallmentWithoutZero, eachInstallmentAmountWithoutZero, remain) = GetInstallmentAmount(inputDto, payable);
-            string firstPaymentId = TransactionIdGenerator.GeneratePaymentId(firstInstallmentWithoutZero, billId, $"{CommonLiterals.BranchPayIdUniqueCode}00");
-            InstallmentRequestDataOutputDto firstInstallment = new(firstInstallmentWithoutZero + remain, dueDatesJalali[0], firstPaymentId, 0);
-            ICollection<InstallmentRequestDataOutputDto> data = new List<InstallmentRequestDataOutputDto>(); ;
-            data.Add(firstInstallment);
+            (long prepayment, long eachInstallment, long remainder) = CalculateInstallmentAmounts(inputDto, payable);
+            // Apply the rounding remainder before generating the prepayment ID.
+            List<InstallmentRequestDataOutputDto> data = [CreatePayment(prepayment + remainder, billId, dueDatesJalali[0], 0)];
             for (int i = 1; i <= inputDto.InstallmentCount; i++)
             {
-                string dueDateJalali = dueDatesJalali[i];
-                string paymentId = TransactionIdGenerator.GeneratePaymentId(eachInstallmentAmountWithoutZero, billId, $"{CommonLiterals.BranchPayIdUniqueCode}0{i}");
-                InstallmentRequestDataOutputDto otherinstallment = new(eachInstallmentAmountWithoutZero, dueDateJalali, paymentId, i);
-                data.Add(otherinstallment);
+                data.Add(CreatePayment(eachInstallment, billId, dueDatesJalali[i], i));
             }
 
             return data;
         }
-        private IEnumerable<InstallmentRequestDataOutputDto> GetCashInstallments(string billId, string dueDateJalali, long payable)
+        private static InstallmentRequestDataOutputDto CreatePayment(long amount, string billId, string dueDateJalali, int number)
         {
-            ICollection<InstallmentRequestDataOutputDto> data = new List<InstallmentRequestDataOutputDto>();
-            data.Add(new InstallmentRequestDataOutputDto(payable, dueDateJalali, TransactionIdGenerator.GeneratePaymentId(payable, billId, $"{CommonLiterals.BranchPayIdUniqueCode}00"), 0));
-
-            return data;
+            string paymentId = TransactionIdGenerator.GeneratePaymentId(amount, billId, $"{CommonLiterals.BranchPayIdUniqueCode}0{number}");
+            return new InstallmentRequestDataOutputDto(amount, dueDateJalali, paymentId, number);
         }
-        private async Task InputValidate(InstallmentRequestInputDto inputDto, CancellationToken cancellationToken)
+        private async Task ValidateInputAsync(InstallmentRequestInputDto inputDto, CancellationToken cancellationToken)
         {
-            var validationResult = await _validator.ValidateAsync(inputDto, cancellationToken);
+            ValidationResult validationResult = await _validator.ValidateAsync(inputDto, cancellationToken);
             if (!validationResult.IsValid)
             {
-                var message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
+                string message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
                 throw new CustomValidationException(message);
             }
         }
-        private async Task<IEnumerable<GhestInsertDto>> GetGhestsInsertDto(IEnumerable<InstallmentRequestDataOutputDto> data, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
+        private async Task<List<GhestInsertDto>> CreateGhestRowsAsync(List<InstallmentRequestDataOutputDto> data, TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
         {
-            int counter = 0;
-            decimal[] barges = await _variabService.GetAndRenew(trackingInfo.ZoneId, data?.Count() ?? 0);
-            ICollection<GhestInsertDto> ghests = new List<GhestInsertDto>();
-            data.ForEach(x =>
+            decimal[] barges = await _variabService.GetAndRenew(trackingInfo.ZoneId, data.Count);
+            List<GhestInsertDto> ghests = new();
+            for (int counter = 0; counter < data.Count; counter++)
             {
+                InstallmentRequestDataOutputDto payment = data[counter];
                 GhestInsertDto ghest = new()
                 {
                     ZoneId = trackingInfo.ZoneId,
@@ -235,38 +237,41 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create
                     Identify = 0,
                     Cod1 = 0,
                     Cod2 = 0,
-                    Cod3 = x.Amount,
+                    Cod3 = payment.Amount,
                     Barge = barges[counter],
-                    Payable = x.Amount,
-                    Type = counter == 0 ? _prePaymentType : _installmentType,
+                    Payable = payment.Amount,
+                    Type = counter == 0 ? PrePaymentType : InstallmentType,
                     InstallmentNumber = counter,
                     CurrentDateJalali = DateTime.Now.ToShortPersianDateString(),
-                    DueDateJalali = x.DueDateJalali,
+                    DueDateJalali = payment.DueDateJalali,
                     InsertBy = _insertBy,
                     BillId = trackingInfo.BillId ?? string.Empty,
-                    PaymentId = x.PaymentId,
+                    PaymentId = payment.PaymentId,
                 };
                 ghests.Add(ghest);
-                counter++;
-            });
+            }
 
             return ghests;
         }
-        private string[] GetDate(int installmentCount, int monthlyDuration)
+        private static string[] CalculateDueDates(string dateJalali, int installmentCount, int monthlyDuration)
         {
-            string dateJalali = DateTime.Now.ToShortPersianDateString();
-
-
             string[] dateJalaliItems = dateJalali.Split('/');
             short day = Convert.ToInt16(dateJalaliItems[2]);
 
-            string formalDay = "01";
-            if (day > 25 || day <= 5)
-                formalDay = "05";
-            else if (day > 5 && day <= 15)
-                formalDay = "15";
-            else if (day > 15 && day <= 25)
-                formalDay = "25";
+            // From day 26 onward, the first payment is due on day 5 of the next month.
+            if (day > 25)
+            {
+                int nextMonth = Convert.ToInt32(dateJalaliItems[1]) + 1;
+                if (nextMonth > 12)
+                {
+                    nextMonth = 1;
+                    dateJalaliItems[0] = (Convert.ToInt32(dateJalaliItems[0]) + 1).ToString();
+                }
+
+                dateJalaliItems[1] = nextMonth.ToString("00");
+            }
+
+            string formalDay = day > 25 || day <= 5 ? "05" : day <= 15 ? "15" : "25";
             string firstDateJalali = $@"{dateJalaliItems[0]}/{dateJalaliItems[1]}/{formalDay}";
 
             string[] dueDatesJalali = new string[installmentCount];

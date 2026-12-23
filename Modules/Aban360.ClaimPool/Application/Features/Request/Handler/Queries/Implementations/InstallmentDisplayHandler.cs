@@ -15,7 +15,6 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Impleme
         private readonly IGhestQueryService _ghestQueryService;
         private readonly IKartQueryService _kartQueryService;
         static string _title = "تقسیط";
-        static long _MinAmount = 10_000_000;
         public InstallmentDisplayHandler(
             IMoshtrakQueryService moshtrakQueryService,
             ITrackingQueryService trackingQueryService,
@@ -41,20 +40,20 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Impleme
             MoshtrakOutputDto? moshtrakInfo = (await _moshtrakQueryService.Get(new MoshtrakGetDto(trackingInfo.ZoneId, null, null, trackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
 
             IEnumerable<KartGetDto> karts = await _kartQueryService.GetAll(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
-            //if (karts?.Count() == 0 || (karts?.FirstOrDefault()?.FinalAmount ?? 0) < _MinAmount)
-            //{
-            //    throw new InvalidTrackingException(ExceptionLiterals.NotCalculation);
-            //}
             IEnumerable<InstallmentRequestDataOutputDto> ghests = await _ghestQueryService.Get(trackingInfo.StringTrackNumber, trackingInfo.ZoneId);
-            int installmentCount = ghests?.Count() ?? 0;
+            KartGetDto? firstKart = karts?.FirstOrDefault();
+            return CreateReport(trackNumber, trackingInfo, moshtrakInfo, firstKart, ghests);
+        }
 
+        private static ReportOutput<InstallmentRequestHeaderOutputDto, InstallmentRequestDataOutputDto> CreateReport(int trackNumber, TrackingOutputDto trackingInfo, MoshtrakOutputDto? moshtrakInfo, KartGetDto? firstKart, IEnumerable<InstallmentRequestDataOutputDto> ghests)
+        {
             InstallmentRequestHeaderOutputDto header = new()
             {
                 Amount = ghests?.Sum(x => x.Amount) ?? 0,
-                InstallmentCount = karts?.FirstOrDefault()?.InstallmentCount ?? 0,
-                PrePaymentAmount = karts?.FirstOrDefault()?.FirstInstallment ?? 0,
-                PrePaymentPercent = karts?.FirstOrDefault()?.InstallmentPercent ?? 0,
-                InstallmentAmount = karts?.FirstOrDefault()?.Installment ?? 0,
+                InstallmentCount = firstKart?.InstallmentCount ?? 0,
+                PrePaymentAmount = firstKart?.FirstInstallment ?? 0,
+                PrePaymentPercent = firstKart?.InstallmentPercent ?? 0,
+                InstallmentAmount = firstKart?.Installment ?? 0,
                 TrackNumber = trackNumber,
                 ServiceGroupTitle = trackingInfo.ServiceGroupTitle,
                 BillId = trackingInfo.BillId,
