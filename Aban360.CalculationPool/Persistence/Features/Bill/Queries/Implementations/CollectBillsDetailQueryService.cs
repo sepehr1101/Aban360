@@ -1,4 +1,4 @@
-﻿using Aban360.CalculationPool.Domain.Features.Bill.Dtos.Queries;
+using Aban360.CalculationPool.Domain.Features.Bill.Dtos.Queries;
 using Aban360.CalculationPool.Domain.Features.CollectBills.Inputs;
 using Aban360.CalculationPool.Domain.Features.CollectBills.Outputs;
 using Aban360.CalculationPool.Persistence.Features.Bill.Queries.Contracts;
@@ -18,21 +18,24 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
         public async Task<CollectBillsDetailGetDto> Get(int id)
         {
             string query = GetByIdQuery();
-            CollectBillsDetailGetDto data = await _sqlReportConnection.QueryFirstOrDefaultAsync<CollectBillsDetailGetDto>(query, new { id });
+            using System.Data.IDbConnection connection = _sqlReportConnection;
+            CollectBillsDetailGetDto data = await connection.QueryFirstOrDefaultAsync<CollectBillsDetailGetDto>(query, new { id });
 
             return data;
         }
         public async Task<IEnumerable<CollectBillsDetailGetDto>> Get()
         {
             string query = GetQuery();
-            IEnumerable<CollectBillsDetailGetDto> data = await _sqlReportConnection.QueryAsync<CollectBillsDetailGetDto>(query);
+            using System.Data.IDbConnection connection = _sqlReportConnection;
+            IEnumerable<CollectBillsDetailGetDto> data = await connection.QueryAsync<CollectBillsDetailGetDto>(query);
 
             return data;
         }
         public async Task<IEnumerable<CollectBillsDetailWithLastStepDataOutputDto>> Get(CollectBillsDetialReportInputDto input)
         {
             string query = GetReportQuery();
-            IEnumerable<CollectBillsDetailWithLastStepDataOutputDto> result = await _sqlReportConnection.QueryAsync<CollectBillsDetailWithLastStepDataOutputDto>(query, input);
+            using System.Data.IDbConnection connection = _sqlReportConnection;
+            IEnumerable<CollectBillsDetailWithLastStepDataOutputDto> result = await connection.QueryAsync<CollectBillsDetailWithLastStepDataOutputDto>(query, input);
             return result;
         }
 
@@ -71,7 +74,7 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
                     (
                     	Select 
                     		*,
-                    		Rn=ROW_NUMBER() OVER(Partition By  GroupingId Order By InsertDateTime Asc)
+                        Rn=ROW_NUMBER() OVER(Partition By  GroupingId Order By InsertDateTime Asc, Id Asc)
                     	From [Atlas].dbo.CollectBillsDetail
                     )
                     Select 
@@ -93,7 +96,7 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
                     	Select TOP 1 * 
                     	From [Atlas].dbo.CollectBillsDetail lastStep
                     	Where lastStep.GroupingId=firstStep.GroupingId 
-                    	Order By InsertDateTime Desc
+                        Order By InsertDateTime Desc, Id Desc
                     )as lastStep
 					Join Atlas.dbo.CollectBillsStep firstStepInfo
 						On firstStep.StepId=firstStepInfo.Id

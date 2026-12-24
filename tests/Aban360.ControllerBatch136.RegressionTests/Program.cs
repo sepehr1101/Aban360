@@ -29,6 +29,8 @@ public sealed class ExistingScenariosTests
         {
             "v1/collect-bills/file-create",
             "v1/collect-bills/get",
+            "v1/collect-bills/send-file",
+            "v1/collect-bills/send-file/{day}",
             "v1/tanker-water-distance-tariff/get",
         };
         string[] ExpectedVerbs(ControllerActionDescriptor original) =>
@@ -39,7 +41,9 @@ public sealed class ExistingScenariosTests
         Check(groups.Length==4,"Expected selected four groups");ControllerActionDescriptor query = Xunit.Assert.Single(now, action => Key(action) == "v1/collect-bills/get|GET");
         Xunit.Assert.Equal("GetFileByQuery", query.ActionName);
         Xunit.Assert.NotNull(query.MethodInfo.GetParameters()[0].GetCustomAttribute<FromQueryAttribute>());
-        now = now.Where(action => action != query).ToArray();
+        ControllerActionDescriptor range = Xunit.Assert.Single(now, action => Key(action) == "v1/collect-bills/send-file/by-date|POST");
+        Xunit.Assert.Null(range.MethodInfo.GetCustomAttribute<AuthorizeAttribute>());
+        now = now.Where(action => action != query && action != range).ToArray();
         Check(old.Length == now.Length,
             $"Action count changed from {old.Length} to {now.Length}. " +
             $"Removed: {string.Join(", ", old.Select(Key).Except(now.Select(Key)))}. " +
@@ -65,3 +69,4 @@ public sealed class ExistingScenariosTests
 public record Group(string Controller,string[] Originals);
 public class NoCalls:DispatchProxy{protected override object? Invoke(MethodInfo? m,object?[]? args)=>throw new Exception("Unexpected dependency call "+m?.Name);}
 class SelectTypes(Type[] types):IApplicationFeatureProvider<ControllerFeature>{public void PopulateFeature(IEnumerable<ApplicationPart> parts,ControllerFeature f){for(int i=f.Controllers.Count-1;i>=0;i--)if(!types.Contains(f.Controllers[i].AsType()))f.Controllers.RemoveAt(i);}}
+

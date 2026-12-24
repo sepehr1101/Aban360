@@ -1,5 +1,6 @@
 param(
-    [string]$SqlImage
+    [string]$SqlImage,
+    [switch]$BankReceiptOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,7 +46,8 @@ try {
     }
     $env:ABAN360_DOCKER_SQL_PORT = $Matches[1]
 
-    dotnet run --project $project --no-build -- --docker-sql
+    $testMode = if ($BankReceiptOnly) { "--docker-bank-receipt" } else { "--docker-sql" }
+    dotnet run --project $project --no-build -- $testMode
     if ($LASTEXITCODE -ne 0) { throw 'Docker SQL Server integration tests failed.' }
 }
 finally {

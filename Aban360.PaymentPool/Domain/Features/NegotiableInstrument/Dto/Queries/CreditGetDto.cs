@@ -1,4 +1,4 @@
-﻿using Aban360.PaymentPool.Domain.Constansts;
+using Aban360.PaymentPool.Domain.Constansts;
 
 namespace Aban360.PaymentPool.Domain.Features.NegotiableInstrument.Dto.Queries
 {
@@ -7,8 +7,8 @@ namespace Aban360.PaymentPool.Domain.Features.NegotiableInstrument.Dto.Queries
         public long Id { get; set; }
         public string BillId { get; set; } = null!;
         public string PaymentId { get; set; } = null!;
-        public long InvoiceId { get; set; }
-        public long InvoiceInstallmentId { get; set; }
+        public long? InvoiceId { get; set; }
+        public long? InvoiceInstallmentId { get; set; }
         public long Amount { get; set; }
         public short UploaderId { get; set; }
         public CreditorTypeEnum CreditorTypeId { get; set; }

@@ -5,11 +5,14 @@
     <!-- Build the API first; use its exact dependency set for the isolated Roslyn runner. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <!-- SqlClient must resolve its platform-specific runtime assets via NuGet, not the API root DLL. -->
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.0.1" />
+    <PackageReference Include="Dapper" Version="2.1.66" />
   </ItemGroup>
   <Target Name="ReferenceApiBuildOutput" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
       <Reference Include="../../Aban360.Api/bin/$(Configuration)/net8.0/*.dll"
-                 Exclude="@(Reference->'../../Aban360.Api/bin/$(Configuration)/net8.0/%(Filename)%(Extension)');../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.Logging*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.CodeAnalysis*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.DependencyInjection*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
+                 Exclude="../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Data.SqlClient.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Dapper.dll;@(Reference->'../../Aban360.Api/bin/$(Configuration)/net8.0/%(Filename)%(Extension)');../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.Logging*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.CodeAnalysis*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.Extensions.DependencyInjection*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ClaimPool.*.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Microsoft.VisualStudio.TestPlatform.MSTestAdapter.PlatformServices.dll;../../Aban360.Api/bin/$(Configuration)/net8.0/Aban360.ReportPool.*.dll" />
     </ItemGroup>
   </Target>
 </Project>

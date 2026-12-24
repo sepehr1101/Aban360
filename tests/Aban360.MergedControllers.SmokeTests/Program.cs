@@ -137,6 +137,7 @@ public sealed class ExistingScenariosTests
             contract.Route is "v1/collect-bills/send-file" or "v1/collect-bills/send-file/{day}"
             ? contract with
             {
+                Verbs = ["POST"],
                 Responses = ["200:Void"],
                 Shapes = contract.Shapes.Where(shape => !shape.StartsWith("output:", StringComparison.Ordinal)).Append("output:200:Void").ToArray(),
                 Filters = contract.Filters.Select(filter => filter.StartsWith("ProducesResponseTypeAttribute:", StringComparison.Ordinal)
@@ -146,6 +147,11 @@ public sealed class ExistingScenariosTests
                         : Array.Empty<string>()).OrderBy(filter => filter, StringComparer.Ordinal).ToArray(),
             }
             : contract).ToArray();
+        expected = expected.Append(new Contract("Api", "v1/collect-bills/send-file/by-date", ["POST"], "SendFileByDate",
+            ["CollectBillsDateRangeInputDto input:False:required:NotNull:Body", "ILogger<CollectBillsController> logger:False:required:NotNull:Services", "CancellationToken cancellationToken:False:required:NotNull:Special"],
+            "Task<IActionResult>", [], ["||"], false, true, null,
+            ["DebuggerStepThroughAttribute::"], [],
+            ["input:input:CollectBillsDateRangeInputDto{fromDateJalali:String:NotNull:;toDateJalali:String:NotNull:}", "input:logger:ILogger<CollectBillsController>"])).ToArray();
         expected = expected.Select(ProjectReviewedDtoChanges).ToArray();
         expected = expected.Select(contract => (contract.Project, contract.Route) switch
         {
@@ -448,3 +454,4 @@ class TestAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, I
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
     }
 }
+

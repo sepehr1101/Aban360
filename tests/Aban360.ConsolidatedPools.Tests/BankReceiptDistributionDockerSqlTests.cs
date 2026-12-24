@@ -1,4 +1,5 @@
 using Aban360.Common.Extensions;
+using Aban360.PaymentPool.Application.Features.BankReceipt.Contracts;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Dto;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
 using Aban360.PaymentPool.Persistence.Features.BankReceipt.Contracts;
@@ -57,12 +58,43 @@ internal static class BankReceiptDistributionDockerSqlTests
             BankReceiptRow Row(int line, long amount, string type) => new()
             {
                 LineNumber = line, BillId = billId, PaymentId = TransactionIdGenerator.GeneratePaymentId(amount, billId, type),
-                Amount = amount, ChannelType = 59, PayDate = "14050901", BranchCode = "000123",
-                Hash = line.ToString().PadLeft(64, '0'), InvoiceId = 1, InvoiceInstallmentId = line
+                Amount = amount, BankCode = "14", ChannelType = 59, PayDate = "14050901", BranchCode = "000123", ReferenceCode = "123456",
+                Hash = line.ToString().PadLeft(64, '0'), IsMatched = true
             };
             IBankReceiptImportRepository repository = services.GetRequiredService<IBankReceiptImportRepository>();
+            IBankReceiptReconciliationService reconciliation = services.GetRequiredService<IBankReceiptReconciliationService>();
+            IReadOnlyDictionary<int, BankReceiptMatch> matches = await reconciliation.Reconcile(import.Rows, CancellationToken.None);
+            Assert.All(matches.Values, match => { Assert.Empty(match.Issues); Assert.Null(match.InvoiceId); });
+            // Reconciliation uses current BillId only, even without a matching zone/city in T52.
+            string activeUnmapped = TransactionIdGenerator.GenerateBillId("987651", "092");
+            string historicalOnly = TransactionIdGenerator.GenerateBillId("987652", "091");
+            string unknownOutside = TransactionIdGenerator.GenerateBillId("987653", "092");
+            await connection.ExecuteAsync("""
+                INSERT CustomerWarehouse.dbo.Clients (BillId, ZoneId, CustomerNumber, ToDayJalali)
+                VALUES (@activeUnmapped, 999999, 987651, NULL), (@historicalOnly, 139999, 987652, '1405/08/01');
+                """, new { activeUnmapped, historicalOnly });
+            IReadOnlyDictionary<int, BankReceiptMatch> simplified = await reconciliation.Reconcile([
+                new BankReceiptRow { LineNumber = 10, BillId = activeUnmapped },
+                new BankReceiptRow { LineNumber = 11, BillId = historicalOnly },
+                new BankReceiptRow { LineNumber = 12, BillId = unknownOutside }
+            ], CancellationToken.None);
+            Assert.Empty(simplified[10].Issues);
+            Assert.Equal("UnknownBillId", Assert.Single(simplified[11].Issues).Code);
+            Assert.Equal("OutsideIsfahan", Assert.Single(simplified[12].Issues).Code);
+
             await repository.Create(import, CancellationToken.None);
+            BankReceiptImport renamed = new() { Id = Guid.NewGuid(), UserId = userId, BankId = bankId,
+                FileName = "renamed.091", FileHash = import.FileHash, CreatedAt = DateTime.UtcNow };
+            await Assert.ThrowsAsync<Aban360.Common.Exceptions.BaseException>(() => repository.Create(renamed, CancellationToken.None));
             int uploaderId = await repository.Commit(import, 0, CancellationToken.None);
+            Assert.Equal(4, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Atlas.PaymentPool.Credit WHERE UploaderId=@uploaderId AND InvoiceId IS NULL AND InvoiceInstallmentId IS NULL", new { uploaderId }));
+            BankReceiptRow sameEvent = Row(2, 1000, "100");
+            Assert.Contains(sameEvent.Hash, await repository.FindCommittedPayments([sameEvent], CancellationToken.None));
+            sameEvent.Hash = new string('e', 64);
+            // Legacy metadata lookup is deliberately disabled for timeout isolation.
+            Assert.Empty(await repository.FindCommittedPayments([sameEvent], CancellationToken.None));
+            sameEvent.PayDate = "14050902";
+            Assert.Empty(await repository.FindCommittedPayments([sameEvent], CancellationToken.None));
             IBankReceiptDistributionService distribution = services.GetRequiredService<IBankReceiptDistributionService>();
 
             await Assert.ThrowsAsync<Aban360.Common.Exceptions.BaseException>(() =>

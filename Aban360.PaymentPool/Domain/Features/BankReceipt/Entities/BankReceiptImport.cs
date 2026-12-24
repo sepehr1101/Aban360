@@ -1,4 +1,4 @@
-﻿namespace Aban360.PaymentPool.Domain.Features.BankReceipt.Entities
+namespace Aban360.PaymentPool.Domain.Features.BankReceipt.Entities
 {
     public enum BankReceiptImportStatus { Uploaded, Validated, Reconciled, Committed, Rejected }
 
@@ -42,9 +42,24 @@
         public string RawData { get; set; } = string.Empty;
         public List<BankReceiptIssue> ExclusionReasons { get; set; } = new();
         public bool IsExcluded => ExclusionReasons.Count != 0;
-        public bool CanPost => Issues.Count == 0 && !IsExcluded && InvoiceId != null && InvoiceInstallmentId != null;
+        public bool IsMatched { get; set; }
+        public bool CanPost => Issues.Count == 0 && !IsExcluded && IsMatched;
         public string BranchCode { get; set; } = string.Empty;
+        public string BankCode { get; set; } = string.Empty;
         public short ChannelType { get; set; }
+        public short PaymentMethodCode => ChannelType;
+        public string? PaymentMethodTitle => ChannelType switch
+        {
+            2 => "خودپرداز", 3 => "حضور در شعبه", 5 => "اینترانت", 6 => "پیامک",
+            7 => "تلفن بانک", 8 => "خود دریافت", 9 => "بانک دریافت", 13 => "وب کیوسک",
+            14 => "پایانه فروش", 59 => "اینترنت", _ => null
+        };
+        public int? TransactionTypeCode => PaymentId.Length >= 6 && char.IsAsciiDigit(PaymentId[^5])
+            ? PaymentId[^5] - '0' : null;
+        public string TransactionTypeTitle => TransactionTypeCode switch
+        {
+            1 => "آب‌بها", 0 => "حق انشعاب", _ => "نوع پرداخت پشتیبانی‌نشده"
+        };
         public string PayDate { get; set; } = string.Empty;
         public string BillId { get; set; } = string.Empty;
         public string PaymentId { get; set; } = string.Empty;

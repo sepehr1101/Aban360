@@ -10,7 +10,6 @@ using Aban360.Common.BaseEntities;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
-using Aban360.LocationPool.Persistence.Features.MainHierarchy.Queries.Contracts;
 using Aban360.OldCalcPool.Domain.Features.Rules.Dto.Queries;
 using Aban360.OldCalcPool.Persistence.Features.Rules.Queries.Contracts;
 using Aban360.ReportPool.GatewayAdhoc.Features.ConsumersInfo.Contracts;

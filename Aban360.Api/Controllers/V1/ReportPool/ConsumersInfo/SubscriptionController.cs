@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Aban360.ReportPool.Application.Features.ConsumersInfo.Queries.Contracts;
 using Aban360.ReportPool.Domain.Features.ConsumersInfo.Dto;
-using Aban360.UserPool.Domain.Constants;
 
 namespace Aban360.Api.Controllers.V1.ReportPool.ConsumersInfo
 {

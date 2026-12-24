@@ -1,4 +1,4 @@
-﻿using Aban360.CalculationPool.Domain.Features.Bill.Entities;
+using Aban360.CalculationPool.Domain.Features.Bill.Entities;
 using Aban360.CalculationPool.Domain.Features.CollectBills.Inputs;
 using Aban360.CalculationPool.Domain.Features.CollectBills.Outputs;
 using Aban360.CalculationPool.Infrastructure.Providers.CollectBills.Contracts;
@@ -18,9 +18,6 @@ namespace Aban360.CalculationPool.Infrastructure.Providers.CollectBills.Implemen
         private readonly HttpClient _httpClient;
         private readonly CollectBillsOptions _options;
         private readonly IEsbTokenProvider _tokenProvider;
-        private const string _accept = "application/json";
-        private const string _contentType = "application/json";
-        const string _formUrlEncodedContentType = "application/x-www-form-urlencoded";
         public CollectBillsService(
             IHttpClientFactory httpClientFactory,
             IOptions<CollectBillsOptions> options,
@@ -35,92 +32,38 @@ namespace Aban360.CalculationPool.Infrastructure.Providers.CollectBills.Implemen
             _tokenProvider = tokenProvider;
             _tokenProvider.NotNull(nameof(_tokenProvider));
         }
-        private static readonly JsonSerializerOptions _jsonOptions = new JsonSerializerOptions
+        private async Task<CollectBillsOutputDto<TResult>> SendAsync<TResult>(HttpMethod method, string endpoint, object? input = null)
         {
-            PropertyNameCaseInsensitive = true
-        };
-        private async Task<AuthenticationHeaderValue> GetAuthenticationHeaderAsync()
-        {
-            return await _tokenProvider.GetAuthenticationHeaderAsync();
-        }
-        public async Task<CollectBillsOutputDto<object>> SendCustomerInfo(CollectBillsSubscriptionInfoSendInputDto sampleInputDto)
-        {
-            string url = $"{_options.BaseUrl}{_options.SubscriptionsInfo}";
-            using var request = new HttpRequestMessage(HttpMethod.Post, url);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(_accept));
-            request.Content = new StringContent(JsonSerializer.Serialize(sampleInputDto), Encoding.UTF8, _contentType);
-            request.Headers.Authorization = await GetAuthenticationHeaderAsync();
-
-            var response = await _httpClient.SendAsync(request);
+            using HttpRequestMessage request = new(method, $"{_options.BaseUrl}{endpoint}");
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            if (input is not null)
+                request.Content = new StringContent(JsonSerializer.Serialize(input), Encoding.UTF8, "application/json");
+            request.Headers.Authorization = await _tokenProvider.GetAuthenticationHeaderAsync();
+            using HttpResponseMessage response = await _httpClient.SendAsync(request);
             response.EnsureSuccessStatusCode();
-            CollectBillsOutputDto<object> result = await response.Content.ReadFromJsonAsync<CollectBillsOutputDto<object>>();
-            return result;
+            return await response.Content.ReadFromJsonAsync<CollectBillsOutputDto<TResult>>()
+                ?? throw new InvalidOperationException("CollectBills returned an empty JSON response.");
         }
-        public async Task<CollectBillsOutputDto<CollectBillsUploadOutputDto>> Upload(CollectBillsUploadInputDto input)
+
+        public Task<CollectBillsOutputDto<object>> SendCustomerInfo(CollectBillsSubscriptionInfoSendInputDto input) =>
+            SendAsync<object>(HttpMethod.Post, _options.SubscriptionsInfo, input);
+        public Task<CollectBillsOutputDto<CollectBillsUploadOutputDto>> Upload(CollectBillsUploadInputDto input) =>
+            SendAsync<CollectBillsUploadOutputDto>(HttpMethod.Post, _options.Upload, input);
+        public Task<CollectBillsOutputDto<CollectBillsAssignUploadedFileOutputDto>> AssignUploadedFile(CollectBillsAssignUploadedFileInputDto input) =>
+            SendAsync<CollectBillsAssignUploadedFileOutputDto>(HttpMethod.Post, _options.AssingUploadedFile, input);
+        public Task<CollectBillsOutputDto<CollectBillsFileDetailOutputDto>> GetFileDetails(CollectBillsFileDetailInputDto input) =>
+            SendAsync<CollectBillsFileDetailOutputDto>(HttpMethod.Post, _options.GetFileDetail, input);
+        public Task<CollectBillsOutputDto<CollectBillsConfirmFileOutputDto>> ConfirmFileBills(CollectBillsConfirmFileInputDto input) =>
+            SendAsync<CollectBillsConfirmFileOutputDto>(HttpMethod.Post, _options.ConfirmFile, input);
+
+        public Task<CollectBillsOutputDto<CollectBillsServerConfigOutputDto>> GetLastSubscriptionInfoByBillId(string billId)
         {
-            string url = $"{_options.BaseUrl}{_options.Upload}";
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, url);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(_accept));
-            request.Content = new StringContent(JsonSerializer.Serialize(input), Encoding.UTF8, _contentType);
-            request.Headers.Authorization = await GetAuthenticationHeaderAsync();
-
-            var response = await _httpClient.SendAsync(request);
-            //string responseBody = await response.Content.ReadAsStringAsync();
-
-            CollectBillsOutputDto<CollectBillsUploadOutputDto> result = await response.Content.ReadFromJsonAsync<CollectBillsOutputDto<CollectBillsUploadOutputDto>>();
-            return result;
-        }
-        public async Task<CollectBillsOutputDto<CollectBillsAssignUploadedFileOutputDto>> AssignUploadedFile(CollectBillsAssignUploadedFileInputDto input)
-        {
-            string url = $"{_options.BaseUrl}{_options.AssingUploadedFile}";
-            using var request = new HttpRequestMessage(HttpMethod.Post, url);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(_accept));
-            request.Content = new StringContent(JsonSerializer.Serialize(input), Encoding.UTF8, _contentType);
-            request.Headers.Authorization = await GetAuthenticationHeaderAsync();
-
-            var response = await _httpClient.SendAsync(request);
-            //response.EnsureSuccessStatusCode();
-            CollectBillsOutputDto<CollectBillsAssignUploadedFileOutputDto> result = await response.Content.ReadFromJsonAsync<CollectBillsOutputDto<CollectBillsAssignUploadedFileOutputDto>>();
-            return result;
-        }
-        public async Task<CollectBillsOutputDto<CollectBillsFileDetailOutputDto>> GetFileDetails(CollectBillsFileDetailInputDto input)
-        {
-            string url = $"{_options.BaseUrl}{_options.GetFileDetail}";
-            using var request = new HttpRequestMessage(HttpMethod.Post, url);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(_accept));
-            request.Content = new StringContent(JsonSerializer.Serialize(input), Encoding.UTF8, _contentType);
-            request.Headers.Authorization = await GetAuthenticationHeaderAsync();
-
-            var response = await _httpClient.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-            CollectBillsOutputDto<CollectBillsFileDetailOutputDto> result = await response.Content.ReadFromJsonAsync<CollectBillsOutputDto<CollectBillsFileDetailOutputDto>>();
-            return result;
-        }
-        public async Task<CollectBillsOutputDto<CollectBillsConfirmFileOutputDto>> ConfirmFileBills(CollectBillsConfirmFileInputDto input)
-        {
-            string url = $"{_options.BaseUrl}{_options.ConfirmFile}";
-            using var request = new HttpRequestMessage(HttpMethod.Post, url);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(_accept));
-            request.Content = new StringContent(JsonSerializer.Serialize(input), Encoding.UTF8, _contentType);
-            request.Headers.Authorization = await GetAuthenticationHeaderAsync();
-
-            var response = await _httpClient.SendAsync(request);
-            //response.EnsureSuccessStatusCode();
-            CollectBillsOutputDto<CollectBillsConfirmFileOutputDto> result = await response.Content.ReadFromJsonAsync<CollectBillsOutputDto<CollectBillsConfirmFileOutputDto>>();
-            return result;
-        }
-        public async Task<CollectBillsOutputDto<CollectBillsServerConfigOutputDto>> GetLastSubscriptionInfoByBillId(string billId)
-        {
-            string url = $"{_options.BaseUrl}{_options.SubscriptionByBillId}?billId={billId}";
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(_accept));
-            request.Headers.Authorization = await GetAuthenticationHeaderAsync();
-
-            var response = await _httpClient.SendAsync(request);
-            response.EnsureSuccessStatusCode();
-            CollectBillsOutputDto<CollectBillsServerConfigOutputDto> result = await response.Content.ReadFromJsonAsync<CollectBillsOutputDto<CollectBillsServerConfigOutputDto>>();
-            return result;
+            string encodedBillId = Uri.EscapeDataString(billId);
+            string endpoint = _options.SubscriptionByBillId;
+            endpoint = endpoint.Contains("{0}", StringComparison.Ordinal)
+                ? endpoint.Replace("{0}", encodedBillId, StringComparison.Ordinal)
+                : $"{endpoint}{(endpoint.Contains('?') ? '&' : '?')}billId={encodedBillId}";
+            return SendAsync<CollectBillsServerConfigOutputDto>(HttpMethod.Get, endpoint);
         }
     }
 }

@@ -10,7 +10,7 @@ namespace Aban360.Api.Cronjobs
         private readonly ICollectBillsApplicationService _collectBillsService;
         private readonly IWebHostEnvironment _webHostEnvironment;
         private readonly ILogger<CollectBillsJob> _logger;
-        private int _cancelAfterMin = 10;
+        private const int CancelAfterMinutes = 10;
         public CollectBillsJob(
             ICollectBillsApplicationService collectBillsService,
             IWebHostEnvironment webHostEnvironment,
@@ -27,14 +27,16 @@ namespace Aban360.Api.Cronjobs
 
         }
 
+        [AutomaticRetry(Attempts = 0)]
         public async Task RunAsync()
         {
             if (!_webHostEnvironment.IsDevelopment())
             {
-                _logger.LogInformation("CollectBills Job Started.");
-                using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(_cancelAfterMin));
-                await _collectBillsService.Initialize(DateTime.Now.AddDays(-1), cts.Token);
-                _logger.LogInformation("CollectBills Job Ended.");
+                DateTime billDate = DateTime.Today.AddDays(-1);
+                _logger.LogInformation("Queueing CollectBills export for {BillDate:yyyy-MM-dd}.", billDate);
+                using CancellationTokenSource cts = new(TimeSpan.FromMinutes(CancelAfterMinutes));
+                await _collectBillsService.Initialize(billDate, cts.Token);
+                _logger.LogInformation("CollectBills export queued for {BillDate:yyyy-MM-dd}; delivery is not yet complete.", billDate);
             }
         }
     }

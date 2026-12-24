@@ -11,7 +11,6 @@ using Aban360.Common.Literals;
 using Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Domain.Constants;
-using Aban360.Api.Filters;
 using Aban360.ClaimPool.Application.Features.Tracking.Services;
 
 namespace Aban360.Api.Controllers.V1.ClaimPool.Tracking

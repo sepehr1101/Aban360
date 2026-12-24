@@ -97,14 +97,14 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Request.Queries
             BrokerInfoGetDto result = await _requestDisplayService.DisplayBrokerInfoAsync(trackId, CurrentUser, cancellationToken);
             return Ok(result);
         }
-       
-        [HttpGet]
+
+        [HttpPost]
         [Route("broker-reffer-send-sms/{trackId}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<Guid>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> BrokerRefferSendSms(Guid trackId, CancellationToken cancellationToken)
+        public async Task<IActionResult> BrokerRefferSendSms([FromBody]GuidInput input, CancellationToken cancellationToken)
         {
-             await _requestDisplayService.SendBrokerSms(trackId, CurrentUser, cancellationToken);
-            return Ok(trackId);
+            await _requestDisplayService.SendBrokerSms(input.Input, CurrentUser, cancellationToken);
+            return Ok(input);
         }
 
         [HttpGet]
