@@ -7,8 +7,8 @@
         public static string HandleFlat { get { return "HandleFlat"; } }
         public static string Handle { get { return "Handle"; } }
        
-        public static string XApiKey { get { return "x-api-key"; } }
-        public static string NowGenerateBillXApiKey { get { return "AAOiI1MTIiLCJodHRwOi8vc23NoZW"; } }
+        public static string XApiKey => Aban360.Common.Literals.LegacyApiKey.HeaderName;
+        public static string NowGenerateBillXApiKey => Aban360.Common.Literals.LegacyApiKey.Value;
 
         public static string RayabPersian { get { return "رایاب"; } }
         public static string Atlas { get { return "Atlas"; } }
