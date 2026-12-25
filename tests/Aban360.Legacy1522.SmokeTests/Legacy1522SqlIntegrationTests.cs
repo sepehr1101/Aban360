@@ -1,5 +1,7 @@
 using System.Net;
 using System.Reflection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Aban360.ClaimPool.Domain.Features.Land.Entities;
 using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
 using Aban360.UserPool.Domain.Features.Auth.Dto.Commands;
@@ -132,8 +134,9 @@ public sealed class Legacy1522SqlIntegrationTests
         await db.ExecuteAsync("""
             INSERT INTO AbAndFazelab.dbo.ExaminationSchedule
                 (ExaminerId,ExaminerCode,ExaminerName,ZoneId,ZoneTitle,IsRoosta,FromEshterak,ToEshterak,IsActive,Day0,Day1,Day2,Day3,Day4,Day5,Day6,Day7,InsertDateTime)
-            VALUES (NEWID(),42,'Examiner',110001,'Zone',0,'100000','200000',1,1,1,1,1,1,1,1,0,GETDATE()),
-                   (NEWID(),1,'Out of range',110001,'Zone',0,'200001','300000',1,1,1,1,1,1,1,1,0,GETDATE());
+            VALUES (NEWID(),42,'Examiner',110001,'Zone',0,' 100000 ',' 200000 ',1,1,1,1,1,1,1,1,0,GETDATE()),
+                   (NEWID(),1,'Out of range',110001,'Zone',0,'200001','300000',1,1,1,1,1,1,1,1,0,GETDATE()),
+                   (NEWID(),2,'Wrong rural flag',110001,'Zone',1,'100000','200000',1,1,1,1,1,1,1,1,0,GETDATE());
             """);
         Legacy1522Result[] scheduled = await Task.WhenAll(
             Task.Run(() => Register(connectionString, 2, Input(Bill, 1, "4444444444"), workDays)),
@@ -144,12 +147,55 @@ public sealed class Legacy1522SqlIntegrationTests
         Assert.Equal(2, await Count(db, "AbAndFazelab.dbo.Examination"));
         Assert.Equal(logs + 2, await Count(db, "CustomerWarehouse.dbo.OpLog"));
 
+        // The shared filter must support both rural and urban schedules without mixing them.
+        IConfiguration scheduleConfig = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            { ["ConnectionStrings:ReportConnection"] = connectionString }).Build();
+        IExaminationScheduleQueryService scheduleService = (IExaminationScheduleQueryService)Activator.CreateInstance(
+            typeof(ILegacy1522RegistrationService).Assembly.GetType("Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementations.ExaminationScheduleQueryService", true)!, scheduleConfig)!;
+        Assert.Equal(42, Assert.Single(await scheduleService.Get(Zone, " 123456 ", false)).AssessmentCode);
+        Assert.Equal(2, Assert.Single(await scheduleService.Get(Zone, "123456", true)).AssessmentCode);
+        await db.ExecuteAsync("""
+            INSERT INTO AbAndFazelab.dbo.ExaminationSchedule
+                (ExaminerId,ExaminerCode,ExaminerName,ZoneId,ZoneTitle,IsRoosta,FromEshterak,ToEshterak,IsActive,Day0,Day1,Day2,Day3,Day4,Day5,Day6,Day7,InsertDateTime)
+            VALUES (NEWID(),43,'Second examiner',110001,'Zone',0,'100000','200000',1,1,1,1,1,1,1,1,0,GETDATE());
+            """);
+        Assert.Equal(new[] { 42, 43 }, (await scheduleService.Get(Zone, "123456", false)).Select(s => s.AssessmentCode).OrderBy(code => code).ToArray());
+        await db.ExecuteAsync("DELETE FROM AbAndFazelab.dbo.ExaminationSchedule WHERE ExaminerCode=43");
+
+        // A failure in the appointment transaction, after updating/inserting Tracking, must roll that transaction back only.
+        await db.ExecuteAsync("ALTER TABLE AbAndFazelab.dbo.Examination WITH NOCHECK ADD CONSTRAINT CK_ForceAssessmentFailure CHECK (ExaminerCode < 0)");
+        Legacy1522Result saleWithoutAppointment = await Register(connectionString, 2, Input(Bill, 1, "5555555555"), workDays);
+        Assert.Equal(200, saleWithoutAppointment.StatusCode);
+        Assert.NotNull(saleWithoutAppointment.RegistrationSms);
+        Assert.Empty(saleWithoutAppointment.Messages);
+        int failedAppointmentTrack = Assert.IsType<int>(saleWithoutAppointment.RegisteredTrackNumber);
+        Assert.Equal(1, await Count(db, "AbAndFazelab.dbo.Tracking WHERE TrackNumber=@track AND Status=0 AND IsConsiderd=0", new { track = failedAppointmentTrack }));
+        Assert.Equal(1, await Count(db, "AbAndFazelab.dbo.Tracking WHERE TrackNumber=@track", new { track = failedAppointmentTrack }));
+        Assert.Equal(1, await Count(db, "[110001].dbo.moshtrak WHERE TrackingNumber=@track AND sabt=0", new { track = failedAppointmentTrack }));
+        Assert.Equal(1, await Count(db, "AbAndFazelab.dbo.Key2Requests WHERE TrackNumber=@track", new { track = failedAppointmentTrack }));
+        Assert.Equal(2, await Count(db, "AbAndFazelab.dbo.Examination"));
+        Assert.Equal(logs + 3, await Count(db, "CustomerWarehouse.dbo.OpLog"));
+        await db.ExecuteAsync("ALTER TABLE AbAndFazelab.dbo.Examination DROP CONSTRAINT CK_ForceAssessmentFailure");
+
+        // If a schedule/calendar lookup itself fails, the after-sale request still commits successfully.
+        await db.ExecuteAsync("UPDATE [110001].dbo.moshtrak SET sabt=1 WHERE radif=124 AND sabt=0");
+        Legacy1522Result afterSaleWithoutAppointment = await Register(connectionString, 3, Input(OtherBill, 2), workDays, failHoliday: true);
+        Assert.Equal(200, afterSaleWithoutAppointment.StatusCode);
+        Assert.NotNull(afterSaleWithoutAppointment.RegistrationSms);
+        Assert.Empty(afterSaleWithoutAppointment.Messages);
+        int failedLookupTrack = Assert.IsType<int>(afterSaleWithoutAppointment.RegisteredTrackNumber);
+        Assert.Equal(1, await Count(db, "AbAndFazelab.dbo.Tracking WHERE TrackNumber=@track AND Status=0 AND IsConsiderd=0", new { track = failedLookupTrack }));
+        Assert.Equal(1, await Count(db, "[110001].dbo.moshtrak WHERE TrackingNumber=@track AND sabt=0", new { track = failedLookupTrack }));
+        Assert.Equal(2, await Count(db, "AbAndFazelab.dbo.Examination"));
+        Assert.Equal(logs + 4, await Count(db, "CustomerWarehouse.dbo.OpLog"));
+
+
     }
 
     private static Legacy1522Input Input(string bill, int service, string national = "1111111111") => new()
     { BillId = bill, NeighbourBillId = bill, ServiceId = service, NationalId = national, CId = "09120000000", NotificationMobile = "09120000000", Voice = "fixture.wav", CounterNumber = 123, Empty = 2 };
 
-    private static async Task<Legacy1522Result> Register(string connectionString, int key, Legacy1522Input input, string[]? workDays = null)
+    private static async Task<Legacy1522Result> Register(string connectionString, int key, Legacy1522Input input, string[]? workDays = null, bool failHoliday = false)
     {
         // SQL writes, subscription schedule lookup and service mapping are production code.
         // Member enrichment, holiday/leave lists and examiner contacts are controlled fixtures; no SMS is sent.
@@ -175,7 +221,7 @@ public sealed class Legacy1522SqlIntegrationTests
         IExaminationScheduleQueryService schedule = (IExaminationScheduleQueryService)Activator.CreateInstance(
             assembly.GetType("Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementations.ExaminationScheduleQueryService", true)!, configuration)!;
         IOfficialHolidayQueryService holiday = (IOfficialHolidayQueryService)FixtureProxy.For(typeof(IOfficialHolidayQueryService), (_, _) =>
-            Task.FromResult<ICollection<OfficialHoliday>>(workDays is null ? [] : [new() { DateJalali = workDays[0] }]));
+            failHoliday ? Task.FromException<ICollection<OfficialHoliday>>(new InvalidOperationException("Fixture calendar failure")) : Task.FromResult<ICollection<OfficialHoliday>>(workDays is null ? [] : [new() { DateJalali = workDays[0] }]));
         IExaminerOffQueryService off = (IExaminerOffQueryService)FixtureProxy.For(typeof(IExaminerOffQueryService), (_, _) =>
             Task.FromResult<IEnumerable<AssessmentOffGetDto>>(workDays is null ? [] :
                 [new() { AssessmentCode = 42, OffDateJalali = workDays[1] }, new() { AssessmentCode = 42, OffDateJalali = workDays[2], IsCanceled = true }]));
@@ -190,6 +236,8 @@ public sealed class Legacy1522SqlIntegrationTests
             : parameter.ParameterType == typeof(IOfficialHolidayQueryService) ? holiday
             : parameter.ParameterType == typeof(IExaminerOffQueryService) ? off
             : parameter.ParameterType == typeof(IUserQueryService) ? examiner
+            : parameter.ParameterType.IsGenericType && parameter.ParameterType.GetGenericTypeDefinition() == typeof(ILogger<>)
+                ? typeof(NullLogger<>).MakeGenericType(type).GetField("Instance")!.GetValue(null)!
             : FixtureProxy.For(parameter.ParameterType, (method, _) => throw new InvalidOperationException($"Unexpected fixture call: {method.Name}"))).ToArray();
         ILegacy1522RegistrationService service = (ILegacy1522RegistrationService)constructor.Invoke(constructorArgs);
         try { return await service.RegisterLegacy1522Async(key, input, default); }

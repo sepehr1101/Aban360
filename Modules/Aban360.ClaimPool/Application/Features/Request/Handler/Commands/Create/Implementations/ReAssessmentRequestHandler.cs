@@ -270,7 +270,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create
         }
         private async Task<(int, string)> GetAssessmentDateTime(MemberInfoGetDto memberInfo)
         {
-            IEnumerable<AssessmentScaduleGetDto> assessmentsScadule = await _examinationScheduleQueryService.Get(memberInfo.ZoneId, memberInfo.ReadingNumber);
+            IEnumerable<AssessmentScaduleGetDto> assessmentsScadule = await _examinationScheduleQueryService.Get(memberInfo.ZoneId, memberInfo.ReadingNumber, memberInfo.CustomerNumber > 95000000 || memberInfo.ZoneId > 140000);
 
             for (int offset = 1; offset <= 14; offset++)
             {

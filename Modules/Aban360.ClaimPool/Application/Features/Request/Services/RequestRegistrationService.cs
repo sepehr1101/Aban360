@@ -22,6 +22,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using System.Data;
 using Aban360.ClaimPool.Domain.Features.Land.Entities;
 using Aban360.UserPool.Domain.Features.Auth.Dto.Commands;
@@ -41,6 +42,7 @@ public interface IRequestRegistrationService
 internal sealed partial class RequestRegistrationService : AbstractBaseConnection, IRequestRegistrationService, ILegacy1522RegistrationService
 {
     private readonly IHttpContextAccessor _contextAccessor;
+    private readonly ILogger<RequestRegistrationService> _logger;
     private readonly ICommonMemberQueryService _commonMemberQueryService;
     private readonly IMoshtrakQueryService _moshtrakQueryService;
     private readonly IExaminationScheduleQueryService _examinationScheduleQueryService;
@@ -52,20 +54,19 @@ internal sealed partial class RequestRegistrationService : AbstractBaseConnectio
     private readonly IT51QueryService _zoneQueryService;
     private readonly IValidator<RequestNewBranchInputDto> _validator;
     static string _insertWayTitle = ReportLiterals.RayabPersian;
-    static int _setAssessmentTimeStatusId = (int)TrackingStatusEnum.SetAssessmentTime;
     static int _firstStepStatusId = (int)TrackingStatusEnum.RequestRegistered;
     static int _saleRequestTypeId = ReportLiterals.SaleRequestTypeId;
     static int _afterSaleRequesTypeId = ReportLiterals.AfterSaleRequestTypeId;
     static int _requestOrigin = 12;
     private readonly IValidator<RequestAfterSaleInputDto> _createAfterSaleValidator;
     static string _createAfterSaleInsertWayTitle = ReportLiterals.RayabPersian;
-    static int _createAfterSaleSetAssessmentTimeStatusId = (int)TrackingStatusEnum.SetAssessmentTime;
     static int _createAfterSaleFirstStepStatusId = (int)TrackingStatusEnum.RequestRegistered;
     static int _createAfterSaleRequestOrigin = 12;
     private readonly ITrackingQueryService _trackingQueryService;
-    public RequestRegistrationService(IHttpContextAccessor contextAccessor, ICommonMemberQueryService commonMemberQueryService, IMoshtrakQueryService moshtrakQueryService, IExaminationScheduleQueryService examinationScheduleQueryService, IExaminationQueryService examinationQueryService, IMoshtrakService moshtrakService, IValidator<RequestNewBranchInputDto> validator, IConfiguration configuration, IValidator<RequestAfterSaleInputDto> createAfterSaleValidator, IT51QueryService zoneQueryService, ITrackingQueryService trackingQueryService, IOfficialHolidayQueryService officialHolidayQueryService, IExaminerOffQueryService examinerOffQueryService, IUserQueryService userQueryService) : base(configuration)
+    public RequestRegistrationService(IHttpContextAccessor contextAccessor, ICommonMemberQueryService commonMemberQueryService, IMoshtrakQueryService moshtrakQueryService, IExaminationScheduleQueryService examinationScheduleQueryService, IExaminationQueryService examinationQueryService, IMoshtrakService moshtrakService, IValidator<RequestNewBranchInputDto> validator, IConfiguration configuration, IValidator<RequestAfterSaleInputDto> createAfterSaleValidator, IT51QueryService zoneQueryService, ITrackingQueryService trackingQueryService, IOfficialHolidayQueryService officialHolidayQueryService, IExaminerOffQueryService examinerOffQueryService, IUserQueryService userQueryService, ILogger<RequestRegistrationService> logger) : base(configuration)
     {
         _contextAccessor = contextAccessor;
+        _logger = logger;
         _contextAccessor.NotNull(nameof(contextAccessor));
         _commonMemberQueryService = commonMemberQueryService;
         _commonMemberQueryService.NotNull(nameof(commonMemberQueryService));
@@ -105,9 +106,10 @@ internal sealed partial class RequestRegistrationService : AbstractBaseConnectio
         }
 
         await SelectedServiceValidate(inputDto.SelectedServices, inputDto.ZoneId, _saleRequestTypeId);
-        var (moshtrakCreateDto, assessmentInsertDto, trackId) = await CreateNewBranchExecSql(inputDto, userName, neighbourMemeberInfo);
-        SetAssessmentTimeDataOutputDto? assessmentTimeDto = assessmentInsertDto is not null ? await CreateNewBranchGetAssessmentTimeOutputDto(moshtrakCreateDto, neighbourMemeberInfo, assessmentInsertDto, trackId) : null;
-        return (moshtrakCreateDto, assessmentTimeDto, trackId);
+        (MoshtrakCreateDto moshtrakCreateDto, TrackingInsertDto tracking) = await CreateNewBranchExecSql(inputDto, userName, neighbourMemeberInfo);
+        SetAssessmentTimeDataOutputDto? assessmentTimeDto = await TryScheduleAssessmentAsync(moshtrakCreateDto, tracking,
+            neighbourMemeberInfo?.ZoneId == inputDto.ZoneId ? neighbourMemeberInfo : null, cancellationToken);
+        return (moshtrakCreateDto, assessmentTimeDto, tracking.TrackId);
     }
 
     private async Task CreateNewBranchValidate(RequestNewBranchInputDto inputDto, CancellationToken cancellationToken)
@@ -248,11 +250,10 @@ internal sealed partial class RequestRegistrationService : AbstractBaseConnectio
         };
     }
 
-    private async Task<(MoshtrakCreateDto, AssessmentInsertDto?, Guid)> CreateNewBranchExecSql(RequestNewBranchInputDto inputDto, int userName, MemberInfoGetDto? neighbour)
+    private async Task<(MoshtrakCreateDto, TrackingInsertDto)> CreateNewBranchExecSql(RequestNewBranchInputDto inputDto, int userName, MemberInfoGetDto? neighbour)
     {
         MoshtrakCreateDto moshtrakInsertDto;
-        AssessmentInsertDto? assessmentInsert = null;
-        Guid trackId = new Guid();
+        TrackingInsertDto trackingSetRequestInsertDto;
         string dbName = GetDbName(inputDto.ZoneId);
         using (IDbConnection connection = _sqlReportConnection)
         {
@@ -266,42 +267,97 @@ internal sealed partial class RequestRegistrationService : AbstractBaseConnectio
                 MoshtrakCommandService moshtrakCommandService = new(connection, transaction);
                 TrackingCommandService trackingCommandService = new(connection, transaction);
                 T0CommandService t0CommandService = new(connection, transaction);
-                ExaminationCommandService examinationCommandService = new(connection, transaction);
                 await LockTrackingSequenceAsync(connection, transaction);
+                if (!inputDto.IsSkipDuplicate && neighbour is not null)
+                    await _moshtrakQueryService.CheckOpenRequest(inputDto.NationalCode, neighbour.ZoneId);
                 int trackNumber = (int)(await t0CommandService.GetTrackNumber());
                 moshtrakInsertDto = await CreateNewBranchGetMoshtrackCreateDto(inputDto, trackNumber, inputDto.ZoneId);
-                TrackingInsertDto trackingSetRequestInsertDto = CreateNewBranchGetTrackingCreateDto(inputDto, userName, trackNumber, inputDto.ZoneId);
-                trackId = trackingSetRequestInsertDto.TrackId;
+                trackingSetRequestInsertDto = CreateNewBranchGetTrackingCreateDto(inputDto, userName, trackNumber, inputDto.ZoneId);
                 await moshtrakCommandService.Insert(moshtrakInsertDto, dbName);
                 await trackingCommandService.Insert(trackingSetRequestInsertDto);
-                (int assessmentCode, string assessmentDateJalali) = await FindAssessmentTimeAsync(connection, transaction,
-                    neighbour?.ZoneId == inputDto.ZoneId ? neighbour : null);
-                if (!string.IsNullOrWhiteSpace(assessmentDateJalali))
-                {
-                    TrackingInsertDuplicateDto trackingInsertSetTimeDto = new(trackNumber, _setAssessmentTimeStatusId, inputDto.Description, userName, _requestOrigin, true, false, 2);
-                    assessmentInsert = await CreateNewBranchGetAssessmentInsertDto(trackingInsertSetTimeDto, assessmentCode, assessmentDateJalali, trackingSetRequestInsertDto.ZoneId);
-                    await trackingCommandService.UpdateIsConsiderdLatest(trackingSetRequestInsertDto.TrackNumber, true);
-                    await trackingCommandService.InsertDuplicate(trackingInsertSetTimeDto);
-                    await examinationCommandService.Insert(assessmentInsert);
-                }
-
                 transaction.Commit();
             }
         }
 
-        return (moshtrakInsertDto, assessmentInsert, trackId);
+        return (moshtrakInsertDto, trackingSetRequestInsertDto);
     }
 
-    // Keep the tracking sequence lock until the request and its appointment commit together.
+    // Serialize tracking number allocation and registration duplicate checks.
     private static Task<int> LockTrackingSequenceAsync(IDbConnection connection, IDbTransaction transaction) =>
         connection.QuerySingleAsync<int>("SELECT C1 FROM AbAndFazelab.dbo.T0 WITH (XLOCK, HOLDLOCK) WHERE C0 = 1", transaction: transaction);
+
+    private async Task<SetAssessmentTimeDataOutputDto?> TryScheduleAssessmentAsync(MoshtrakCreateDto request,
+        TrackingInsertDto tracking, MemberInfoGetDto? member, CancellationToken cancellationToken)
+    {
+        if (member is null || cancellationToken.IsCancellationRequested)
+            return null;
+
+        try
+        {
+            using IDbConnection connection = _sqlReportConnection;
+            connection.Open();
+            using IDbTransaction transaction = connection.BeginTransaction(IsolationLevel.Serializable);
+
+            // Separate lock from T0: appointments must not hold up registration/number allocation.
+            int lockResult = await connection.QuerySingleAsync<int>("""
+                DECLARE @Result int;
+                EXEC @Result = sys.sp_getapplock @Resource = N'Rayab:AutomaticAssessment',
+                    @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+                SELECT @Result;
+                """, transaction: transaction);
+            if (lockResult < 0)
+                throw new InvalidOperationException("Could not acquire automatic assessment lock.");
+
+            // A manual assignment or a later workflow step may have been committed since registration.
+            Guid? current = await connection.QueryFirstOrDefaultAsync<Guid?>("""
+                SELECT TrackID FROM (
+                    SELECT TOP (1) TrackID, Status, IsConsiderd
+                    FROM AbAndFazelab.dbo.Tracking WITH (UPDLOCK, HOLDLOCK)
+                    WHERE TrackNumber = @TrackNumber
+                    ORDER BY DateAndTime DESC, TrackID DESC
+                ) AS latest WHERE Status = 0 AND IsConsiderd = 0
+                """, new { tracking.TrackNumber }, transaction);
+            if (current != tracking.TrackId)
+                return null;
+
+            (int code, string date) = await FindAssessmentTimeAsync(connection, transaction, member);
+            if (string.IsNullOrWhiteSpace(date))
+                return null;
+
+            bool isSale = tracking.ServiceGroupId == _saleRequestTypeId;
+            bool isLegacy = tracking.RequestOrigin == Legacy1522Policy.Origin;
+            TrackingInsertDuplicateDto next = new(tracking.TrackNumber, (int)TrackingStatusEnum.SetAssessmentTime,
+                tracking.Description, tracking.InsertByUserId, tracking.RequestOrigin, true, false, isSale && !isLegacy ? 2 : 1);
+            AssessmentInsertDto assessment = isSale
+                ? await CreateNewBranchGetAssessmentInsertDto(next, code, date, tracking.ZoneId)
+                : await CreateAfterSaleGetAssessmentInsertDto(next, tracking, member, code, date);
+            // Prepare notification details before committing; no notification is advertised on rollback.
+            Guid notificationTrackId = isLegacy ? next.TrackId : tracking.TrackId;
+            SetAssessmentTimeDataOutputDto output = isSale
+                ? await CreateNewBranchGetAssessmentTimeOutputDto(request, member, assessment, notificationTrackId)
+                : await CreateAfterSaleGetAssessmentTimeOutputDto(request, assessment, notificationTrackId);
+            TrackingCommandService trackingCommands = new(connection, transaction);
+            await trackingCommands.UpdateIsConsiderdLatest(tracking.TrackNumber, true);
+            await trackingCommands.InsertDuplicate(next);
+            await new ExaminationCommandService(connection, transaction).Insert(assessment);
+            transaction.Commit();
+            return output;
+        }
+        catch (Exception exception)
+        {
+            // Registration and its operation log have already committed. Leave the request available for manual assignment.
+            _logger.LogWarning(exception, "Automatic assessment failed for registered request {TrackNumber}.", tracking.TrackNumber);
+            return null;
+        }
+    }
 
     private async Task<(int, string)> FindAssessmentTimeAsync(IDbConnection connection, IDbTransaction transaction, MemberInfoGetDto? member)
     {
         if (member is null || string.IsNullOrWhiteSpace(member.ReadingNumber))
             return (0, string.Empty);
 
-        AssessmentScaduleGetDto[] schedules = (await _examinationScheduleQueryService.Get(member.ZoneId, member.ReadingNumber.Trim()))
+        AssessmentScaduleGetDto[] schedules = (await _examinationScheduleQueryService.Get(member.ZoneId, member.ReadingNumber.Trim(),
+            member.CustomerNumber > 95000000 || member.ZoneId > 140000))
             .Where(s => s.IsActive && s.AssessmentCode > 0).ToArray();
         if (schedules.Length == 0)
             return (0, string.Empty);
@@ -401,9 +457,9 @@ internal sealed partial class RequestRegistrationService : AbstractBaseConnectio
         await CreateAfterSaleInputValidate(input, cancellationToken);
         MemberInfoGetDto memberInfo = await CreateAfterSaleOpenRequestValidate(input);
         await SelectedServiceValidate(input.SelectedServices, memberInfo.ZoneId, _afterSaleRequesTypeId);
-        var (moshtrakCreateDto, assessmentTimeInsertDto, trackId) = await CreateAfterSaleExecSql(input, memberInfo, userName);
-        SetAssessmentTimeDataOutputDto? assessmentTimeDto = assessmentTimeInsertDto is not null ? await CreateAfterSaleGetAssessmentTimeOutputDto(moshtrakCreateDto, assessmentTimeInsertDto, trackId) : null;
-        return (moshtrakCreateDto, assessmentTimeDto, trackId);
+        (MoshtrakCreateDto moshtrakCreateDto, TrackingInsertDto tracking) = await CreateAfterSaleExecSql(input, memberInfo, userName);
+        SetAssessmentTimeDataOutputDto? assessmentTimeDto = await TryScheduleAssessmentAsync(moshtrakCreateDto, tracking, memberInfo, cancellationToken);
+        return (moshtrakCreateDto, assessmentTimeDto, tracking.TrackId);
     }
 
     private async Task CreateAfterSaleInputValidate(RequestAfterSaleInputDto inputDto, CancellationToken cancellationToken)
@@ -424,11 +480,10 @@ internal sealed partial class RequestRegistrationService : AbstractBaseConnectio
         return memberInfo;
     }
 
-    private async Task<(MoshtrakCreateDto, AssessmentInsertDto?, Guid)> CreateAfterSaleExecSql(RequestAfterSaleInputDto input, MemberInfoGetDto memberInfo, int userName)
+    private async Task<(MoshtrakCreateDto, TrackingInsertDto)> CreateAfterSaleExecSql(RequestAfterSaleInputDto input, MemberInfoGetDto memberInfo, int userName)
     {
         MoshtrakCreateDto moshtrakInsertDto;
-        AssessmentInsertDto? assessmentInsert = null;
-        Guid trackId = new Guid();
+        TrackingInsertDto trackingSetRequestInsertDto;
         string dbName = GetDbName(memberInfo.ZoneId);
         using (IDbConnection connection = _sqlReportConnection)
         {
@@ -439,29 +494,18 @@ internal sealed partial class RequestRegistrationService : AbstractBaseConnectio
                 MoshtrakCommandService moshtrakCommandService = new(connection, transaction);
                 TrackingCommandService trackingCommandService = new(connection, transaction);
                 T0CommandService t0CommandService = new(connection, transaction);
-                ExaminationCommandService examinationCommandService = new(connection, transaction);
                 await LockTrackingSequenceAsync(connection, transaction);
+                await _moshtrakQueryService.CheckOpenRequest(memberInfo.CustomerNumber, memberInfo.ZoneId);
                 int trackNumber = (int)(await t0CommandService.GetTrackNumber());
                 moshtrakInsertDto = await CreateAfterSaleGetMoshtrackCreateDto(input, memberInfo, trackNumber);
-                TrackingInsertDto trackingSetRequestInsertDto = CreateAfterSaleGetTrackingCreateDto(input, memberInfo, userName, trackNumber);
-                trackId = trackingSetRequestInsertDto.TrackId;
+                trackingSetRequestInsertDto = CreateAfterSaleGetTrackingCreateDto(input, memberInfo, userName, trackNumber);
                 await moshtrakCommandService.Insert(moshtrakInsertDto, dbName);
                 await trackingCommandService.Insert(trackingSetRequestInsertDto);
-                (int assessmentCode, string assessmentDateJalali) = await FindAssessmentTimeAsync(connection, transaction, memberInfo);
-                if (!string.IsNullOrWhiteSpace(assessmentDateJalali))
-                {
-                    TrackingInsertDuplicateDto trackingInsertSetTimeDto = new(trackNumber, _createAfterSaleSetAssessmentTimeStatusId, input.Description, userName, _createAfterSaleRequestOrigin, true, false, 1);
-                    assessmentInsert = await CreateAfterSaleGetAssessmentInsertDto(trackingInsertSetTimeDto, trackingSetRequestInsertDto, memberInfo, assessmentCode, assessmentDateJalali);
-                    await trackingCommandService.UpdateIsConsiderdLatest(trackingSetRequestInsertDto.TrackNumber, true);
-                    await trackingCommandService.InsertDuplicate(trackingInsertSetTimeDto);
-                    await examinationCommandService.Insert(assessmentInsert);
-                }
-
                 transaction.Commit();
             }
         }
 
-        return (moshtrakInsertDto, assessmentInsert, trackId);
+        return (moshtrakInsertDto, trackingSetRequestInsertDto);
     }
 
     private async Task<MoshtrakCreateDto> CreateAfterSaleGetMoshtrackCreateDto(RequestAfterSaleInputDto inputDto, MemberInfoGetDto memberInfo, int trackNumber) //todo

@@ -49,9 +49,11 @@ internal sealed partial class RequestRegistrationService
         // rather than holding a moshtrak range lock while waiting for the global sequence held by another writer.
         // Merely lock the sequence; rejected calls must not consume a tracking number.
         await LockTrackingSequenceAsync(connection, transaction);
-        Legacy1522Result result = key == 4
-            ? await RegisterLegacyWaterAsync(connection, transaction, input, member, auditId)
+        LegacyConnectionRegistration? registration = key == 4 ? null
             : await RegisterLegacyConnectionAsync(connection, transaction, key, input, member, dbName, auditId);
+        Legacy1522Result result = registration is null
+            ? await RegisterLegacyWaterAsync(connection, transaction, input, member, auditId)
+            : registration.Result;
         // The workflow and operation log must succeed together. Never return an error after a committed
         // request merely because the log could not be written. Rejected calls already have their Key2/3/4 audit row.
         if (result.StatusCode == 200 && result.RegisteredTrackNumber is int trackNumber)
@@ -60,6 +62,12 @@ internal sealed partial class RequestRegistrationService
             await opLog.Insert(Legacy1522Policy.RegistrationLog(key, input, trackNumber), new AppUserManual());
         }
         await transaction.CommitAsync(cancellationToken);
+        if (registration?.Request is MoshtrakCreateDto request && registration.Tracking is TrackingInsertDto tracking)
+        {
+            SetAssessmentTimeDataOutputDto? assessment = await TryScheduleAssessmentAsync(request, tracking, member, cancellationToken);
+            if (assessment is not null)
+                result = result with { Messages = CreateLegacyAssessmentNotifications(key, input, member, assessment) };
+        }
         return result;
     }
 
@@ -127,7 +135,7 @@ internal sealed partial class RequestRegistrationService
     private static string LegacyKey3Value(string? value, string fallback) =>
         string.IsNullOrWhiteSpace(value) || value.Length > 15 ? fallback : value;
 
-    private async Task<Legacy1522Result> RegisterLegacyConnectionAsync(SqlConnection connection, SqlTransaction transaction,
+    private async Task<LegacyConnectionRegistration> RegisterLegacyConnectionAsync(SqlConnection connection, SqlTransaction transaction,
         int key, Legacy1522Input input, MemberInfoGetDto member, string dbName, Guid auditId)
     {
         bool isSale = key == 2;
@@ -151,17 +159,17 @@ internal sealed partial class RequestRegistrationService
         {
             string name = !isSale && open.IsNameChange != 0 ? "" : $"{open.FirstName?.Trim()} {open.Surname?.Trim()}";
             Legacy1522Sms sms = await LegacyDuplicateSmsAsync(connection, transaction, mobile, name, [existing]);
-            return new(409, existing.ToString(), [sms]);
+            return new(new(409, existing.ToString(), [sms]));
         }
 
         int[]? selectedServices = isSale ? Legacy1522Policy.SaleServices(input.ServiceId) : Legacy1522Policy.AfterSaleServices(input.ServiceId);
         if (selectedServices is null)
-            return LegacyResult(400, $"کد خدمت صحیح وارد نشده است. این کد عددی بین 1 تا {(isSale ? 5 : 6)} است.");
+            return new(LegacyResult(400, $"کد خدمت صحیح وارد نشده است. این کد عددی بین 1 تا {(isSale ? 5 : 6)} است."));
 
         if (!isSale && input.ServiceId == 1 && Legacy1522Policy.HasSewage(member.SiphonInstallationDateJalali))
         {
             string message = $"مشترک گرامی {member.FullName}\nشما دارای انشعاب فاضلاب نصب شده در تاریخ {member.SiphonInstallationDateJalali} میباشید";
-            return new(406, member.SiphonInstallationDateJalali, [new(mobile ?? "", message, Guid.NewGuid())]);
+            return new(new(406, member.SiphonInstallationDateJalali, [new(mobile ?? "", message, Guid.NewGuid())]));
         }
 
         if (!isSale && open is not null && open.TrackNumber is null)
@@ -228,39 +236,35 @@ internal sealed partial class RequestRegistrationService
         if (isSale)
             await LinkLegacyCallAsync(connection, transaction, 2, auditId, trackNumber);
 
-        List<Legacy1522Sms> notifications = [];
-        (int assessmentCode, string assessmentDate) = await FindAssessmentTimeAsync(connection, transaction, member);
-        if (!string.IsNullOrWhiteSpace(assessmentDate))
-        {
-            TrackingInsertDuplicateDto next = new(trackNumber, 10, description, Legacy1522Policy.UserCode, Legacy1522Policy.Origin, true, false, 1);
-            AssessmentInsertDto assessment = isSale
-                ? await CreateNewBranchGetAssessmentInsertDto(next, assessmentCode, assessmentDate, member.ZoneId)
-                : await CreateAfterSaleGetAssessmentInsertDto(next, tracking, member, assessmentCode, assessmentDate);
-            TrackingCommandService trackingCommands = new(connection, transaction);
-            await trackingCommands.UpdateIsConsiderdLatest(trackNumber, true);
-            await trackingCommands.InsertDuplicate(next);
-            ExaminationCommandService examination = new(connection, transaction);
-            await examination.Insert(assessment);
-            SetAssessmentTimeDataOutputDto info = isSale
-                ? await CreateNewBranchGetAssessmentTimeOutputDto(request, member, assessment, next.TrackId)
-                : await CreateAfterSaleGetAssessmentTimeOutputDto(request, assessment, next.TrackId);
-            string documents = isSale ? "پروانه ساختمان، سند مالکیت یا قولنامه و کد پستی" : input.ServiceId switch
-            {
-                2 => "شناسنامه، کارت ملی، سند مالکیت یا قولنامه، شناسه قبض آب بها و کد پستی",
-                4 => "پروانه ساختمان(در صورت وجود)، شناسه قبض آب بها و کد پستی",
-                _ => "شناسه قبض آب بها و کد پستی"
-            };
-            notifications.Add(new(mobile ?? "", $"متقاضی گرامی {info.FullName} مامور بازدید ملک شما آقای {info.AssessmentName} با شماره موبایل {info.AssessmentMobileNumber} میباشد. لطفا در تاریخ {assessmentDate} با اصل کلیه مدارک اعم از {documents} در محل حضور داشته باشید\nشماره پیگیری:{trackNumber}", next.TrackId));
-            string billLabel = isSale ? $"شناسه همسایه:{input.NeighbourBillId}" : $"شناسه مشترک:{member.BillId}";
-            string examinerText = $"ارزیاب محترم {info.AssessmentName} ارزیابی جدید شما در تاریخ {assessmentDate} به آدرس {info.Address} به نام {info.FullName} میباشد\n{billLabel}\nتلفن همراه مشترک:{mobile}\nفهرست خدمات:{info.ServiceSelectedList}\nشماره پیگیری:{trackNumber}";
-            if (isSale)
-                examinerText += $"\nآدرس همسایه: {member.Address}";
-            notifications.Add(new(info.AssessmentMobileNumber, examinerText, next.TrackId));
-        }
         string text = $"مشترک گرامی درخواست شما با موفقیت ثبت شد\nکد پیگیری: {trackNumber}";
         if (!isSale)
             text += $"\n شناسه قبض: {member.BillId}";
-        return new(200, "متن زیر برای کاربر پیامک شد: <br> " + text, notifications, trackNumber, new(mobile ?? "", text, tracking.TrackId));
+        return new(new(200, "متن زیر برای کاربر پیامک شد: <br> " + text, [], trackNumber, new(mobile ?? "", text, tracking.TrackId)), request, tracking);
+    }
+
+    private sealed record LegacyConnectionRegistration(Legacy1522Result Result, MoshtrakCreateDto? Request = null, TrackingInsertDto? Tracking = null);
+
+    private static IReadOnlyList<Legacy1522Sms> CreateLegacyAssessmentNotifications(int key, Legacy1522Input input,
+        MemberInfoGetDto member, SetAssessmentTimeDataOutputDto info)
+    {
+        bool isSale = key == 2;
+        string mobile = info.MobileNumber ?? "";
+        string assessmentDate = info.AssessmentDateJalai;
+        int trackNumber = info.TrackNumber;
+        List<Legacy1522Sms> notifications = [];
+        string documents = isSale ? "پروانه ساختمان، سند مالکیت یا قولنامه و کد پستی" : input.ServiceId switch
+        {
+            2 => "شناسنامه، کارت ملی، سند مالکیت یا قولنامه، شناسه قبض آب بها و کد پستی",
+            4 => "پروانه ساختمان(در صورت وجود)، شناسه قبض آب بها و کد پستی",
+            _ => "شناسه قبض آب بها و کد پستی"
+        };
+        notifications.Add(new(mobile ?? "", $"متقاضی گرامی {info.FullName} مامور بازدید ملک شما آقای {info.AssessmentName} با شماره موبایل {info.AssessmentMobileNumber} میباشد. لطفا در تاریخ {assessmentDate} با اصل کلیه مدارک اعم از {documents} در محل حضور داشته باشید\nشماره پیگیری:{trackNumber}", info.TrackId));
+        string billLabel = isSale ? $"شناسه همسایه:{input.NeighbourBillId}" : $"شناسه مشترک:{member.BillId}";
+        string examinerText = $"ارزیاب محترم {info.AssessmentName} ارزیابی جدید شما در تاریخ {assessmentDate} به آدرس {info.Address} به نام {info.FullName} میباشد\n{billLabel}\nتلفن همراه مشترک:{mobile}\nفهرست خدمات:{info.ServiceSelectedList}\nشماره پیگیری:{trackNumber}";
+        if (isSale)
+            examinerText += $"\nآدرس همسایه: {member.Address}";
+        notifications.Add(new(info.AssessmentMobileNumber, examinerText, info.TrackId));
+        return notifications;
     }
 
     private static async Task CloseLegacyUntrackedRequestAsync(SqlConnection connection, SqlTransaction transaction,
