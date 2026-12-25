@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Scrutor;
 using System.Reflection;
+using Aban360.ClaimPool.Application.Features.Request.Services;
 
 namespace Aban360.ClaimPool.Application.Extentions
 {
@@ -19,6 +20,8 @@ namespace Aban360.ClaimPool.Application.Extentions
                             .UsingRegistrationStrategy(RegistrationStrategy.Throw)
                             .AsMatchingInterface()
                             .WithScopedLifetime());
+            services.AddScoped<ILegacy1522RegistrationService>(provider =>
+                (ILegacy1522RegistrationService)provider.GetRequiredService<IRequestRegistrationService>());
         }
     }
 }

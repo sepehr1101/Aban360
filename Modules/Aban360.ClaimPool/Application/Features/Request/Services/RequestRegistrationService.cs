@@ -33,7 +33,7 @@ public interface IRequestRegistrationService
     Task<TrackingDuplicateValidationOutputDto> ValidateDuplicateAsync(TrackingDuplicateValidationInputDto inputDto, CancellationToken cancellationToken);
 }
 
-internal sealed class RequestRegistrationService : AbstractBaseConnection, IRequestRegistrationService
+internal sealed partial class RequestRegistrationService : AbstractBaseConnection, IRequestRegistrationService, ILegacy1522RegistrationService
 {
     private readonly IHttpContextAccessor _contextAccessor;
     private readonly ICommonMemberQueryService _commonMemberQueryService;
