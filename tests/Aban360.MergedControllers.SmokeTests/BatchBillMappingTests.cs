@@ -32,7 +32,7 @@ public sealed class BatchBillMappingTests
         MeterReadingDetailDataOutputDto reading = new()
         {
             ZoneId = 131302, CustomerNumber = 42, BillId = "1234567890123", CurrentCounterStateCode = (short)state,
-            PreviousDateJalali = "1405/01/01", CurrentDateJalali = "1405/02/01", ZaribFasl = 12_345,
+            PreviousDateJalali = "1405/01/01", CurrentDateJalali = "1405/02/01", ZaribFasl = 12_345, HouseholdNumber = 3,
             SumItems = 0, AbonFas = 0, FasBaha = 0, AbBaha = 0, Ztadil = 0, Consumption = 0,
             Shahrdari = 0, AbonAb = 0, MonthlyConsumption = 0, ZaribD = 0, DiscountSum = 0,
             Bodjeh = 0, ChkKarbari = 0, Avarez = 0,
@@ -43,6 +43,12 @@ public sealed class BatchBillMappingTests
 
         Assert.Equal(expected, regional.ZaribFasl);
         Assert.Equal(expected, Assert.Single(warehouse).Item11);
+        Assert.Equal(3m, regional.TedKhane);
+        Assert.Equal(3, Assert.Single(warehouse).HouseholdCount);
+        using RecordingConnection connection = new(new SqlRecording());
+        using IDbTransaction transaction = connection.BeginTransaction();
+        using DataTable bulk = new BillCommandService(connection, transaction).ToDataTable(warehouse);
+        Assert.Equal(3, bulk.Rows[0]["HouseholdCount"]);
 
     }
 

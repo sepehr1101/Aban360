@@ -22,6 +22,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Validations
 
         internal static void ValidateCounterStateCode(int? counterStateCode, int currentNumber, int previousNumber)
         {                  
+            ValidateMeterNumbers(currentNumber, previousNumber);
             if (counterStateCode.HasValue)
             {
                 if (IsValidState(counterStateCode.Value))
@@ -34,6 +35,12 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Validations
                 }
             }
         }
+        internal static void ValidateMeterNumbers(int currentNumber, int previousNumber)
+        {
+            if (currentNumber < 0 || previousNumber < 0)
+                throw new TariffCalcException(ExceptionLiterals.InvalidNegativeMeterNumber);
+        }
+
         private static bool IsValidState(int counterStateCode)
         {
             int[] invalidCounterStateCode = [4, 7, 8, 9, 10];

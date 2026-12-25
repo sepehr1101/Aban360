@@ -136,7 +136,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Com
                         int zoneId = Convert.ToInt32(row.ElementAt(4).Value);
                         int[] allowedZeroStates = [4, 6];
 
-                        if (currentNumber == 0 && !allowedZeroStates.Contains(counterStateCode))
+                        if (previousNumber >= 0 && currentNumber == 0 && !allowedZeroStates.Contains(counterStateCode))
                         {
                             errorMessage = string.Join(" - ", errorMessage, ExceptionLiterals.InvalidZeroMeterNumber);
                             throw new ReadingException(errorMessage);

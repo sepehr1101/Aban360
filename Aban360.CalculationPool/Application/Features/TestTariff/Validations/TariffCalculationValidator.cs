@@ -30,12 +30,14 @@ namespace Aban360.CalculationPool.Application.Features.TestTariff.Validations
                 .NotEmpty().WithMessage(ExceptionLiterals.NotNull);
 
             RuleFor(i => i.PreviousReadingNumber)
+                .GreaterThanOrEqualTo(0).WithMessage(ExceptionLiterals.InvalidNegativeMeterNumber)
                 .LessThan(i => i.CurrentReadingNumber)
                 .WithMessage(ExceptionLiterals.CurrentNumberNotMoreThanPreviousNumber)
                 .NotNull().WithMessage(ExceptionLiterals.NotNull)
                 .NotEmpty().WithMessage(ExceptionLiterals.NotNull);
 
             RuleFor(i => i.CurrentReadingNumber)
+                .GreaterThanOrEqualTo(0).WithMessage(ExceptionLiterals.InvalidNegativeMeterNumber)
                 .NotNull().WithMessage(ExceptionLiterals.NotNull)
                 .NotEmpty().WithMessage(ExceptionLiterals.NotNull);
         }

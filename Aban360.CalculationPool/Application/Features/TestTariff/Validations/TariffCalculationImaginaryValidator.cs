@@ -100,10 +100,12 @@ namespace Aban360.CalculationPool.Application.Features.TestTariff.Validations
               .NotEmpty().WithMessage(ExceptionLiterals.NotNull);
 
             RuleFor(i => i.PreviousWaterMeterNumber)
+                .GreaterThanOrEqualTo(0).WithMessage(ExceptionLiterals.InvalidNegativeMeterNumber)
                 .NotNull().WithMessage(ExceptionLiterals.NotNull)
               .NotEmpty().WithMessage(ExceptionLiterals.NotNull);
 
             RuleFor(i => i.CurrentWaterMeterNumber)
+                .GreaterThanOrEqualTo(0).WithMessage(ExceptionLiterals.InvalidNegativeMeterNumber)
                 .NotNull().WithMessage(ExceptionLiterals.NotNull)
               .NotEmpty().WithMessage(ExceptionLiterals.NotNull);
 

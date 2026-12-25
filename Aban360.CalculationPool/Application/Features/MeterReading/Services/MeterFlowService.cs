@@ -165,6 +165,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
             var(meterReadings, firstFlowId) = await CalculationConfirmationGetMeterReadings(latestFlowId);
             int zoneId = meterReadings.FirstOrDefault().ZoneId;
             await _commonZoneService.IsUserInZone(userId, zoneId);
+            ValidateConsumptionForConfirmation(meterReadings);
             IEnumerable<BedBesPreviousNumberAndDateOutputDto> previousBillsInfo = await CalculationConfirmationGetPreviousBills(meterReadings, zoneId);
             var(finalWarning, invalidMeterReadingsExcludedList) = await CalculationConfirmationGetDuplicateBills(meterReadings, previousBillsInfo, zoneId, userId);
             IEnumerable<MeterReadingDetailDataOutputDto> allMeterReadingWithoutInvalids = meterReadings.Where(r => !invalidMeterReadingsExcludedList.Any(invalid => invalid.Id == r.Id)).ToList();
@@ -568,6 +569,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
                     CommercialCount = b.TedadTej,
                     OtherCount = b.TedadVahd,
                     EmptyCount = b.KhaliS,
+                    HouseholdCount = (int)b.TedKhane,
                     Consumption = (int)b.Masraf,
                     Duration = (int)b.Modat,
                     ConsumptionAverage = (float)b.Rate,
@@ -695,8 +697,10 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
         public async Task<MeterReadingCheckedOutputDto> ConsumptionCheckedAsync(int latestFlowId, IAppUser appUser, CancellationToken cancellationToken)
         {
             await this.MeterFlowValidationGetAsync(latestFlowId, MeterFlowStepEnum.Calculated, cancellationToken);
-            MeterFlowUpdateDto meterFlowUpdate = new(latestFlowId, appUser.UserId, DateTime.Now);
             MeterFlowGetDto meterflow = await _meterFlowQueryService.Get(latestFlowId); //todo: Latest check
+            IEnumerable<MeterReadingDetailDataOutputDto> meterReadings = await _meterReadingDetailService.Get(meterflow.FirstFlowId, false);
+            ValidateConsumptionForConfirmation(meterReadings);
+            MeterFlowUpdateDto meterFlowUpdate = new(latestFlowId, appUser.UserId, DateTime.Now);
             MeterFlowCreateDto newMeterFlow = new()
             {
                 MeterFlowStepId = MeterFlowStepEnum.ConsumptionChecked,
@@ -713,6 +717,41 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
             string opLogText = string.Format(OpLogLiterals.MeterReadingFileConsumptionCheckOpLog, meterflow.FirstFlowId, meterflow.FileName);
             int newMeterFlowId = await ConsumptionCheckedExecSql(meterFlowUpdate, newMeterFlow, latestFlowId, appUser, opLogText);
             return new MeterReadingCheckedOutputDto(newMeterFlowId, MeterFlowStepEnum.CalculationConfirmed, MessageLiterals.SuccessfullOperation);
+        }
+
+        private static void ValidateConsumptionForConfirmation(IEnumerable<MeterReadingDetailDataOutputDto> meterReadings)
+        {
+            int invalidCount = 0;
+            const int billIdLimit = 5;
+            List<string> invalidBillIds = new(billIdLimit);
+            foreach (MeterReadingDetailDataOutputDto reading in meterReadings)
+            {
+                if (reading.ExcludedByUserId is not null || reading.RemovedByUserId is not null)
+                {
+                    continue;
+                }
+
+                bool invalid = reading.CurrentNumber < 0 || reading.PreviousNumber < 0 ||
+                    reading.Consumption < 0 || reading.MonthlyConsumption < 0 ||
+                    (reading.CurrentCounterStateCode == (int)CounterStateCodeEnum.WithoutConsumption && reading.CurrentNumber != reading.PreviousNumber) ||
+                    (reading.CurrentCounterStateCode == (int)CounterStateCodeEnum.Common && reading.CurrentNumber < reading.PreviousNumber);
+
+                if (invalid)
+                {
+                    invalidCount++;
+                    if (invalidBillIds.Count < billIdLimit)
+                    {
+                        invalidBillIds.Add(string.IsNullOrWhiteSpace(reading.BillId) ? "فاقد شناسه قبض" : reading.BillId);
+                    }
+                }
+            }
+
+            if (invalidCount > 0)
+            {
+                string billIdLabel = invalidCount > billIdLimit ? "شناسه قبض ۵ مورد اول" : "شناسه قبض موارد نامعتبر";
+                string billIds = string.Join("، ", invalidBillIds);
+                throw new ReadingException($"امکان تأیید لیست وجود ندارد. تعداد {invalidCount} رکورد قرائت دارای مصرف منفی یا ناسازگاری ارقام کنتور است. لطفاً آن‌ها را اصلاح کنید یا از لیست خارج نمایید. {billIdLabel}: {billIds}");
+            }
         }
 
         private async Task<int> ConsumptionCheckedExecSql(MeterFlowUpdateDto meterFlowUpdate, MeterFlowCreateDto newMeterFlow, int latestFlowId, IAppUser appUser, string opLogText)
@@ -885,6 +924,9 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
 
         private bool InitialCalculationCounterStateValidation(int counterStateCode, int currentNumber, int previousNumber)
         {
+            if (currentNumber < 0 || previousNumber < 0)
+                return false;
+
             int[] invalidCounterStateCode = new int[]
             {
                 4,

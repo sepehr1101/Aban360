@@ -193,8 +193,14 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Com
         public async Task<ICollection<MeterReadingDetailCreateDto>> GetReadingDetailCreateFinalNonRead(IEnumerable<MeterReadingDetailCreateDto> readingDetails, FileCreateDto fileInfo, IAppUser appUser, CancellationToken cancellationToken)
         {
             ICollection<MeterReadingDetailCreateDto> readingDetailsCreate = new List<MeterReadingDetailCreateDto>();
-            foreach (var readingDetail in readingDetails)
+            foreach (MeterReadingDetailCreateDto readingDetail in readingDetails)
             {
+                if (readingDetail.CurrentNumber < 0 || readingDetail.PreviousNumber < 0)
+                {
+                    readingDetailsCreate.Add(GetMeterReadingDetailByAbBahaValue(readingDetail, null, true, appUser.UserId, ExcludedCauseEnum.Error));
+                    continue;
+                }
+
                 try
                 {
                     MeterDateInfoWithMonthlyConsumptionOutputDto meterInfo = new MeterDateInfoWithMonthlyConsumptionOutputDto()
@@ -303,7 +309,8 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Com
                     CurrentCounterStateCode = meterReading.CurrentCounterStateCode,
                     PreviousDateJalali = bedbes is null ? members.WaterInstallationDateJalali : bedbes.LastMeterDateJalali,
                     CurrentDateJalali = meterReading.CurrentDateJalali,
-                    PreviousNumber = bedbes?.LastMeterNumber ?? 0,
+                    // Keep a negative input visible for exclusion instead of masking it with the last bill number.
+                    PreviousNumber = meterReading.PreviousNumber < 0 ? meterReading.PreviousNumber : bedbes?.LastMeterNumber ?? 0,
                     CurrentNumber = meterReading.CurrentNumber,
                     InsertByUserId = meterReading.InsertByUserId,
                     InsertDateTime = meterReading.InsertDateTime,
@@ -448,6 +455,11 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Com
 
         private (bool, bool, ExcludedCauseEnum? ) DataValidate(MeterReadingDetailCreateDto readingDetail)
         {
+            if (readingDetail.CurrentNumber < 0 || readingDetail.PreviousNumber < 0)
+            {
+                return (false, true, ExcludedCauseEnum.Error);
+            }
+
             int[] invalidCounterStateCode = [(int)CounterStateCodeEnum.Close, /*_withoutConsumptionMeterTypeId,*/ (int)CounterStateCodeEnum.Block, (int)CounterStateCodeEnum.NonRead, (int)CounterStateCodeEnum.DesolateUnit, (int)CounterStateCodeEnum.Disconnection];
             DateTime? previousDate = ConvertDate.JalaliToDateTime(readingDetail.PreviousDateJalali, false);
             if (previousDate is null)
@@ -557,7 +569,9 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Com
             r.ExcludedByUserId = userIdExclude;
             r.ExcludedDateTime = userIdExclude.HasValue ? DateTime.Now : null;
             r.ExcludedCauseId = userIdExclude.HasValue && excludedCauseEnum.HasValue ? (int)excludedCauseEnum : null;
-            r.ExcludedCauseTitle = userIdExclude.HasValue && excludedCauseEnum.HasValue ? GetExcludedCauseTitle(excludedCauseEnum.Value) : null;
+            r.ExcludedCauseTitle = userIdExclude.HasValue && excludedCauseEnum.HasValue
+                ? (r.CurrentNumber < 0 || r.PreviousNumber < 0 ? ExceptionLiterals.InvalidNegativeMeterNumber : GetExcludedCauseTitle(excludedCauseEnum.Value))
+                : null;
             r.Barge = 0;
             r.PriNo = r.PreviousNumber;
             r.TodayNo = r.CurrentNumber;

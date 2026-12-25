@@ -15,6 +15,8 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Validations
                 .NotEmpty().WithMessage(ExceptionLiterals.EmptyString)
                 .NotNull().WithMessage(ExceptionLiterals.NotNull);
 
+            RuleFor(input => input.MeterNumber).GreaterThanOrEqualTo(0).WithMessage(ExceptionLiterals.InvalidNegativeMeterNumber);
+
             RuleFor(input => input)
                 .Must(CheckMeterNumber).WithMessage(ExceptionLiterals.NotNull);
 

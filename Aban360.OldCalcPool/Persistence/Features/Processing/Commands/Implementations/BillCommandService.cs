@@ -417,7 +417,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                          0 OldDbDel,
                          0 OldDbSerial,
                          0 SewageV,
-                         0 HouseholdCount
+                         ISNULL(b.ted_khane, 0) HouseholdCount
                     FROM [{dbName}].dbo.bed_bes b
                     JOIN Db70.dbo.T51 z
                     	ON b.town=z.C0
@@ -596,7 +596,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                         0 OldDbDel ,
                         0 OldDbSerial,
                         0 SewageV,
-                        0 HouseholdCount,
+                        ISNULL(b.ted_khane, 0) HouseholdCount,
                         CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseId ELSE NULL END,
                         CASE WHEN cause.IsPositiveModification = 1 THEN @ModifyCauseTitle ELSE NULL END
                     from [{dbName}].dbo.REPAIR b
