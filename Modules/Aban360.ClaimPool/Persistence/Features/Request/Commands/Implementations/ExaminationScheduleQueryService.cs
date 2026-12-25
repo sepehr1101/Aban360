@@ -13,10 +13,10 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
         {
         }
 
-        public async Task<IEnumerable<AssessmentScaduleGetDto>> Get(int zoneId, string readingNumber)
+        public async Task<IEnumerable<AssessmentScaduleGetDto>> Get(int zoneId, string readingNumber, bool? isRural = null)
         {
             string query = GetByReadingNumberQuery();
-            IEnumerable<AssessmentScaduleGetDto> data = await _sqlReportConnection.QueryAsync<AssessmentScaduleGetDto>(query, new { zoneId, readingNumber });
+            IEnumerable<AssessmentScaduleGetDto> data = await _sqlReportConnection.QueryAsync<AssessmentScaduleGetDto>(query, new { zoneId, readingNumber = readingNumber.Trim(), isRural = isRural ?? zoneId > 140000 });
             return data;
         }
         private string GetByReadingNumberQuery()
@@ -24,11 +24,12 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
             return $@"WITH Cte AS(
 						Select 
 							*,
-							Rn=ROW_NUMBER() OVER(Partition By ExaminerCode,FromEshterak Order By InsertDateTime Desc)
+							Rn=ROW_NUMBER() OVER(Partition By ExaminerCode,TRIM(FromEshterak) Order By InsertDateTime Desc)
 						From AbAndFazelab.dbo.ExaminationSchedule 
 						where
 							ZoneId=@ZoneId AND
-							(@ReadingNumber BETWEEN FromEshterak AND ToEshterak) AND
+							(@ReadingNumber BETWEEN TRIM(FromEshterak) AND TRIM(ToEshterak)) AND
+							IsRoosta=@isRural AND
 							IsActive=1
 					)
 					Select 
