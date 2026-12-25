@@ -11,7 +11,6 @@ using Aban360.Common.Literals;
 using Aban360.ClaimPool.Application.Features.Request.Handler.Queries.Contracts;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Domain.Constants;
-using Aban360.Api.Filters;
 using Aban360.ClaimPool.Application.Features.Tracking.Services;
 
 namespace Aban360.Api.Controllers.V1.ClaimPool.Tracking
@@ -228,6 +227,16 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Tracking
         public async Task<IActionResult> DisplayFlowFromTrackingDisplayFlow2([FromBody] SearchByIdInput input, CancellationToken cancellationToken)
         {
             ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto> result = await _trackingFlowHandler.Handle(input.Id, CurrentUser, cancellationToken);
+            return Ok(result);
+        }
+
+        [HttpGet]
+        [Route("display-flow")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto>>), StatusCodes.Status200OK)]
+        [ActionName("DisplayFlow")]
+        public async Task<IActionResult> GetDisplayFlow([FromQuery] SearchByIdInput input, CancellationToken cancellationToken)
+        {
+            ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto> result = await _trackingFlowHandler.Handle(input.Id, CurrentUser, cancellationToken, persistBillIdRepair: false);
             return Ok(result);
         }
     }

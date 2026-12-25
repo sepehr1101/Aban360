@@ -6,6 +6,6 @@ namespace Aban360.ClaimPool.Application.Features.Tracking.Handler.Queries.Contra
 {
     public interface ITrackingFlowGetHandler
     {
-        Task<ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto>> Handle(int trackNumber, IAppUser appUser, CancellationToken cancellationToken);
+        Task<ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto>> Handle(int trackNumber, IAppUser appUser, CancellationToken cancellationToken, bool persistBillIdRepair = true);
     }
 }

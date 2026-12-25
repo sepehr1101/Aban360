@@ -53,7 +53,11 @@ namespace BeforeServiceOperations19.Aban360.ClaimPool.Application.Features.Reque
             //IEnumerable<StringDictionary> assessmentsList = await _assessmentGetByZoneIdHandler.Handle(moshtrakInfo.ZoneId, cancellationToken);
             ICollection<UserQueryDto> readerInfoList = await _userRoleQueryService.GetByZone(_readerRoleId, moshtrakInfo.ZoneId);
             IEnumerable<StringDictionary> assessmentsList = readerInfoList.Select(x => new StringDictionary(x.Username, x.DisplayName)).ToList();
+#if REVIEWED_OPERATIONS19
+            MoshtrakServiceDto moshtrakServiceDto = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
+#else
             MoshtrakServiceDto moshtrakServiceDto = GetMoshtrakService(moshtrakInfo);
+#endif
             IEnumerable<NumericDictionary> serviceSelected = await _moshtrakService.GetServicesSelectedDto(moshtrakServiceDto, trackingInfo.ServiceGroupId);
             ToSetAssessmentTimeGetDto result = new()
             {

@@ -1,6 +1,8 @@
 ﻿using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.Db.Dapper;
+using Aban360.Common.Exceptions;
+using Aban360.Common.Literals;
 using Dapper;
 using Microsoft.Extensions.Configuration;
 
@@ -19,6 +21,24 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
             string query = GetQuery(dbName);
             MotherInfoOutputDto? result = await _sqlReportConnection.QueryFirstOrDefaultAsync<MotherInfoOutputDto>(query, new { stringTrackNumber });
             return result;
+        }
+
+        public async Task<MotherShareDto?> GetInheritedShareAsync(string stringTrackNumber, int zoneId)
+        {
+            string dbName = GetDbName(zoneId);
+            // Pricing needs only the transferred share, even if a legacy title lookup is missing.
+            string query = $"""
+                SELECT tedad_mas DomesticUnit, tedad_tej CommercialUnit,
+                       tedad_vahd OtherUnit, fix_mas ContractualCapacity
+                FROM [{dbName}].dbo.mother
+                WHERE town = @zoneId AND par_no = @stringTrackNumber;
+                """;
+            using Microsoft.Data.SqlClient.SqlConnection connection = _sqlReportConnection;
+            MotherShareDto[] rows = (await connection.QueryAsync<MotherShareDto>(query,
+                new { zoneId, stringTrackNumber })).ToArray();
+            if (rows.Length > 1)
+                throw new InvalidTrackingException(ExceptionLiterals.InvalidMotherRequest);
+            return rows.SingleOrDefault();
         }
         private string GetQuery(string dbName)
         {

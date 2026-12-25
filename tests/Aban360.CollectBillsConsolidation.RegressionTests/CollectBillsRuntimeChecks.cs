@@ -35,7 +35,8 @@ internal static class CollectBillsRuntimeChecks
         services.AddScoped<ICollectBillsQueryService>(_ => CollectBillsProbe.Make<ICollectBillsQueryService>((m, a) => { seenInput = a![0]; return CollectBillsProbe.Result(m.ReturnType, queryResult()); }));
         services.AddScoped<ICollectBillsDetailQueryService>(_ => CollectBillsProbe.Make<ICollectBillsDetailQueryService>((m, a) => { seenInput = a![0]; return CollectBillsProbe.Result(m.ReturnType, reportResult()); }));
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        foreach (var p in typeof(CollectBillsApplicationService).GetConstructors().Single().GetParameters().Where(p => p.ParameterType != typeof(IConfiguration) && p.ParameterType != typeof(ICollectBillsQueryService) && p.ParameterType != typeof(ICollectBillsDetailQueryService)))
+        services.AddOptions();
+        foreach (var p in typeof(CollectBillsApplicationService).GetConstructors().Single().GetParameters().Where(p => p.ParameterType != typeof(Microsoft.Extensions.Options.IOptions<Aban360.CalculationPool.Domain.Features.Bill.Entities.CollectBillsOptions>) && p.ParameterType != typeof(IConfiguration) && p.ParameterType != typeof(ICollectBillsQueryService) && p.ParameterType != typeof(ICollectBillsDetailQueryService)))
             services.AddScoped(p.ParameterType, _ => CollectBillsProbe.Make(p.ParameterType, (m, a) => throw new Exception("Unexpected external call " + m.Name)));
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
         using var scope = provider.CreateScope(); using var secondScope = provider.CreateScope();
@@ -58,7 +59,7 @@ internal static class CollectBillsRuntimeChecks
 
         string temp = Path.Combine(Path.GetTempPath(), "Aban360-CollectBills-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        foreach (string field in new[] { "_basePath", "_CollectBillsDetailFileDownloadfolderPath" }) typeof(CollectBillsApplicationService).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(service, temp);
+        foreach (string field in new[] { "_basePath" }) typeof(CollectBillsApplicationService).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(service, temp);
         try
         {
             var zip = await service.CreateZip(new[] { "first", "second" }, "1405/01/01", "1405/01/01");

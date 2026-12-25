@@ -1,4 +1,4 @@
-﻿using Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Contracts;
+using Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Contracts;
 using Aban360.CalculationPool.Application.Features.Sale.Helpers;
 using Aban360.CalculationPool.Domain.Constants;
 using Aban360.CalculationPool.Domain.Features.Sale.Dto.Input;
@@ -10,12 +10,12 @@ using Aban360.Common.BaseEntities;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
-using Aban360.LocationPool.Persistence.Features.MainHierarchy.Queries.Contracts;
 using Aban360.OldCalcPool.Domain.Features.Rules.Dto.Queries;
 using Aban360.OldCalcPool.Persistence.Features.Rules.Queries.Contracts;
 using Aban360.ReportPool.GatewayAdhoc.Features.ConsumersInfo.Contracts;
 using DNTPersianUtils.Core;
 using FluentValidation;
+using FluentValidation.Results;
 
 namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Implementations
 {
@@ -29,16 +29,13 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
         private readonly IZoneAddHoc _zoneAddHoc;
         private readonly IT51QueryService _zoneQueryService;
         private readonly IValidator<SaleInputDto> _validator;
-        private static string _reportTitle = "فروش انشعاب";
-        private static string _article2Title = "تبصره 2";
-        private static int _nonDomesticAjustmentFactor = 285000;
-        private static int _nonDomesticFixed = 1140000;
-        private static float _domesticSewageMultiplier = 0.7f;
-        private static float _nonDomesticSewageMultiplier = 1f;
-        private short _siphon100 = 100;
-        private short _siphon125 = 125;
-        private short _siphon150 = 150;
-        private short _siphon200 = 200;
+        private const string ReportTitle = "فروش انشعاب";
+        private const string Article2Title = "تبصره 2";
+        private const int NonDomesticAdjustmentFactor = 285000;
+        private const int NonDomesticFixedAmount = 1140000;
+        private const float DomesticSewageMultiplier = 0.7f;
+        private const float NonDomesticSewageMultiplier = 1f;
+
         public SaleGetHandler(
             IInstallationAndEquipmentQueryService installationAndEquipmentService,
             IArticle11QueryService article11QueryService,
@@ -77,14 +74,25 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
         public async Task<ReportOutput<SaleHeaderOutputDto, SaleDataOutputDto>> Handle(SaleInputDto inputDto, CancellationToken cancellationToken)
         {
             await Validate(inputDto, cancellationToken);
+            // Validate the full assessed request first; a fully inherited share can legitimately leave zero chargeable units.
+            inputDto = SaleInheritedShareCalculator.GetChargeableInput(inputDto);
             bool hasBroker = inputDto.HasWaterBroker ?? (await _equipmentBrokerAndZoneQueryService.Get(inputDto.ZoneId)) is { Id: > 0 };
 
-            IEnumerable<SaleDataOutputDto> data = await GetData(inputDto);
-            SaleHeaderOutputDto header = CalcSaleHeader(data, hasBroker);
-            ReportOutput<SaleHeaderOutputDto, SaleDataOutputDto> result = new(_reportTitle, header, data);
+            // Calculate all charges before applying discounts. The order also determines the report rows.
+            List<SaleDataOutputDto> data =
+            [
+                .. await CalculateInstallationAndEquipment(inputDto),
+                .. await CalculateArticle11(inputDto),
+                .. await CalculateSubscription(inputDto),
+            ];
+            ApplyDiscounts(inputDto, data);
+
+            SaleHeaderOutputDto header = CalculateHeader(data, hasBroker);
+            ReportOutput<SaleHeaderOutputDto, SaleDataOutputDto> result = new(ReportTitle, header, data);
 
             return result;
         }
+
         public async Task<ReportOutput<SaleHeaderReportOutputDto, SaleDataOutputDto>> ReportHandle(SaleInputDto inputDto, CancellationToken cancellationToken)
         {
             ReportOutput<SaleHeaderOutputDto, SaleDataOutputDto> data = await Handle(inputDto, cancellationToken);
@@ -104,246 +112,255 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
 
             return new ReportOutput<SaleHeaderReportOutputDto, SaleDataOutputDto>(data.Title, reportHeader, data.ReportData);
         }
-        private SaleHeaderOutputDto CalcSaleHeader(IEnumerable<SaleDataOutputDto> salesData, bool hasBroker)
+
+        private SaleHeaderOutputDto CalculateHeader(IEnumerable<SaleDataOutputDto> salesData, bool hasBroker)
         {
-            short[] brokerOffering = [(short)OfferingEnum.WaterEquipment];
+            // Only water equipment is charged by the broker.
+            IEnumerable<SaleDataOutputDto> brokerItems = hasBroker
+                ? salesData.Where(item => item.Id == (short)OfferingEnum.WaterEquipment)
+                : Array.Empty<SaleDataOutputDto>();
+            IEnumerable<SaleDataOutputDto> companyItems = hasBroker
+                ? salesData.Where(item => item.Id != (short)OfferingEnum.WaterEquipment)
+                : salesData;
 
-            IEnumerable<SaleDataOutputDto>? brokerValues = hasBroker ? salesData.Where(s => brokerOffering.Contains(s.Id)) : null;
-            IEnumerable<SaleDataOutputDto>? companyValues = hasBroker ? salesData.Where(s => !brokerOffering.Contains(s.Id)) : salesData;
-
-            SaleHeaderOutputDto headerOutput = new SaleHeaderOutputDto()
+            return new SaleHeaderOutputDto
             {
                 HasBroker = hasBroker,
-
-                BrokerAmount = hasBroker ? brokerValues.Sum(s => s.Amount) : 0,
-                BrokerItemCount = hasBroker ? brokerValues.Count() : 0,
-
-                CompanyAmount = hasBroker ? companyValues.Sum(s => s.Amount) : salesData.Sum(s => s.Amount),
-                CompanyDiscountAmount = hasBroker ? companyValues.Sum(s => s.Discount) : salesData.Sum(s => s.Discount),
-                CompanyFinalAmount = hasBroker ? companyValues.Sum(s => s.FinalAmount) : salesData.Sum(s => s.FinalAmount),
-                CompanyItemCount = hasBroker ? companyValues.Count() : salesData.Count(),
-
-                SumAmount = salesData.Sum(s => s.Amount),
-                PayableAmount = salesData.Sum(s => s.FinalAmount),
-                ItemCount = salesData.Count(),
+                BrokerAmount = brokerItems.Sum(item => item.Amount),
+                BrokerItemCount = brokerItems.Count(),
+                CompanyAmount = companyItems.Sum(item => item.Amount),
+                CompanyDiscountAmount = companyItems.Sum(item => item.Discount),
+                CompanyFinalAmount = companyItems.Sum(item => item.FinalAmount),
+                CompanyItemCount = companyItems.Count(),
+                SumAmount = salesData.Sum(item => item.Amount),
+                PayableAmount = salesData.Sum(item => item.FinalAmount),
+                ItemCount = salesData.Count()
             };
-
-            return headerOutput;
         }
-        private async Task<IEnumerable<SaleDataOutputDto>> GetData(SaleInputDto inputDto)
-        {
-            IEnumerable<SaleDataOutputDto> salesAmountData = await GetOffering(inputDto);
-            IEnumerable<SaleDataOutputDto> salesData = GetDiscount(inputDto, salesAmountData);
 
-            return salesData;
-        }
-        private async Task<IEnumerable<SaleDataOutputDto>> GetOffering(SaleInputDto inputDto)
+        private async Task<ICollection<SaleDataOutputDto>> CalculateInstallationAndEquipment(SaleInputDto inputDto)
         {
-            IEnumerable<SaleDataOutputDto> installationAndEquipment = await GetInstallationAndEquipment(inputDto);
-            IEnumerable<SaleDataOutputDto> article11Data = await GetArticle11(inputDto);
-            IEnumerable<SaleDataOutputDto> ajustmentFactor = await GetSubscription(inputDto);
+            List<SaleDataOutputDto> items = new();
+            if (inputDto.PriceWater)
+                items.AddRange(await CalculateInstallationAndEquipmentByDiameter(isWater: true, meterDiameterId: inputDto.WaterDiameterId));
 
-            return installationAndEquipment.Concat(article11Data).Concat(ajustmentFactor);
-        }
-        private async Task<ICollection<SaleDataOutputDto>> GetInstallationAndEquipment(SaleInputDto inputDto)
-        {
-            ICollection<SaleDataOutputDto> waterInstallationAndEquipment = await GetInstallationAndEquipmentSaleData(true, inputDto.WaterDiameterId);
-
-            if (HasSiphon(inputDto))
+            if (inputDto.PriceSewage && HasSiphon(inputDto))
             {
-                ICollection<SaleDataOutputDto> sewageInstallationAndEquipment = await GetInstallationAndEquipmentSaleData(false, inputDto.SiphonDiameterId);
-                return waterInstallationAndEquipment.Concat(sewageInstallationAndEquipment).ToList();
+                items.AddRange(await CalculateInstallationAndEquipmentByDiameter(isWater: false, meterDiameterId: inputDto.SiphonDiameterId));
             }
 
-            return waterInstallationAndEquipment;
+            return items;
         }
-        private async Task<IEnumerable<SaleDataOutputDto>> GetArticle11(SaleInputDto inputDto)
+
+        private async Task<IEnumerable<SaleDataOutputDto>> CalculateArticle11(SaleInputDto inputDto)
         {
-            if (IsVillage(inputDto.ZoneId))
+            if (IsVillage(inputDto.ZoneId) || (!inputDto.PriceWater && (!inputDto.PriceSewage || !HasSiphon(inputDto))))
             {
                 return Array.Empty<SaleDataOutputDto>();
             }
 
-            bool isDomestic = SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId);
-            int usageWaterMultiplier = isDomestic ? inputDto.DomesticUnit : inputDto.ContractualCapacity; 
-            int usageSewageMultiplier = isDomestic ? inputDto.SewageDomesticUnit : inputDto.SewageContractualCapacity; 
-            Article11OutputDto article11Data = await GetArticle11Data(inputDto);
-
-            SaleDataOutputDto waterArticle11 = await GetSaleData(OfferingEnum.WaterArticle11, inputDto.HasWaterArticle11 ? GetAmount(true) : 0, null);
-            if (HasSiphon(inputDto))
+            Article11OutputDto rates = await GetArticle11Data(inputDto);
+            List<SaleDataOutputDto> items = new();
+            if (inputDto.PriceWater)
             {
-                SaleDataOutputDto sewageArticle11 = await GetSaleData(OfferingEnum.SewageArticle11, inputDto.HasSewageArticle11 ? GetAmount(false) : 0, null);
-                return new[] { waterArticle11, sewageArticle11 };
+                long waterAmount = inputDto.HasWaterArticle11 ? CalculateWaterArticle11(inputDto, rates) : 0;
+                items.Add(await CreateSaleItemAsync(OfferingEnum.WaterArticle11, waterAmount));
             }
-
-            return new[] { waterArticle11 };
-
-            long? GetAmount(bool isWater)
+            if (inputDto.PriceSewage && HasSiphon(inputDto))
             {
-                if (SaleRuleChecker.IsDomesticCommercial(inputDto.UsageId))
-                {
-                    return isWater ?
-                        (article11Data.DomesticWaterAmount * inputDto.DomesticUnit) + (article11Data.NonDomesticWaterAmount * inputDto.ContractualCapacity) :
-                        (article11Data.DomesticSewageAmount * inputDto.SewageDomesticUnit) + (article11Data.NonDomesticSewageAmount * inputDto.SewageContractualCapacity);
-                }
-                return isWater ?
-                        (isDomestic ? article11Data.DomesticWaterAmount : article11Data.NonDomesticWaterAmount) * usageWaterMultiplier :
-                        (isDomestic ? article11Data.DomesticSewageAmount : article11Data.NonDomesticSewageAmount) * usageSewageMultiplier;
+                long? sewageAmount = inputDto.HasSewageArticle11 ? CalculateSewageArticle11(inputDto, rates) : 0;
+                items.Add(await CreateSaleItemAsync(OfferingEnum.SewageArticle11, sewageAmount));
             }
+            return items;
         }
-        private async Task<ICollection<SaleDataOutputDto>> GetSubscription(SaleInputDto inputDto)
+
+        private long CalculateWaterArticle11(SaleInputDto input, Article11OutputDto rates)
         {
-            bool isDomestic = SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId);
-            AdjustmentFactorGetDto adjustmentfactor = await _adjustmentFactorQueryService.Get(inputDto.ZoneId);
-
-            long waterDomesticAdjustmentFactor = adjustmentfactor.Price * inputDto.DomesticUnit;
-            long waterConstNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.ContractualCapacity);
-            long waterNonDomesticSubscription = waterConstNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.CommertialUnit);
-            
-            long sewageDomesticAdjustmentFactor = adjustmentfactor.Price * inputDto.SewageDomesticUnit;
-            long sewageConstNonDomesticAdjustmentFactor = (long)(adjustmentfactor.AdjustmentFactor * _nonDomesticAjustmentFactor * inputDto.SewageContractualCapacity);
-            long sewageNonDomesticSubscription = sewageConstNonDomesticAdjustmentFactor + (_nonDomesticFixed * inputDto.SewageCommertialUnit);
-
-            long adjustmentWaterAmount = 0;
-            long adjustmentSewageAmount = 0;
-            if (SaleRuleChecker.IsDomestic(inputDto.UsageId))
+            if (SaleRuleChecker.IsDomesticCommercial(input.UsageId))
             {
-                adjustmentWaterAmount = waterDomesticAdjustmentFactor;
-                adjustmentSewageAmount = (long)(sewageDomesticAdjustmentFactor * _domesticSewageMultiplier);
-            }
-            else if (SaleRuleChecker.IsCommercial(inputDto.UsageId))
-            {
-                adjustmentWaterAmount = waterDomesticAdjustmentFactor + waterNonDomesticSubscription    ;
-                adjustmentSewageAmount = (long)((sewageDomesticAdjustmentFactor * _domesticSewageMultiplier) + sewageNonDomesticSubscription);
-            }
-            else
-            {
-                adjustmentWaterAmount = waterNonDomesticSubscription;
-                adjustmentSewageAmount = (long)(sewageNonDomesticSubscription * _nonDomesticSewageMultiplier);
+                return rates.DomesticWaterAmount * input.DomesticUnit
+                    + rates.NonDomesticWaterAmount * input.ContractualCapacity;
             }
 
-            if (HasSiphon(inputDto))
+            if (SaleRuleChecker.IsDomesticOrResidence(input.UsageId))
             {
-                if (isDomestic)
-                {
-                    SaleDataOutputDto waterSubscription = await GetSaleData(OfferingEnum.WaterSubscription, adjustmentWaterAmount, null);
-                    SaleDataOutputDto sewageSubscription = await GetSaleData(OfferingEnum.SewageSubscription, adjustmentSewageAmount, null);
-
-                    return new[] { waterSubscription, sewageSubscription };
-                }
-                else
-                {
-                    SaleDataOutputDto waterSubscription = await GetSaleData(OfferingEnum.WaterSubscription, adjustmentWaterAmount, null);
-                    SaleDataOutputDto sewageSubscription = await GetSaleData(OfferingEnum.SewageSubscription, adjustmentSewageAmount, null);
-
-                    return new[] { waterSubscription, sewageSubscription };
-                }
+                return rates.DomesticWaterAmount * input.DomesticUnit;
             }
-            else
-            {
-                SaleDataOutputDto waterSubscription = isDomestic ? await GetSaleData(OfferingEnum.WaterSubscription, adjustmentWaterAmount, null) : await GetSaleData(OfferingEnum.WaterSubscription, (long)(adjustmentWaterAmount), null);
-                SaleDataOutputDto article2 = await GetSewageArticle2(inputDto.ZoneId, waterSubscription.FinalAmount);
-                return new[] { waterSubscription, article2 };
-            }
+
+            return rates.NonDomesticWaterAmount * input.ContractualCapacity;
         }
-        private async Task<ICollection<SaleDataOutputDto>> GetInstallationAndEquipmentSaleData(bool isWater, short? meterDiameterId)
+
+        private long? CalculateSewageArticle11(SaleInputDto input, Article11OutputDto rates)
         {
-            short meterDiamter = meterDiameterId ?? 0;
+            if (SaleRuleChecker.IsDomesticCommercial(input.UsageId))
+            {
+                return rates.DomesticSewageAmount * input.SewageDomesticUnit
+                    + rates.NonDomesticSewageAmount * input.SewageContractualCapacity;
+            }
+
+            if (SaleRuleChecker.IsDomesticOrResidence(input.UsageId))
+            {
+                return rates.DomesticSewageAmount * input.SewageDomesticUnit;
+            }
+
+            return rates.NonDomesticSewageAmount * input.SewageContractualCapacity;
+        }
+
+        private async Task<ICollection<SaleDataOutputDto>> CalculateSubscription(SaleInputDto inputDto)
+        {
+            AdjustmentFactorGetDto rates = await _adjustmentFactorQueryService.Get(inputDto.ZoneId);
+            List<SaleDataOutputDto> items = new();
+            long waterAmount = 0;
+            if (inputDto.PriceWater)
+            {
+                waterAmount = CalculateWaterSubscription(inputDto, rates);
+                items.Add(await CreateSaleItemAsync(OfferingEnum.WaterSubscription, waterAmount));
+            }
+            if (inputDto.PriceSewage && HasSiphon(inputDto))
+            {
+                long sewageAmount = CalculateSewageSubscription(inputDto, rates);
+                items.Add(await CreateSaleItemAsync(OfferingEnum.SewageSubscription, sewageAmount));
+            }
+            else if (inputDto.PriceWater && inputDto.PriceSewage && !HasSiphon(inputDto))
+            {
+                // Article 2 is based on the water subscription BEFORE discounts.
+                items.Add(await GetSewageArticle2(inputDto.ZoneId, waterAmount));
+            }
+            return items;
+        }
+
+        private long CalculateWaterSubscription(SaleInputDto input, AdjustmentFactorGetDto rates)
+        {
+            long domestic = rates.Price * input.DomesticUnit;
+            long capacityAmount = (long)(rates.AdjustmentFactor * NonDomesticAdjustmentFactor * input.ContractualCapacity);
+            long nonDomestic = capacityAmount + (NonDomesticFixedAmount * input.CommertialUnit);
+
+            if (SaleRuleChecker.IsDomestic(input.UsageId)) return domestic;
+            if (SaleRuleChecker.IsCommercial(input.UsageId)) return domestic + nonDomestic;
+            return nonDomestic;
+        }
+
+        private long CalculateSewageSubscription(SaleInputDto input, AdjustmentFactorGetDto rates)
+        {
+            long domestic = rates.Price * input.SewageDomesticUnit;
+            long capacityAmount = (long)(rates.AdjustmentFactor * NonDomesticAdjustmentFactor * input.SewageContractualCapacity);
+            long nonDomestic = capacityAmount + (NonDomesticFixedAmount * input.SewageCommertialUnit);
+
+            if (SaleRuleChecker.IsDomestic(input.UsageId)) return (long)(domestic * DomesticSewageMultiplier);
+            if (SaleRuleChecker.IsCommercial(input.UsageId)) return (long)((domestic * DomesticSewageMultiplier) + nonDomestic);
+            return (long)(nonDomestic * NonDomesticSewageMultiplier);
+        }
+
+        private async Task<ICollection<SaleDataOutputDto>> CalculateInstallationAndEquipmentByDiameter(bool isWater, short? meterDiameterId)
+        {
+            short meterDiameter = meterDiameterId ?? 0;
             if (!isWater)
             {
-                meterDiamter = GetMeterDiamterId(meterDiameterId);
+                meterDiameter = GetSewageDiameterId(meterDiameterId);
             }
 
-            var installationAndEquipment = new InstallationAndEquipmentGetDto(isWater, meterDiamter, DateTime.Now.ToShortPersianDateString());
-            InstallationAndEquipmentOutputDto installtionAndEquipmentData = await _installationAndEquipmentService.Get(installationAndEquipment);
-            SaleDataOutputDto installation = await GetSaleData(isWater ? OfferingEnum.WaterInstallation : OfferingEnum.SewageInstalltion, installtionAndEquipmentData.InstallationAmount, null);
-            SaleDataOutputDto equipment = await GetSaleData(isWater ? OfferingEnum.WaterEquipment : OfferingEnum.SewageEquipment, installtionAndEquipmentData.EquipmentAmount, null);
+            InstallationAndEquipmentGetDto installationAndEquipment = new InstallationAndEquipmentGetDto(isWater, meterDiameter, DateTime.Now.ToShortPersianDateString());
+            InstallationAndEquipmentOutputDto installationAndEquipmentData = await _installationAndEquipmentService.Get(installationAndEquipment);
+            SaleDataOutputDto installation = await CreateSaleItemAsync(isWater ? OfferingEnum.WaterInstallation : OfferingEnum.SewageInstalltion, installationAndEquipmentData.InstallationAmount);
+            SaleDataOutputDto equipment = await CreateSaleItemAsync(isWater ? OfferingEnum.WaterEquipment : OfferingEnum.SewageEquipment, installationAndEquipmentData.EquipmentAmount);
 
             return new List<SaleDataOutputDto> { installation, equipment };
         }
-        private short GetMeterDiamterId(short? meterDiameterId)
-        {
-            if (meterDiameterId == _siphon100)
-                return (short)SiphonDiameterEnum.siphon100;
-            if (meterDiameterId == _siphon125)
-                return (short)SiphonDiameterEnum.siphon125;
-            if (meterDiameterId == _siphon150)
-                return (short)SiphonDiameterEnum.siphon150;
-            if (meterDiameterId == _siphon200)
-                return (short)SiphonDiameterEnum.siphon200;
 
-            return meterDiameterId.Value;
+        private short GetSewageDiameterId(short? diameter)
+        {
+            return diameter switch
+            {
+                100 => (short)SiphonDiameterEnum.siphon100,
+                125 => (short)SiphonDiameterEnum.siphon125,
+                150 => (short)SiphonDiameterEnum.siphon150,
+                200 => (short)SiphonDiameterEnum.siphon200,
+                _ => diameter.Value
+            };
         }
-        private async Task<SaleDataOutputDto> GetSaleData(OfferingEnum offeringEnum, long? amount, long? discount)
+
+        private async Task<SaleDataOutputDto> CreateSaleItemAsync(OfferingEnum offeringEnum, long? amount)
         {
             string title = (await _offeringQueryService.Get((short)offeringEnum)).Title;
-            SaleDataOutputDto saleData = new((short)offeringEnum, title, amount, discount, amount);
+            SaleDataOutputDto saleData = new((short)offeringEnum, title, amount, null, amount);
 
             return saleData;
         }
-        private IEnumerable<SaleDataOutputDto> GetDiscount(SaleInputDto inputDto, IEnumerable<SaleDataOutputDto> salesData)
+
+        private void ApplyDiscounts(SaleInputDto input, IEnumerable<SaleDataOutputDto> items)
         {
-            if (!inputDto.DiscountTypeId.HasValue || inputDto.DiscountTypeId <= 0 || !SaleRuleChecker.IsDomesticOrCommercial(inputDto.UsageId))
+            if (!input.DiscountTypeId.HasValue || input.DiscountTypeId <= 0 || !SaleRuleChecker.IsDomesticOrCommercial(input.UsageId))
             {
-                return salesData;
+                return;
             }
-            if (!DiscountPercentList.TryGetValue(inputDto.DiscountTypeId.Value, out var discountPercent))
+            if (!DiscountPercentList.TryGetValue(input.DiscountTypeId.Value, out float discountPercent))
             {
-                return salesData;
+                return;
             }
 
-            return CalcFinalDiscount(salesData, discountPercent, inputDto);
-        }
-        private IEnumerable<SaleDataOutputDto> CalcFinalDiscount(IEnumerable<SaleDataOutputDto> salesData, float discountPercent, SaleInputDto inputDto)
-        {
-            short[] waterDiscountOffering = [(short)OfferingEnum.WaterArticle11, (short)OfferingEnum.WaterSubscription];
-            short[] sewageDiscountOffering = [(short)OfferingEnum.SewageArticle11, (short)OfferingEnum.SewageSubscription];
-
-            foreach (var item in salesData)
+            foreach (SaleDataOutputDto item in items)
             {
-                if (waterDiscountOffering.Contains(item.Id) && inputDto.IsWaterDiscount)
+                bool waterItem = item.Id == (short)OfferingEnum.WaterArticle11 || item.Id == (short)OfferingEnum.WaterSubscription;
+                bool sewageItem = item.Id == (short)OfferingEnum.SewageArticle11 || item.Id == (short)OfferingEnum.SewageSubscription;
+
+                if (waterItem && input.IsWaterDiscount)
                 {
-                    long discountPerUnit = item.Amount / inputDto.DomesticUnit;
-                    item.Discount = (long)(discountPerUnit * inputDto.DiscountCount.Value * discountPercent);
-                    item.FinalAmount = item.Amount - (item.Discount ?? 0);
-                    item.DiscountTypeId = inputDto.DiscountTypeId.Value;
+                    ApplyDiscount(item, input.DomesticUnit, input, discountPercent, input.InheritedShare?.HasShare == true);
                 }
-                if (sewageDiscountOffering.Contains(item.Id) && inputDto.IsSewageDiscount)
+                if (sewageItem && input.IsSewageDiscount)
                 {
-                    long discountPerUnit = item.Amount / inputDto.SewageDomesticUnit;
-                    item.Discount = (long)(discountPerUnit * inputDto.DiscountCount.Value * discountPercent);
-                    item.FinalAmount = item.Amount - (item.Discount ?? 0);
-                    item.DiscountTypeId = inputDto.DiscountTypeId.Value;
+                    ApplyDiscount(item, input.SewageDomesticUnit, input, discountPercent, false);
                 }
             }
-
-            return salesData;
         }
+
+        private void ApplyDiscount(SaleDataOutputDto item, int unitCount, SaleInputDto input, float discountPercent, bool hasInheritedShare)
+        {
+            if (unitCount <= 0)
+            {
+                item.Discount = 0;
+                item.FinalAmount = item.Amount;
+                return;
+            }
+
+            // Keep integer division and the final float-to-long conversion in their original order.
+            long discountPerUnit = item.Amount / unitCount;
+            int discountCount = input.DiscountCount ?? 0;
+            if (hasInheritedShare)
+                discountCount = Math.Min(discountCount, unitCount);
+            item.Discount = (long)(discountPerUnit * discountCount * discountPercent);
+            item.FinalAmount = item.Amount - (item.Discount ?? 0);
+            item.DiscountTypeId = input.DiscountTypeId.Value;
+        }
+
         private async Task<SaleDataOutputDto> GetSewageArticle2(int zoneId, long amount)
         {
             SewageStateEnum sewageStateInfo = await _zoneQueryService.GetSewageState(zoneId, true);
-            bool hasSewage = sewageStateInfo == SewageStateEnum.None ? false : true;
+            bool hasSewage = sewageStateInfo != SewageStateEnum.None;
             long article2Amount = hasSewage ? (long)(amount * 0.1f) : 0;
 
             //79  -> Which Db??
-            SaleDataOutputDto article2 = new(79, _article2Title, article2Amount, 0, article2Amount);
+            SaleDataOutputDto article2 = new(79, Article2Title, article2Amount, 0, article2Amount);
 
             return article2;
         }
+
         private async Task Validate(SaleInputDto inputDto, CancellationToken cancellationToken)
         {
             await InputValidate(inputDto, cancellationToken);
             await DataValidate(inputDto);
         }
+
         private async Task InputValidate(SaleInputDto inputDto, CancellationToken cancellationToken)
         {
-            var validationResult = await _validator.ValidateAsync(inputDto, cancellationToken);
+            ValidationResult validationResult = await _validator.ValidateAsync(inputDto, cancellationToken);
             if (!validationResult.IsValid)
             {
-                var message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
+                string message = string.Join(", ", validationResult.Errors.Select(x => x.ErrorMessage));
                 throw new CustomValidationException(message);
             }
         }
+
         private async Task DataValidate(SaleInputDto inputDto)
         {
             if (!IsVillage(inputDto.ZoneId))
@@ -357,7 +374,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
                     throw new SaleException(ExceptionLiterals.InvalicZoneIdWithBlock);
                 }
             }
-            if (SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId) && inputDto.DomesticUnit == 0)
+            if (inputDto.PriceWater && SaleRuleChecker.IsDomesticOrResidence(inputDto.UsageId) && inputDto.DomesticUnit == 0)
             {
                 throw new SaleException(ExceptionLiterals.InvalidDomesticUnit);
             }
@@ -365,14 +382,11 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
 
         private async Task<Article11OutputDto> GetArticle11Data(SaleInputDto inputDto)
         {
-            var article11Dto = new Article11GetDto(inputDto.ZoneId, string.IsNullOrWhiteSpace(inputDto.Block) ? null : inputDto.Block, DateTime.Now.ToShortPersianDateString());
+            Article11GetDto article11Dto = new Article11GetDto(inputDto.ZoneId, string.IsNullOrWhiteSpace(inputDto.Block) ? null : inputDto.Block, DateTime.Now.ToShortPersianDateString());
             return await _article11QueryService.Get(article11Dto, true);
         }
-        private int GetUsageMultiplierForArticle11(SaleInputDto inputDto, bool isDomestic)
-        {
-            return isDomestic ? inputDto.DomesticUnit : inputDto.ContractualCapacity;
-        }
-        private bool HasSiphon(SaleInputDto input) => input.SiphonDiameterId != null && input.SiphonDiameterId > 0 ? true : false;
+
+        private bool HasSiphon(SaleInputDto input) => input.SiphonDiameterId != null && input.SiphonDiameterId > 0;
         private bool IsVillage(int zoneId) => zoneId > 140000;
         private Dictionary<int, float> DiscountPercentList
         {

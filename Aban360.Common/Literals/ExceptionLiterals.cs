@@ -314,6 +314,9 @@
         public static string InvalicZoneIdWithBlock => "ناحیه با بلوک انتخابی مطابقت ندارد.";
         public static string InvalidZoneId => "امکان محاسبه فروش برای  ناحیه انتخابی وجود ندارد.";
         public static string InvalidDomesticUnit => "تعداد واحد مسکونی را وارد کنید.";
+        public static string InvalidSewageDomesticUnit => "تعداد واحد مسکونی فاضلاب را وارد کنید.";
+        public static string InvalidSewageContractualCapacity => "ظرفیت قراردادی فاضلاب را وارد کنید.";
+        public static string InvalidSewageCalculationData => "اطلاعات واحدها و ظرفیت قراردادی فاضلاب برای محاسبه حق انشعاب فاضلاب نامعتبر یا ناقص است.";
 
         //AfterSale
         public static string CheckCompanyService(string item) => $"برای {item} ابتدا خدمت را انتخاب کنید.";
@@ -383,6 +386,8 @@
         public static string InvalidInsertAssessmentOff => " خطا در حذف مرخصی ";
         public static string InvalidRemoveAssessmentOff => " خطا در ذخیره مرخصی ";
         public static string InvalidEmpyInstallment => " تعداد اقساط باید بیشتر از 0 قسط باشد";
+        public static string InstallmentTotalMismatch(long installmentTotal, long payableTotal) =>
+            $"مجموع اقساط ({installmentTotal:N0} ریال) با مبلغ نهایی پرونده ({payableTotal:N0} ریال) برابر نیست. لطفاً پرونده را مجدداً محاسبه و قسط‌بندی کنید.";
         public static string NotFountBillInstallmentId => "شناسه تقسیط آب‌بها یافت نشد.";
 
 

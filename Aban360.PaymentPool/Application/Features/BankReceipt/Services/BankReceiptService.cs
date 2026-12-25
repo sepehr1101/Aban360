@@ -102,7 +102,6 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             BankReceiptFlowEnsureUndecided(import);
             int version = import.Version;
             await BankReceiptFlowParse(import);
-            await BankReceiptFlowMarkDuplicates(import, cancellationToken);
             import.Status = BankReceiptImportStatus.Validated;
             BankReceiptFlowSetExclusionReasons(import);
             await _bankReceiptBankReceiptFlowrepository.Save(import, version, cancellationToken);
@@ -124,14 +123,11 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             foreach (var row in candidates)
             {
                 if (!matches.TryGetValue(row.LineNumber, out var match))
-                    row.Issues.Add(new("ReconciliationPending", "قواعد شناسایی مشترک، شهر و صورتحساب تکمیل نشده یا نتیجه‌ای برنگشته است.", row.LineNumber));
+                    row.Issues.Add(new("ReconciliationPending", "نتیجه شناسایی مشترک و شهر در دسترس نیست.", row.LineNumber));
                 else
                 {
                     row.Issues.AddRange(match.Issues.Select(i => i with { LineNumber = row.LineNumber }));
-                    row.InvoiceId = match.InvoiceId;
-                    row.InvoiceInstallmentId = match.InvoiceInstallmentId;
-                    if (row.Issues.Count == 0 && (match.InvoiceId == null || match.InvoiceInstallmentId == null))
-                        row.Issues.Add(new("InvoiceNotFound", "صورتحساب یا قسط مربوط به پرداخت شناسایی نشد.", row.LineNumber));
+                    row.IsMatched = row.Issues.Count == 0;
                 }
             }
 
@@ -156,7 +152,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             if (import.Version != input.Version)
                 throw new BaseException("نسخه اطلاعات تغییر کرده است. پیش‌نمایش را دوباره دریافت کنید.");
             if (import.Status != BankReceiptImportStatus.Reconciled)
-                throw new BaseException("ابتدا مغایرت‌گیری را اجرا کنید.");
+                throw new BaseException("ابتدا تطبیق وصولی‌ها را اجرا کنید.");
             if (!input.Confirmed)
             {
                 import.Status = BankReceiptImportStatus.Rejected;
@@ -166,7 +162,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
 
             BankReceiptFlowSetExclusionReasons(import);
             if (!BankReceiptFlowReady(import))
-                throw new BaseException("ردیف قابل ثبت وجود ندارد یا فایل خطای ساختاری دارد.");
+                throw new BaseException("ردیف قابل ثبت وجود ندارد، فایل خطای ساختاری دارد یا باید تطبیق وصولی‌ها مجدداً انجام شود.");
             BankReceiptRow[] eligible = import.Rows.Where(row => row.CanPost).ToArray();
             await BankReceiptFlowMarkDuplicates(import, cancellationToken);
             BankReceiptRow[] remaining = eligible.Where(row => row.CanPost).ToArray();
@@ -177,8 +173,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
                     row.Issues.Add(new("ReconciliationPending", "نتیجه مغایرت‌گیری در دسترس نیست.", row.LineNumber));
                 else if (match.Issues.Count > 0)
                     row.Issues.AddRange(match.Issues);
-                else if (row.InvoiceId != match.InvoiceId || row.InvoiceInstallmentId != match.InvoiceInstallmentId)
-                    row.Issues.Add(new("MatchChanged", "صورتحساب یا قسط تطبیق داده‌شده تغییر کرده است.", row.LineNumber));
+
             }
 
             BankReceiptFlowSetExclusionReasons(import);
@@ -227,7 +222,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
 
         private async Task BankReceiptFlowMarkDuplicates(BankReceiptImport import, CancellationToken cancellationToken)
         {
-            var hashes = await _bankReceiptBankReceiptFlowrepository.FindCommittedPayments(import.Rows.Where(r => r.Hash.Length != 0), cancellationToken);
+            IEnumerable<BankReceiptRow> candidates = import.Rows.Where(r => r.Hash.Length != 0 && r.Issues.Count == 0 && !r.IsExcluded);
+            IReadOnlySet<string> hashes = await _bankReceiptBankReceiptFlowrepository.FindCommittedPayments(candidates, cancellationToken);
             foreach (var row in import.Rows.Where(r => hashes.Contains(r.Hash) && r.Issues.All(i => i.Code != "AlreadyPaid")))
                 row.Issues.Add(new("AlreadyPaid", "این پرداخت قبلاً در سامانه ثبت شده است.", row.LineNumber));
         }

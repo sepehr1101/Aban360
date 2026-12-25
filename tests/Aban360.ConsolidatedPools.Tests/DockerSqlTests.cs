@@ -33,7 +33,7 @@ using MeterUnitOfWork = Aban360.MeterPool.Persistence.Contexts.Contracts.IUnitOf
 
 internal static class DockerSqlTests
 {
-    internal static async Task RunAsync()
+    internal static async Task RunAsync(bool bankReceiptOnly = false)
     {
         string? password = Environment.GetEnvironmentVariable("ABAN360_DOCKER_SQL_PASSWORD");
         if (string.IsNullOrEmpty(password) ||
@@ -125,6 +125,7 @@ internal static class DockerSqlTests
         string atlas = connection.ConnectionString;
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "001_PaymentPool_Base_Atlas.sql"));
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "002_BankReceipt_Atlas.sql"));
+        await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "003_BankReceipt_IndependentPayments.sql"));
         await using PaymentPoolContext atlasContext = new(new DbContextOptionsBuilder<PaymentPoolContext>().UseSqlServer(atlas).Options);
         Bank bank = new() { BankName = "Test bank", CentralBankCode = "999" };
         atlasContext.Banks.Add(bank);
@@ -144,6 +145,8 @@ internal static class DockerSqlTests
             savedImport.Status == BankReceiptImportStatus.Uploaded, "The bank receipt import did not round-trip through Atlas.");
 
         await BankReceiptDistributionDockerSqlTests.RunAsync(database, scoped, userId);
+        await BankReceiptPerformanceDockerSqlTests.RunAsync(database, scoped, userId);
+        if (bankReceiptOnly) return;
         Console.WriteLine("PASS: Docker SQL Server migrations, Communication presence, Installation round-trip, Workflow seeding, System FAQ, Meter counter state and Atlas bank receipts.");
         await ConnectDisconnectDockerSqlTests.RunAsync(database);
         await VariabOperationDockerSqlTests.RunAsync(database);
@@ -151,8 +154,14 @@ internal static class DockerSqlTests
         await ConnectionCapacityDockerSqlTests.RunAsync(database);
         await ClaimPoolDockerSqlTests.RunAsync(database);
         await BillIdAssignmentDockerSqlTests.RunAsync(database);
+        await NewSaleComparisonDockerSqlTests.RunAsync(database);
+        Console.WriteLine("PASS: new sale archive comparison selects original debits by tracking number, date and zone, without writes.");
         await RequestKartDockerSqlTests.RunAsync(database);
         Console.WriteLine("PASS: request kart transfer, warehouse details, retry, isolation and rollback.");
+        await RequestFinalizationDockerSqlTests.RunAsync(database);
+        Console.WriteLine("PASS: request finalization guards, concurrent duplicate, stale tracking, rollback and retry.");
+        await ManualCalculationDockerSqlTests.RunAsync(database);
+        Console.WriteLine("PASS: manual kart ownership, installment amount/payment ID, split-installment rejection and rollback.");
         await MeterReadingDiscountDockerSqlTests.RunAsync(database);
         await BillIssuanceSettingsDockerSqlTests.RunAsync(database);
         await RunSqlScriptAsync(database, Path.Combine(AppContext.BaseDirectory, "Atlas", "001_NowGenerateBillRequest.sql"));

@@ -13,7 +13,7 @@ namespace Aban360.Api.Extensions
         {
             AddSelfDebug();
             AddService(services, configuration);
-            AddUi(services);
+            AddUi(services, configuration);
             return services;
         }
         private static void AddService(IServiceCollection services, IConfiguration configuration)
@@ -31,9 +31,9 @@ namespace Aban360.Api.Extensions
                 System.Diagnostics.Debug.WriteLine($"Serilog Error: {msg}");
             });
         }
-        private static void AddUi(IServiceCollection services)
+        private static void AddUi(IServiceCollection services, IConfiguration configuration)
         {
-            var connectionString = MigrationRunner.GetConnectionInfo().Item1;
+            string connectionString = MigrationRunner.GetConnectionInfo(configuration).Item1;
             services.AddSerilogUi(options => options
                 .UseSqlServer(opts => opts
                 .WithConnectionString(connectionString)

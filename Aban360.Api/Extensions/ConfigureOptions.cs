@@ -2,6 +2,7 @@ using Aban360.NotificationPool.Application.Features.Sms;
 using Aban360.BlobPool.Domain.Providers.Dto;
 using Aban360.CalculationPool.Domain.Features.Bill.Entities;
 using Aban360.Common.Authentication;
+using Aban360.Common.Caching;
 using Aban360.MeterPool.Domain.Features.AutoReading.Dtos.Queries;
 using Aban360.ReportPool.Domain.Features.ConsumersInfo.Dto;
 using Aban360.TaxPool.Domain.Features.MaaherSTP.Dto;
@@ -24,6 +25,7 @@ namespace Aban360.Api.Extensions
             services.AddMap(configuration);
             services.AddCollectBills(configuration);
             services.Configure<AutoReadingOptions>(configuration.GetSection(AutoReadingOptions.SectionName));
+            services.Configure<ReportCacheOptions>(configuration.GetSection(ReportCacheOptions.SectionName));
             return services;
         }
         private static void AddEsbAuthentication(this IServiceCollection services, IConfiguration configuration)

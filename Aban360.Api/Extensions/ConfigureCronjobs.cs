@@ -1,4 +1,4 @@
-﻿using Aban360.Api.Cronjobs;
+using Aban360.Api.Cronjobs;
 using Hangfire;
 
 namespace Aban360.Api.Extensions
@@ -33,8 +33,11 @@ namespace Aban360.Api.Extensions
                 Cron.Daily(_fillMeterLifeHour),
                 GetOptions());
         }
-        private static void CollectBills()
+        internal static void AddCollectBillsCronjob(this IConfiguration configuration)
         {
+            if (!configuration.GetValue<bool>("CollectBills:RegisterDailyJob"))
+                return;
+
             RecurringJob.AddOrUpdate<CollectBillsJob>(
                 $"_{nameof(CollectBillsJob)}",
                 job => job.RunAsync(),

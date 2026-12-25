@@ -1,6 +1,7 @@
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Caching;
 using Aban360.Common.Exceptions;
+using Aban360.Common.Reporting;
 using Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.Handlers.Contracts;
 using Aban360.ReportPool.Domain.Features.BuiltIns.PaymentsTransactions.Inputs;
 using Aban360.ReportPool.Domain.Features.BuiltIns.PaymentsTransactions.Outputs;
@@ -10,17 +11,17 @@ using FluentValidation;
 using FluentValidation.Results;
 
 namespace Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.Handlers.Implementations;
+[ReportCategory(ReportCategory.Financial)]
 internal sealed class WaterReceivablesHandler : IWaterReceivablesHandler
 {
-    private static readonly TimeSpan CacheExpiration = TimeSpan.FromMinutes(2);
     private readonly IWaterReceivablesQueryService _queries;
     private readonly IValidator<WaterReceivablesInputDto> _validator;
-    private readonly IQueryCache _cache;
+    private readonly ReportQueryCache _cache;
 
     public WaterReceivablesHandler(
         IWaterReceivablesQueryService queries,
         IValidator<WaterReceivablesInputDto> validator,
-        IQueryCache cache)
+        ReportQueryCache cache)
     {
         _queries = queries;
         _validator = validator;
@@ -38,7 +39,7 @@ internal sealed class WaterReceivablesHandler : IWaterReceivablesHandler
             : null;
         WaterReceivablesInputDto effectiveInput = input with { ZoneIds = zoneIds };
         ReportOutput<WaterReceivablesHeaderOutputDto, WaterReceivablesDataOutputDto> report = await _cache.GetOrCreateAsync(
-            nameof(WaterReceivablesHandler), effectiveInput, CacheExpiration, CalculateAsync, cancellationToken);
+            typeof(WaterReceivablesHandler), effectiveInput, CalculateAsync, cancellationToken);
 
         return new(report.Title,
             report.ReportHeader with { ReportDateJalali = DateTime.Now.ToShortPersianDateString() },

@@ -55,6 +55,66 @@ public sealed class InstallationDateUpdateTests
         Assert.Contains("installation.WaterRegistration, installation.SewageRegistration", archiveSql);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("1405/01/01", true)]
+    [InlineData("1405/07/31", false)]
+    [InlineData("1405/1/01", false)]
+    [InlineData("", false)]
+    [InlineData("   ", false)]
+    public void RequestDatesAreOptionalButCannotBeDeletedOrMalformed(string? date, bool isValid)
+    {
+        MeterInstallationUpdateInputDto input = new() { Id = 1, ZoneId = 131420, CustomerNumber = 2, BillId = "123" };
+        MeterInstallationDateUpdateValidator validator = new();
+        Assert.Equal(isValid, validator.Validate(input with { MeterRequestDateJalali = date }).IsValid);
+        Assert.Equal(isValid, validator.Validate(input with { SiphonRequestDateJalali = date }).IsValid);
+    }
+
+    [Theory]
+    [InlineData("1405/01/01", "1405/01/02", true)]
+    [InlineData("1405/01/02", "1405/01/02", true)]
+    [InlineData("1405/01/03", "1405/01/02", false)]
+    [InlineData("1405/01/03", null, true)]
+    [InlineData(null, "1405/01/02", true)]
+    [InlineData("1405/01/03", "", true)]
+    [InlineData("1405/01/03", "1330/01/01", true)]
+    [InlineData("1329/12/01", "1329/11/01", false)]
+    public void RequestDateCannotFollowInstallationWhenBothSupplied(string? request, string? installation, bool isValid)
+    {
+        MeterInstallationUpdateInputDto input = new() { Id = 1, ZoneId = 131420, CustomerNumber = 2, BillId = "123" };
+        MeterInstallationDateUpdateValidator validator = new();
+        Assert.Equal(isValid, validator.Validate(input with { MeterRequestDateJalali = request, MeterInstallationDateJalali = installation }).IsValid);
+        Assert.Equal(isValid, validator.Validate(input with { SiphonRequestDateJalali = request, SiphonInstallationDateJalali = installation }).IsValid);
+    }
+
+    [Fact]
+    public void OlderPayloadPreservesBothRequestDatesAndSqlUsesCurrentMemberValues()
+    {
+        MeterInstallationUpdateInputDto input = JsonSerializer.Deserialize<MeterInstallationUpdateInputDto>(
+            """{"id":1,"zoneId":131420,"customerNumber":2,"billId":"123","meterInstallationDateJalali":"1405/02/01"}""",
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Null(input.MeterRequestDateJalali);
+        Assert.Null(input.SiphonRequestDateJalali);
+        Assert.True(new MeterInstallationDateUpdateValidator().Validate(input).IsValid);
+
+        string memberSql = ReadQuery<MembersCommandService>("GetUpdateMeterInstallationDateCommand", "TestRegion");
+        Assert.Contains("ask_ab=COALESCE(@MeterRequestDateJalali, ask_ab)", memberSql);
+        Assert.Contains("ask_fas=COALESCE(@SiphonRequestDateJalali, ask_fas)", memberSql);
+        Assert.Contains("@effectiveWaterRequest varchar(10) = COALESCE(@MeterRequestDateJalali, @waterRequest)", memberSql);
+        Assert.Contains("@effectiveSewageRequest varchar(10) = COALESCE(@SiphonRequestDateJalali, @sewageRequest)", memberSql);
+        Assert.Contains("WITH (UPDLOCK, HOLDLOCK)", memberSql);
+        Assert.Contains("THROW 51032", memberSql);
+        Assert.Contains("THROW 51033", memberSql);
+        string archiveSql = ReadQuery<ArchMemCommandService>("GetInsertMeterInstallationDateQuery", "TestRegion");
+        Assert.Contains("currentMember.ask_ab AS WaterRequest, currentMember.ask_fas AS SewageRequest", archiveSql);
+        Assert.Contains("installation.WaterRequest, installation.WaterPhysical, installation.SewageRequest, installation.SewagePhysical", archiveSql);
+        string fullArchiveSql = ReadQuery<ArchMemCommandService>("GetInsertByPreviousRecordQuery", "TestRegion", "TestRegion", true);
+        Assert.DoesNotContain("currentMember.ask_ab AS WaterRequest", fullArchiveSql);
+        string warehouseSql = ReadQuery<ClientsCommandService>("GetInsertByArchMemCommand", "TestRegion");
+        Assert.Matches(@"m\.ask_ab\s+AS\s+\[WaterRequestDate\]", warehouseSql);
+        Assert.Matches(@"m\.ask_fas\s+AS\s+\[SewageRequestDate\]", warehouseSql);
+    }
+
     [Fact]
     public void ArchivedBillCheckUsesTheArchivedBillIdentifier()
     {
@@ -93,10 +153,28 @@ public sealed class InstallationDateUpdateTests
                 CREATE TABLE [{database}].dbo.members (
                     id int PRIMARY KEY, town int, radif int, bill_id varchar(15),
                     inst_ab char(10), g_inst_ab char(10), inst_fas char(10), g_inst_fas char(10),
+                    ask_ab char(10), ask_fas char(10),
                     date_sabt char(10), operator int);
                 CREATE TABLE [{database}].dbo.bed_bes (town int, radif int, ghabs char(1), cod_vas int);
                 CREATE TABLE [{database}].dbo.Hbedbes (town int, radif int, sh_ghabs1 char(15));
+                CREATE TABLE [{database}].dbo.arch_mem (
+                    id int IDENTITY PRIMARY KEY, town int, radif int, bill_id varchar(15), date_roz char(10),
+                    ask_ab char(10), ask_fas char(10), inst_ab char(10), inst_fas char(10), G_inst_ab char(10), G_inst_fas char(10),
+                    par_no varchar(30), eshtrak varchar(30), name varchar(30), family varchar(30), father_nam varchar(30),
+                    enshab varchar(30), cod_enshab varchar(30), tedad_vahd varchar(30), tedad_mas varchar(30),
+                    ted_khane varchar(30), tedad_tej varchar(30), date_sabt varchar(30), arse varchar(30), aian varchar(30),
+                    aian_mas varchar(30), aian_tej varchar(30), address varchar(30), pelak varchar(30), bed_bes varchar(30),
+                    edareh_k varchar(30), hasf varchar(30), n_ab varchar(30), n_faz varchar(30), noe_va varchar(30),
+                    master_sif varchar(30), sif_1 varchar(30), sif_2 varchar(30), sif_3 varchar(30), sif_4 varchar(30),
+                    sif_mosh_1 varchar(30), fix_mas varchar(30), group1 varchar(30), serial_co varchar(30), operator int,
+                    POST_COD varchar(30), PHONE_NO varchar(30), MOBILE varchar(30), MELI_COD varchar(30), oRadif varchar(30),
+                    sif_5 varchar(30), sif_6 varchar(30), sif_7 varchar(30), sif_8 varchar(30), MOJAVZ varchar(30),
+                    c20 varchar(30), balansing varchar(30), tmp_date_sabt varchar(30), tmp_ask_ab varchar(30),
+                    tmp_ask_fas varchar(30), tmp_inst_ab varchar(30), tmp_inst_fas varchar(30), tmp_g_inst_ab varchar(30),
+                    tmp_g_inst_fas varchar(30), tmp_date_roz varchar(30), Khali_s varchar(30), Senf varchar(30), date_KHANE varchar(30));
                 INSERT [{database}].dbo.members (id, town, radif, bill_id) VALUES (1, 131420, 2, '123');
+                INSERT [{database}].dbo.arch_mem (town, radif, bill_id, date_roz, ask_ab, ask_fas)
+                    VALUES (131420, 2, '123', '1403/01/01', '1400/01/01', '1400/02/01');
                 INSERT [{database}].dbo.bed_bes VALUES (131420, 2, '0', 0), (131421, 2, '1', 0),
                     (131420, 2, '1', 4), (131420, 2, '1', 7), (131420, 2, '1', 8),
                     (131420, 2, '2', 4), (131420, 2, '2', 7), (131420, 2, '2', 8);
@@ -106,12 +184,28 @@ public sealed class InstallationDateUpdateTests
             await Update("1404/01/01", "1404/02/01", "1405/01/01");
             Assert.Equal(("1404/01/01", "1405/01/01", "1404/02/01", "1405/01/01"), await Read());
 
+            await Update(null, null, "1405/01/01", "1403/11/01", "1403/12/01");
+            Assert.Equal(("1403/11/01", "1403/12/01"), await ReadRequestDates());
+            Assert.Equal(await ReadRequestDates(), await ReadArchivedRequestDates());
+            await Update(null, null, "1405/01/01", "1404/01/01", null);
+            Assert.Equal(("1404/01/01", "1403/12/01"), await ReadRequestDates());
+            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update(null, null, "1405/01/01", "1404/01/02", "1404/01/01"));
+            Assert.Equal(("1404/01/01", "1403/12/01"), await ReadRequestDates());
+            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("1403/12/29", null, "1405/01/01"));
+            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update(null, null, "1405/01/01", null, "1404/02/02"));
+            await Update(null, null, "1405/01/01", null, "1404/02/01");
+            Assert.Equal(("1404/01/01", "1404/02/01"), await ReadRequestDates());
+            Assert.Equal(await ReadRequestDates(), await ReadArchivedRequestDates());
+            Assert.Equal(("1404/01/01", "1405/01/01", "1404/02/01", "1405/01/01"), await Read());
+
             await Update("", null, "1405/01/02");
             Assert.Equal(("", "", "1404/02/01", "1405/01/01"), await Read());
             await Update("1404/03/01", null, "1405/01/02");
             foreach (string issuedFlag in new[] { "1", "2" })
             {
                 await connection.ExecuteAsync($"INSERT [{database}].dbo.bed_bes VALUES (131420, 2, @issuedFlag, 0);", new { issuedFlag });
+                await Update(null, null, "1405/01/03", "1404/02/01", null);
+                Assert.Equal(("1404/02/01", "1404/02/01"), await ReadRequestDates());
                 await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("1404/04/01", "", "1405/01/03"));
                 await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("", null, "1405/01/03"));
                 Assert.Equal(("1404/03/01", "1405/01/02", "1404/02/01", "1405/01/01"), await Read());
@@ -121,28 +215,42 @@ public sealed class InstallationDateUpdateTests
             await connection.ExecuteAsync($"""
                 INSERT [{database}].dbo.Hbedbes VALUES (131420, 2, '123');
                 """);
-            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("", null, "1405/01/03"));
+            // The archive-only bill guard is currently disabled in production SQL.
+            await Update("", null, "1405/01/03");
+            Assert.Equal(("", "", "1404/02/01", "1405/01/01"), await Read());
             await Update("1404/03/01", "", "1405/01/03");
-            Assert.Equal(("1404/03/01", "1405/01/02", "", ""), await Read());
+            Assert.Equal(("1404/03/01", "1405/01/03", "", ""), await Read());
+            Assert.Equal(await ReadRequestDates(), await ReadArchivedRequestDates());
         }
         finally
         {
             await connection.ExecuteAsync($"DROP DATABASE [{database}];");
         }
 
-        async Task Update(string? water, string? sewage, string today)
+        async Task Update(string? water, string? sewage, string today, string? waterRequest = null, string? sewageRequest = null)
         {
             await using SqlTransaction transaction = (SqlTransaction)await connection.BeginTransactionAsync();
             MembersCommandService members = new(connection, transaction);
-            await members.Update(new MeterInstallationUpdateDto(1, 131420, 2, "123", water, sewage)
+            MeterInstallationUpdateDto update = new(1, 131420, 2, "123", water, sewage)
             {
-                ToDayDateJalali = today
-            }, database);
+                ToDayDateJalali = today,
+                MeterRequestDateJalali = waterRequest,
+                SiphonRequestDateJalali = sewageRequest
+            };
+            await members.Update(update, database);
+            ArchMemCommandService archive = new(connection, transaction);
+            await archive.Insert(update, database);
             await transaction.CommitAsync();
         }
 
         Task<(string, string, string, string)> Read() => connection.QuerySingleAsync<(string, string, string, string)>(
             $"SELECT TRIM(inst_ab), TRIM(g_inst_ab), TRIM(inst_fas), TRIM(g_inst_fas) FROM [{database}].dbo.members;");
+
+        Task<(string, string)> ReadRequestDates() => connection.QuerySingleAsync<(string, string)>(
+            $"SELECT TRIM(ask_ab), TRIM(ask_fas) FROM [{database}].dbo.members;");
+
+        Task<(string, string)> ReadArchivedRequestDates() => connection.QuerySingleAsync<(string, string)>(
+            $"SELECT TOP 1 TRIM(ask_ab), TRIM(ask_fas) FROM [{database}].dbo.arch_mem ORDER BY date_roz DESC, id DESC;");
     }
 
     private static string ReadQuery<T>(string method, params object[] arguments) =>

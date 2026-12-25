@@ -135,6 +135,11 @@ namespace Aban360.Common.Db.Extensions
                                     .SetBasePath(basePath)
                                     .AddJsonFile("appsettings.json")
                                     .Build();
+            return GetConnectionInfo(configuration);
+        }
+
+        public static Tuple<string, DatabaseCreationParameters?, bool> GetConnectionInfo(IConfiguration configuration)
+        {
             bool isIntegrationTest = Convert.ToBoolean(configuration.GetSection($"IsIntegrationTest")?.Value);
             var connectionString = isIntegrationTest ?
                 configuration.GetConnectionString("DockerTestConnection") :
@@ -146,7 +151,7 @@ namespace Aban360.Common.Db.Extensions
         }
 
 
-        private static DatabaseCreationParameters? GetDbCreationParameters(IConfigurationRoot configuration)
+        private static DatabaseCreationParameters? GetDbCreationParameters(IConfiguration configuration)
         {
             try
             {

@@ -1,4 +1,5 @@
-﻿using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
+using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
+using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Dapper;
 using System.Data;
 using Microsoft.Data.SqlClient;
@@ -52,6 +53,46 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidInsertTracking);
             }
         }
+        // Acquire the tracking lock before touching any financial rows. All request writers
+        // use the same lock order, and a stale caller cannot overwrite a newer workflow step.
+        public async Task EnsureLatestAsync(TrackingOutputDto expectedTracking)
+        {
+            const string sql = """
+                WITH LatestTracking AS (
+                    SELECT TOP (1) TrackID, Status, IsConsiderd
+                    FROM AbAndFazelab.dbo.Tracking WITH (UPDLOCK, HOLDLOCK)
+                    WHERE TrackNumber = @TrackNumber
+                    ORDER BY DateAndTime DESC, TrackID DESC
+                )
+                SELECT TrackID FROM LatestTracking
+                WHERE Status = @StatusId AND IsConsiderd = 0
+                """;
+            Guid? current = await _sqlConnection.QueryFirstOrDefaultAsync<Guid?>(sql, expectedTracking, _transaction);
+            if (current != expectedTracking.TrackId)
+                throw new InvalidTrackingException(Aban360.Common.Literals.ExceptionLiterals.InvalidStatusId);
+        }
+
+        public async Task MarkLatestForFinalizationAsync(TrackingOutputDto expectedTracking)
+        {
+            // Validate the latest row, not just the previously read row, within the write transaction.
+            const string command = """
+                WITH LatestTracking AS (
+                    SELECT TOP (1) TrackID, Status, IsConsiderd
+                    FROM AbAndFazelab.dbo.Tracking WITH (UPDLOCK, HOLDLOCK)
+                    WHERE TrackNumber = @TrackNumber
+                    ORDER BY DateAndTime DESC, TrackID DESC
+                )
+                UPDATE LatestTracking
+                SET IsConsiderd = 1
+                WHERE TrackID = @TrackId AND Status = @StatusId AND IsConsiderd = 0;
+                """;
+            int recordCount = await _sqlConnection.ExecuteAsync(command, expectedTracking, _transaction);
+            if (recordCount != 1)
+            {
+                throw new InvalidTrackingException(Aban360.Common.Literals.ExceptionLiterals.InvalidStatusId);
+            }
+        }
+
         public async Task UpdateBillId(TrackingBillIdUpdateDto inputDto)
         {
             string command = GetUpdateBillIdOnLatestCommand();
@@ -117,7 +158,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
 						t.C24
 					From AbAndFazelab.dbo.Tracking t
 					Where t.TrackNumber=@trackNumber
-					Order By t.DateAndTime DESC";
+					Order By t.DateAndTime DESC, t.TrackID DESC";
         }
         private string GetUpdateIsConsiderdCommand()//todo : use DateAndTime insteadof DateTimeJalali
         {

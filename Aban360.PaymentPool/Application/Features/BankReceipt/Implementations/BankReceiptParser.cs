@@ -97,12 +97,12 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 }
                 var row = new BankReceiptRow
                 {
-                    LineNumber = lineNumber, RawData = line, BranchCode = line[..6],
+                    LineNumber = lineNumber, RawData = line, BankCode = normalizedBankCode, BranchCode = line[..6],
                     ChannelType = short.Parse(line.Substring(6, 2), CultureInfo.InvariantCulture),
                     PayDate = line.Substring(8, 8), BillId = line.Substring(16, 13).TrimStart('0'),
                     PaymentId = line.Substring(29, 13).TrimStart('0'), ReferenceCode = line.Substring(42, 6)
                 };
-                row.Hash = Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(row.BillId + ":" + row.PaymentId)));
+                row.Hash = Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(normalizedBankCode + ":" + line)));
                 if (!hashes.Add(row.Hash)) row.Issues.Add(new("DuplicateRow", "پرداخت در فایل تکرار شده است.", lineNumber));
                 if (!ValidDate(row.PayDate)) row.Issues.Add(new("PayDate", "تاریخ پرداخت معتبر نیست.", lineNumber));
                 if (!Enum.IsDefined(typeof(PaymentMethodEnum), row.ChannelType)) row.Issues.Add(new("Channel", "روش پرداخت معتبر نیست.", lineNumber));
@@ -113,6 +113,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                     row.Issues.Add(new("PaymentId", "شناسه پرداخت معتبر نیست.", lineNumber));
                 if (row.PaymentId.Length >= 6)
                     row.Amount = long.Parse(row.PaymentId[..^5], CultureInfo.InvariantCulture) * 1000;
+                if (row.TransactionTypeCode is not (0 or 1)) row.Issues.Add(new("UnsupportedPaymentType", "نوع پرداخت پشتیبانی نمی‌شود.", lineNumber));
                 if (row.Amount <= 0) row.Issues.Add(new("Amount", "مبلغ پرداخت باید مثبت باشد.", lineNumber));
                 import.Rows.Add(row);
             }

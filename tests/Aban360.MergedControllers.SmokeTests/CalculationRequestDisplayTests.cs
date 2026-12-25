@@ -24,8 +24,8 @@ public sealed class CalculationRequestDisplayTests
         const long largeAmount = 3_000_000_000L;
         CalculationRequestDisplayDataOutputDto[] rows = empty ? [] :
         [
-            new(14, "Installation", largeAmount, 100, 8, "Discount", true),
-            new(15, "Adjustment", -50, 0, 0, null, false),
+            new(14, "Installation", largeAmount, 100, largeAmount - 100, 8, "Discount", true),
+            new(15, "Adjustment", -50, 0, 0, 0, null, false),
         ];
         List<string> calls = [];
         ServiceCollection services = new();
@@ -64,12 +64,12 @@ public sealed class CalculationRequestDisplayTests
             return;
         }
 
-        Assert.Equal(new SaleAndAfterSaleHeaderOutputDto(largeAmount + 50, 100, largeAmount - 50, 2, tracking.TrackId),
+        Assert.Equal(new SaleAndAfterSaleHeaderOutputDto(largeAmount - 50, 100, largeAmount - 100, 2, tracking.TrackId),
             result.ReportHeader);
         SaleAndAfterSaleDataOutputDto[] expected =
         [
-            new(14, "Installation", largeAmount + 100, 100, largeAmount, 8, "Discount", true),
-            new(15, "Adjustment", -50, 0, -50, 0, string.Empty, false),
+            new(14, "Installation", largeAmount, 100, largeAmount - 100, 8, "Discount", true),
+            new(15, "Adjustment", -50, 0, 0, 0, string.Empty, false),
         ];
         Assert.Equal(expected, result.ReportData.ToArray());
     }

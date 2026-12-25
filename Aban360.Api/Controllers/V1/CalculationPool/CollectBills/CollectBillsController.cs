@@ -1,3 +1,4 @@
+using DNTPersianUtils.Core;
 using Aban360.CalculationPool.Application.Features.Base;
 using Aban360.CalculationPool.Domain.Features.Bill.Dtos.Queries;
 using Aban360.CalculationPool.Domain.Features.CollectBills.Inputs;
@@ -31,7 +32,7 @@ namespace Aban360.Api.Controllers.V1.CalculationPool.CollectBills
         [Route("file-create")]
         public async Task<FileStreamResult> CreateFile(CollectBillsByDateJalaliInputDto inputDto, CancellationToken cancellationToken)
         {
-            ConvertDate.JalaliToDateTime(inputDto.DateJalali, true);
+            CollectBillsDate.NotFuture(CollectBillsDate.Parse(inputDto.DateJalali));
             CollectBillsGetZipFileInfo zipFileInfo = await _collectBillsService.CollectBillsFileCreateAsync(inputDto.DateJalali, CurrentUser, cancellationToken);
             if (!System.IO.File.Exists(zipFileInfo.FilePath))
             {
@@ -81,7 +82,7 @@ namespace Aban360.Api.Controllers.V1.CalculationPool.CollectBills
 
         /// <summary>شروع پردازش و ارسال اطلاعات روز گذشته در پس‌زمینه</summary>
         /// <remarks>ورودی ندارد. پاسخ 200 بدون بدنه فقط ثبت کار در صف را نشان می‌دهد و به معنی اتمام ارسال نیست. وضعیت را از get پیگیری کنید. برای شروع عملیات از POST استفاده کنید.</remarks>
-        [HttpPost, HttpGet]
+        [HttpPost]
         [Route("send-file")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> SendFile(CancellationToken cancellationToken)
@@ -93,13 +94,50 @@ namespace Aban360.Api.Controllers.V1.CalculationPool.CollectBills
         /// <summary>منسوخ: شروع ارسال با فاصله روز نسبت به امروز</summary>
         /// <remarks>در توسعه جدید استفاده نشود. day فاصله از امروز است: منفی یک یعنی دیروز و صفر یعنی امروز. پاسخ 200 بدون بدنه فقط ثبت کار در صف است. برای ارسال روز گذشته از send-file و برای دانلود تاریخ مشخص از file-create استفاده کنید؛ file-create عملیات ارسال را انجام نمی‌دهد.</remarks>
         [Obsolete("در توسعه جدید استفاده نشود؛ برای ارسال دیروز از send-file و برای دانلود تاریخ مشخص از file-create استفاده کنید.")]
-        [HttpPost, HttpGet]
+        [HttpPost]
         [Route("send-file/{day}")]
         [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> SendFileByDay(int day, CancellationToken cancellationToken)
         {
-            await _collectBillsService.Initialize(DateTime.Now.AddDays(day), cancellationToken);
+            await _collectBillsService.Initialize(CollectBillsDate.FromOffset(day), cancellationToken);
             return Ok();
+        }
+        /// <summary>Queue one independent export per billing date (inclusive, at most 31 days).</summary>
+        [HttpPost]
+        [Route("send-file/by-date")]
+        public async Task<IActionResult> SendFileByDate([FromBody] CollectBillsDateRangeInputDto input,
+            [FromServices] ILogger<CollectBillsController> logger, CancellationToken cancellationToken)
+        {
+            DateTime from = CollectBillsDate.NotFuture(CollectBillsDate.Parse(input.FromDateJalali));
+            DateTime to = CollectBillsDate.NotFuture(CollectBillsDate.Parse(input.ToDateJalali));
+            int days = (to - from).Days + 1;
+            if (days < 1 || days > 31)
+                throw new InvalidBillCommandException("بازه ارسال باید بین ۱ تا ۳۱ روز باشد.");
+
+            List<CollectBillsDateSendResult> results = new(days);
+            for (int i = 0; i < days; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                DateTime date = from.AddDays(i);
+                string jalali = date.ToShortPersianDateString();
+                try
+                {
+                    await _collectBillsService.Initialize(date, cancellationToken);
+                    results.Add(new(jalali, "queued", null));
+                }
+                catch (IdempotentOperationInProgressException)
+                {
+                    results.Add(new(jalali, "conflict", "ارسال این تاریخ قبلاً ثبت شده است؛ وضعیت ارسال را بررسی کنید."));
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger.LogError(exception, "Unable to queue CollectBills for {BillDate}.", jalali);
+                    results.Add(new(jalali, "failed", "ثبت ارسال با خطا مواجه شد؛ وضعیت ارسال را بررسی کنید."));
+                }
+            }
+            return Ok(results);
         }
     }
 }
+
+

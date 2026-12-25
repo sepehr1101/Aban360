@@ -135,7 +135,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Queries.Implementations
 					Left Join [Db70].dbo.T51 t51
 						ON t51.C0=c.ZoneId
                     Where 
-                        c.ZoneId = @ZoneId AND
+                        (c.ZoneId/100 = @ZoneId/100 OR (c.ZoneId/100+100=@ZoneId/100)) AND
                         c.RemovedBy IS NULL";
         }
         private string GetValidByIdQuery()

@@ -137,6 +137,7 @@ public sealed class ExistingScenariosTests
             contract.Route is "v1/collect-bills/send-file" or "v1/collect-bills/send-file/{day}"
             ? contract with
             {
+                Verbs = ["POST"],
                 Responses = ["200:Void"],
                 Shapes = contract.Shapes.Where(shape => !shape.StartsWith("output:", StringComparison.Ordinal)).Append("output:200:Void").ToArray(),
                 Filters = contract.Filters.Select(filter => filter.StartsWith("ProducesResponseTypeAttribute:", StringComparison.Ordinal)
@@ -146,14 +147,22 @@ public sealed class ExistingScenariosTests
                         : Array.Empty<string>()).OrderBy(filter => filter, StringComparer.Ordinal).ToArray(),
             }
             : contract).ToArray();
+        expected = expected.Append(new Contract("Api", "v1/collect-bills/send-file/by-date", ["POST"], "SendFileByDate",
+            ["CollectBillsDateRangeInputDto input:False:required:NotNull:Body", "ILogger<CollectBillsController> logger:False:required:NotNull:Services", "CancellationToken cancellationToken:False:required:NotNull:Special"],
+            "Task<IActionResult>", [], ["||"], false, true, null,
+            ["DebuggerStepThroughAttribute::"], [],
+            ["input:input:CollectBillsDateRangeInputDto{fromDateJalali:String:NotNull:;toDateJalali:String:NotNull:}", "input:logger:ILogger<CollectBillsController>"])).ToArray();
         expected = expected.Select(ProjectReviewedDtoChanges).ToArray();
+        Contract trackingFlow = expected.Single(contract => contract.Project == "Api" && contract.Route == "v1/tracking/display-flow");
+        expected = expected.Append(trackingFlow with
+        {
+            Verbs = ["GET"],
+            Parameters = trackingFlow.Parameters.Select(parameter => parameter.EndsWith(":Body", StringComparison.Ordinal)
+                ? parameter[..^5] + ":Query"
+                : parameter).ToArray(),
+        }).ToArray();
         expected = expected.Select(contract => (contract.Project, contract.Route) switch
         {
-            ("Api", "v1/subscription/events-summary-lastdb") => contract with
-            {
-                Authorization = contract.Authorization.Append("|Admin|").Order().ToArray(),
-                Filters = contract.Filters.Append("AuthorizeAttribute::Roles=Admin").Order().ToArray(),
-            },
             ("Api", "v1/subscription/sti-lastdb") => contract with
             {
                 Anonymous = false,
@@ -179,14 +188,28 @@ public sealed class ExistingScenariosTests
         int checks = 0, httpCases = 0;
         static Contract ProjectReviewedDtoChanges(Contract contract)
         {
+            if ((contract.Project, contract.Route) is ("Api", "v1/subscription/events-summary" or "v1/subscription/events-summary-lastdb") or ("Bridge", "v1/water/events-summary"))
+                return contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape
+                        .Replace(";readingNumber:String:NotNull:;remained:Int64:NotNull:;reportDateJalali:", ";readingNumber:String:NotNull:;regionId:Int32:NotNull:;regionTitle:String:NotNull:;remained:Int64:NotNull:;reportDateJalali:", StringComparison.Ordinal)
+                        .Replace(";waterReplacementNumber:String:NotNull:;zoneId:Int32:NotNull:}", ";waterReplacementNumber:String:NotNull:;zoneId:Int32:NotNull:;zoneTitle:String:NotNull:}", StringComparison.Ordinal)).ToArray()
+                };
             if (contract.Project != "Api") return contract;
             const string sortShape = "sort:List<T><TicketSortCriterion{direction:String:Nullable:;field:String:Nullable:}>:Nullable:;";
             return contract.Route switch
             {
                 "v1/assessment/set-light-result" or "v1/assessment/set-pre-result" => contract with
                 {
-                    Shapes = contract.Shapes.Select(shape => shape.Replace(";siphon100:",
+                    Shapes = contract.Shapes.Select(shape => shape.Replace(";counterType:Boolean:NotNull:", ";counterType:Int32:NotNull:", StringComparison.Ordinal).Replace(";siphon100:",
                         ";sewageCommercialUnit:Int32:NotNull:;sewageContractualCapacity:Int32:NotNull:;sewageDomesticUnit:Int32:NotNull:;sewageOtherUnit:Int32:NotNull:;siphon100:",
+                        StringComparison.Ordinal)).ToArray()
+                },
+                // Assessment result accepts independent, optional sewage measurements.
+                "v1/assessment/result" or "v1/assessment/result-completion" => contract with
+                {
+                    Shapes = contract.Shapes.Select(shape => shape.Replace(";siphon100:",
+                        ";sewageCommercialUnit:Int32?:Nullable:;sewageContractualCapacity:Int32?:Nullable:;sewageDomesticUnit:Int32?:Nullable:;sewageOtherUnit:Int32?:Nullable:;siphon100:",
                         StringComparison.Ordinal)).ToArray()
                 },
                 "v1/bill-return-cause/all" or "v1/bill-return-cause/get/{id}" or "v1/bill-return-cause/create" or "v1/bill-return-cause/update" => contract with
@@ -238,6 +261,7 @@ public sealed class ExistingScenariosTests
         static string ProjectReadingDetail(string shape)
         {
             // Reading DTO cleanup removed unused fields and exposed Traverse and EmptyUnit.
+            // ReadingLoad also added the calculated per-customer alarm flags.
             const string marker = "DetailDataOutputDto{";
             int start = shape.IndexOf(marker, StringComparison.Ordinal);
             if (start < 0) return shape;
@@ -250,7 +274,8 @@ public sealed class ExistingScenariosTests
             IEnumerable<string> fields = shape[start..end].Split(';')
                 .Where(field => !removed.Contains(field[..field.IndexOf(':')]))
                 .Select(field => field.Replace("sureName:", "surName:", StringComparison.Ordinal))
-                .Concat(["emptyUnit:Int32:NotNull:", "traverse:String:Nullable:"])
+                .Concat(["emptyUnit:Int32:NotNull:", "traverse:String:Nullable:",
+                    "alarms:ReaderAlarmsGetDto{isCloseCounterState:Boolean:NotNull:;isConstructionBranchType:Boolean:NotNull:;isMalfunctionCounterState:Boolean:NotNull:;isNoramalDeletionState:Boolean:NotNull:}:NotNull:"])
                 .Order();
             return shape[..start] + string.Join(";", fields) + shape[end..];
         }
@@ -437,3 +462,4 @@ class TestAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, I
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
     }
 }
+

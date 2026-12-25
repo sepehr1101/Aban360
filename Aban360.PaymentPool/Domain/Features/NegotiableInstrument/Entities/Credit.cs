@@ -1,4 +1,4 @@
-﻿using Aban360.PaymentPool.Domain.Constansts;
+using Aban360.PaymentPool.Domain.Constansts;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Aban360.PaymentPool.Domain.Features.NegotiableInstrument.Entities;
@@ -12,9 +12,9 @@ public class Credit
 
     public string PaymentId { get; set; } = null!;
 
-    public long InvoiceId { get; set; }
+    public long? InvoiceId { get; set; }
 
-    public long InvoiceInstallmentId { get; set; }
+    public long? InvoiceInstallmentId { get; set; }
 
     public long Amount { get; set; }
 

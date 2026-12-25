@@ -42,6 +42,10 @@ internal static class Next28Checks
         CompilationUnitSyntax Read(string path)
         {
             string source = CompactChecks.CurrentSource(CompactChecks.PriorSource(path));
+            // Confirmation mapping was refactored after consolidation. Verify the frozen
+            // consolidation input here; compare the unchanged live operations below.
+            if (Path.GetFileName(source) == "RequestFinalizationService.cs")
+                return ConsolidationRevision.ReadAt("052f5bbff1aef3bd06c0bec8171fa4f06d1e6184", source);
             // Pricing and workflow subsequently acquired sewage validation and revised status rules.
             // Keep the original operation-equivalence comparison at the layer merge.
             return Path.GetFileName(source) is "CalculationRequestPricingService.cs" or "CalculationRequestWorkflowService.cs" or "RequestDisplayService.cs"
@@ -151,6 +155,69 @@ internal static class Next28Checks
             }
             if (service.Identifier.ValueText == "RequestFinalizationService")
             {
+                ClassDeclarationSyntax liveService = CSharpSyntaxTree.ParseText(File.ReadAllText(CompactChecks.CurrentSource(group.Key)))
+                    .GetCompilationUnitRoot().DescendantNodes().OfType<ClassDeclarationSyntax>().Single();
+                string[] publicMethods = service.Members.OfType<MethodDeclarationSyntax>().Where(m => m.Modifiers.Any(SyntaxKind.PublicKeyword))
+                    .Select(m => m.Identifier.ValueText + Tokens(m.ReturnType) + Tokens(m.ParameterList)).OrderBy(m => m).ToArray();
+                string[] livePublicMethods = liveService.Members.OfType<MethodDeclarationSyntax>().Where(m => m.Modifiers.Any(SyntaxKind.PublicKeyword))
+                    .Select(m => m.Identifier.ValueText + Tokens(m.ReturnType) + Tokens(m.ParameterList)).OrderBy(m => m).ToArray();
+                Check(publicMethods.SequenceEqual(livePublicMethods), "Finalization public contract changed");
+                ConstructorDeclarationSyntax previousConstructor = service.Members.OfType<ConstructorDeclarationSyntax>().Single();
+                ConstructorDeclarationSyntax expectedConstructor = previousConstructor
+                    .AddParameterListParameters(SyntaxFactory.ParseParameterList("(IKartQueryService kartQueryService)").Parameters.Single())
+                    .WithBody(previousConstructor.Body!.AddStatements(
+                        SyntaxFactory.ParseStatement("_kartQueryService = kartQueryService;"),
+                        SyntaxFactory.ParseStatement("_kartQueryService.NotNull(nameof(kartQueryService));")));
+                Check(Tokens(expectedConstructor) ==
+                    Tokens(liveService.Members.OfType<ConstructorDeclarationSyntax>().Single()), "Finalization constructor changed");
+                string[] removedStatusFields = ["_amountConfirmedStatusId", "_amountIsConfirmedStatus", "_calculationConfirmedStatus"];
+                Check(service.Members.OfType<FieldDeclarationSyntax>()
+                    .Where(field => !field.Declaration.Variables.Any(variable => removedStatusFields.Contains(variable.Identifier.ValueText)))
+                    .Select(Tokens).SequenceEqual(
+                    liveService.Members.OfType<FieldDeclarationSyntax>()
+                        .Where(field => Tokens(field) != Tokens(SyntaxFactory.ParseMemberDeclaration("private readonly IKartQueryService _kartQueryService;")!))
+                        .Select(Tokens)), "Finalization fields changed");
+                foreach ((string before, string after) in new (string, string)[]
+                {
+                    ("RequestCofirmeGetCustomerInsertDto", "CreateSaleCustomer"),
+                    ("RequestCofirmeGetCustomerUpdateDto", "CreateExistingCustomerSnapshot"),
+                    ("AmountRequestConfirmExecuteSqlCommand", "PersistAmountConfirmationAsync"),
+                    ("SetBillIdAsync", "SetBillIdAsync"),
+                    ("SetBillIdGetCustomerNumber", "SetBillIdGetCustomerNumber"),
+                    ("TrySendEquipmentPurchaseSmsAsync", "TrySendEquipmentPurchaseSmsAsync"),
+                    ("BuildEquipmentPurchaseLinkAsync", "BuildEquipmentPurchaseLinkAsync"),
+                    ("GetPackId", "GetPackId")
+                })
+                {
+                    MethodDeclarationSyntax previous = service.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == before);
+                    MethodDeclarationSyntax current = liveService.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == after);
+                    Check(Tokens(previous.Body!) == Tokens(current.Body!), "Unchanged finalization operation modified: " + after);
+                }
+                // Only flatten the using scopes and replace the two status writes with guarded writes.
+                BlockSyntax previousPersistence = service.Members.OfType<MethodDeclarationSyntax>()
+                    .Single(m => m.Identifier.ValueText == "RequestCofirmeExecSql").Body!;
+                UsingStatementSyntax connectionScope = previousPersistence.Statements.OfType<UsingStatementSyntax>().Single();
+                BlockSyntax connectionBody = (BlockSyntax)connectionScope.Statement;
+                UsingStatementSyntax transactionScope = connectionBody.Statements.OfType<UsingStatementSyntax>().Single();
+                BlockSyntax transactionBody = (BlockSyntax)transactionScope.Statement;
+                List<StatementSyntax> expectedPersistence = previousPersistence.Statements
+                    .Where(statement => statement != connectionScope)
+                    .Select(statement => statement.ToString() == "int archMemRecordId = 0;"
+                        ? SyntaxFactory.ParseStatement("int archMemRecordId;") : statement).ToList();
+                expectedPersistence.Add(SyntaxFactory.ParseStatement("using " + connectionScope.Declaration + ";"));
+                expectedPersistence.AddRange(connectionBody.Statements.Where(statement => statement != transactionScope));
+                expectedPersistence.Add(SyntaxFactory.ParseStatement("using " + transactionScope.Declaration + ";"));
+                expectedPersistence.AddRange(transactionBody.Statements.Select(statement => statement.ToString() switch
+                {
+                    "await moshtrakCommandService.UpdateSabt(moshtrakUpdateDto, dbName);" =>
+                        SyntaxFactory.ParseStatement("await moshtrakCommandService.RegisterForFinalizationAsync(moshtrakUpdateDto, dbName, trackNumber, zoneId);"),
+                    "await trackingCommandService.UpdateIsConsiderdLatest(trackNumber, true);" =>
+                        SyntaxFactory.ParseStatement("await trackingCommandService.MarkLatestForFinalizationAsync(trackingInfo);"),
+                    _ => statement
+                }));
+                BlockSyntax livePersistence = liveService.Members.OfType<MethodDeclarationSyntax>()
+                    .Single(m => m.Identifier.ValueText == "PersistConfirmationAsync").Body!;
+                Check(Tokens(SyntaxFactory.Block(expectedPersistence)) == Tokens(livePersistence), "Finalization SQL order or transaction scope changed unexpectedly");
                 foreach (string helper in new[] { "TrySendEquipmentPurchaseSmsAsync", "BuildEquipmentPurchaseLinkAsync", "GetPackId" })
                 {
                     MethodDeclarationSyntax method = service.Members.OfType<MethodDeclarationSyntax>().Single(m => m.Identifier.ValueText == helper);

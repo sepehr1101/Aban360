@@ -426,7 +426,7 @@ namespace Aban360.CalculationPool.Application.Features.ServiceLink.Handler.Comma
                     Amount = item.FinalAmount,
                     OffAmount = item.DiscountAmount,
                     OffTitle = string.Empty,
-                    FinalAmount = item.TotalServicesAmount,
+                    FinalAmount = item.FinalAmount,
                     RegisterDate = item.CurrentDateJalali,
                     ZoneTitle = memberInfo.ZoneTitle,
                     UsageId = memberInfo.UsageId,

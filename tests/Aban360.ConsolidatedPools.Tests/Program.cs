@@ -148,8 +148,10 @@ internal static class Program
 
         if (args is ["--docker-sql"])
             await DockerSqlTests.RunAsync();
+        else if (args is ["--docker-bank-receipt"])
+            await DockerSqlTests.RunAsync(bankReceiptOnly: true);
         else if (args.Length != 0)
-            throw new ArgumentException("Expected no argument or --docker-sql.");
+            throw new ArgumentException("Expected no argument, --docker-sql or --docker-bank-receipt.");
     }
 
     internal static ServiceCollection CreateServices(string connectionString)

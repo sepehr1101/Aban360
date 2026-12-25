@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
+using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.Db.Dapper;
 using Dapper;
@@ -17,7 +17,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
         {
             string dbName = GetDbName(zoneId);
             string query = GetByTrackNumberQuery(dbName);
-            IEnumerable<InstallmentRequestDataOutputDto> data = await _sqlReportConnection.QueryAsync<InstallmentRequestDataOutputDto>(query, new { stringTrackNumber });
+            IEnumerable<InstallmentRequestDataOutputDto> data = await _sqlReportConnection.QueryAsync<InstallmentRequestDataOutputDto>(query, new { stringTrackNumber, zoneId });
             return data;
         }
         public async Task<InstallmentRequestDataOutputDto> Get(int id, int zoneId)
@@ -36,7 +36,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
                     	TRIM(sh_pard1) PaymentId,
                         no_gest Queue
                     From [{dbName}].dbo.ghest
-                    Where par_no=@stringTrackNumber
+                    Where par_no=@stringTrackNumber AND town=@zoneId
                     Order by Mohlat Asc";
         }
         private string GetByIdQuery(string dbName)

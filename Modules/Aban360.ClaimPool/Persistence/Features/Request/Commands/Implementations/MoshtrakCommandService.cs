@@ -68,6 +68,23 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementation
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidUpdateMoshtrakin);
             }
         }
+
+        public async Task RegisterForFinalizationAsync(MoshtrakSabtUpdateDto input, string dbName, int trackNumber, int zoneId)
+        {
+            // Only the transaction that changes the open request to registered may finalize it.
+            string command = $"""
+                UPDATE [{dbName}].dbo.moshtrak
+                SET sabt = 1, date_sabt = @RegisterDateJalali, sharh = @Description
+                WHERE Id = @Id AND TrackingNumber = @trackNumber AND town = @zoneId
+                  AND ISNULL(sabt, 0) = 0;
+                """;
+            int recordCount = await _sqlConnection.ExecuteAsync(command,
+                new { input.Id, input.RegisterDateJalali, input.Description, trackNumber, zoneId }, _transaction);
+            if (recordCount != 1)
+            {
+                throw new InvalidTrackingException(Aban360.Common.Literals.ExceptionLiterals.NotFoundAnyOpenTrack);
+            }
+        }
         public async Task Update(MoshtrakCustomerNumberUpdateDto input, string dbName)
         {
             string command = GetUpdateCustomerNumberCommand(dbName);

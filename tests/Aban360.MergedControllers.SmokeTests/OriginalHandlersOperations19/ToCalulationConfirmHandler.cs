@@ -47,6 +47,10 @@ namespace BeforeServiceOperations19.Aban360.ClaimPool.Application.Features.Reque
         public async Task<ToCalculationConfirmGetDto> Handle(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
         {
             TrackingOutputDto trackingInfo = await _trackingQueryService.Get(trackId);
+#if REVIEWED_OPERATIONS19
+            // The shared tracking lookup now performs the initial zone check before fetching customer data.
+            await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
+#endif
             MoshtrakGetDto moshtrackSearch = new(trackingInfo.ZoneId, null, null, trackingInfo.TrackNumber);
             MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(moshtrackSearch, MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
             TrackingOutputDto? latestAssessmentResult = await _trackingQueryService.GetLatest(trackingInfo.TrackNumber, _assessmentResultId, false);

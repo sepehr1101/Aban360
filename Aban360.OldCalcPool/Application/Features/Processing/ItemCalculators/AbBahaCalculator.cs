@@ -50,10 +50,17 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
             villageMultiplier = GetVillageMultiplier(nerkh, customerInfo, consumptionPartialInfo, monthlyConsumption, _olgoo);
 
             //chah fellman
-            if (customerInfo.BillId == "3378884916317" && consumptionPartialInfo.Duration>0)
+            if (customerInfo.BillId == "3378884916317" && consumptionPartialInfo.Duration > 0)
             {
                 int cVal = c ?? 143000;
                 return new TariffItemResult(cVal * consumptionPartialInfo.Consumption);
+            }
+
+            //shahrak shahin shahr montazeri
+            (bool flowControl, TariffItemResult value) = CalcShahrakMontazeri(customerInfo, zarib, consumptionPartialInfo, isVillageCalculation, _olgoo, c, multiplierAbBaha);
+            if (!flowControl)
+            {
+                return value;
             }
 
             if (nerkh.Date2.IsLtEq(date_1405_03_15))
@@ -174,7 +181,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
                 //case 2: is construction
                 if (IsConstruction(customerInfo))
                 {
-                    (double, double) abBahaAmountConstruction = CalcFormula(consumptionInfo,abAzad8And39.AllowedFormula, abAzad8And39.DisallowedFormula, monthlyConsumption, _olgoo, c, multiplierAbBaha, 1, 1, 1, customerInfo, consumptionPartialInfo, tagIds);
+                    (double, double) abBahaAmountConstruction = CalcFormula(consumptionInfo, abAzad8And39.AllowedFormula, abAzad8And39.DisallowedFormula, monthlyConsumption, _olgoo, c, multiplierAbBaha, 1, 1, 1, customerInfo, consumptionPartialInfo, tagIds);
                     return new TariffItemResult(abBahaAmountConstruction.Item1, abBahaAmountConstruction.Item2);
                 }
 
@@ -188,6 +195,108 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
                 (double, double) abBahaAmount = CalcFormula(consumptionInfo, nerkh.AllowedFormula, nerkh.DisallowedFormula, monthlyConsumption, _olgoo, c, multiplierAbBaha, k1, allowedKModifier, disAllowedKModifier, customerInfo, consumptionPartialInfo, tagIds);
                 return new TariffItemResult(abBahaAmount.Item1, abBahaAmount.Item2);
             }
+        }
+
+        private (bool flowControl, TariffItemResult value) CalcShahrakMontazeri(CustomerInfoOutputDto customerInfo, ZaribGetDto zarib, ConsumptionPartialInfo consumptionPartialInfo, bool isVillageCalculation, int _olgoo, int? c, decimal multiplierAbBaha)
+        {
+            string billId = "1179720112";
+            int ahadMaskooni = 1300, ahadTejari = 23, zarfiat = 115;
+            if (customerInfo.BillId == billId && consumptionPartialInfo.Duration > 0)
+            {
+                double domesticConsumption = Math.Round(consumptionPartialInfo.Consumption * 0.95,0);
+                double commercialConsumption = consumptionPartialInfo.Consumption - domesticConsumption;
+                double averageDomestic = (domesticConsumption / customerInfo.DomesticUnit) / consumptionPartialInfo.Duration * 30;
+                double averageCommercial = (commercialConsumption / consumptionPartialInfo.Duration) * 30;
+
+                var _1_2_3 = averageDomestic <= _olgoo ? 0.01 :
+                              averageDomestic <= _olgoo * 2 ? 0.02 :
+                              0.03;
+                string formulaDomestic1 = "C*((0.01 * S * S * K1) + 0.8) * (D*T/30)";
+                string formulaDomestic2 = $"C*(K*((0.01 *X*X)+({_1_2_3}*X*(X-S))) - (0.01 * S * S * K1)) * (D*T/30)";
+
+                string formulaCommercial1 = "Q>0? C*((Z/T*K*1.5) + 0.8) * (D*T/30) : C*((X/T*K*1.5) + 0.8) * (D*T/30)";
+                string formulaCommercial2 = "C*(Q*K*5)";
+
+                bool isVillage = false;
+                bool isDomestic = true;
+                decimal k1 = GetK1(zarib, _olgoo, isVillageCalculation, isDomestic);
+
+                decimal allowedKModifier = isVillage && isDomestic ? (decimal)_villageAllowedMultiplier : 1M;
+                decimal disAllowedKModifier = isVillage && isDomestic ? (decimal)_villageDisallowedMultiplier : 1M;
+
+                decimal allowedKModifierCommercial = isVillage && false ? (decimal)_villageAllowedMultiplier : 1M;
+                decimal disAllowedKModifierCommercial = isVillage && false ? (decimal)_villageDisallowedMultiplier : 1M;
+                decimal multiplierAbBahaCommercial = GetMultiplier(zarib, _olgoo, false, isVillageCalculation, 0, customerInfo.BranchType);
+
+                double l = ((double)zarfiat / 30) * consumptionPartialInfo.Duration;
+                double q = commercialConsumption - l;
+
+                var domesticParams1 = new
+                {
+                    X = averageDomestic,
+                    C = c,
+                    S = _olgoo,
+                    K = (double)(multiplierAbBaha * allowedKModifier),
+                    K1 = (double)(k1 * allowedKModifier),
+                    D = (double)consumptionPartialInfo.Duration,
+                    L = (double)consumptionPartialInfo.AllowedConsumption,
+                    Q = (double)consumptionPartialInfo.DisallowedConsumtion,
+                    T = ahadMaskooni,
+                    Z = (double)0
+                };
+                var domesticParams2 = new
+                {
+                    X = averageDomestic,
+                    C = c,
+                    S = _olgoo,
+                    K = (double)(multiplierAbBaha * disAllowedKModifier),
+                    K1 = (double)(k1 * disAllowedKModifier),
+                    D = (double)consumptionPartialInfo.Duration,
+                    L = (double)consumptionPartialInfo.AllowedConsumption,
+                    Q = (double)consumptionPartialInfo.DisallowedConsumtion,
+                    T = ahadMaskooni,
+                    Z = (double)0
+                };
+                //
+                var commercialParams1 = new
+                {
+                    X = averageCommercial,
+                    C = c,
+                    S = _olgoo,
+                    K = (double)(multiplierAbBahaCommercial * allowedKModifierCommercial),
+                    K1 = (double)(k1 * allowedKModifierCommercial),
+                    D = (double)consumptionPartialInfo.Duration,
+                    L = l,
+                    Q = q,
+                    T = ahadTejari,
+                    Z = (double)zarfiat
+                };
+                var commercialParams2 = new
+                {
+                    X = averageCommercial,
+                    C = c,
+                    S = _olgoo,
+                    K = (double)(multiplierAbBahaCommercial * disAllowedKModifierCommercial),
+                    K1 = (double)(k1 * disAllowedKModifierCommercial),
+                    D = (double)consumptionPartialInfo.Duration,
+                    L = l,
+                    Q = q,
+                    T = ahadTejari,
+                    Z = (double)zarfiat
+                };
+
+                double allowedDomestic = Eval<double>(formulaDomestic1, domesticParams1);
+                double disallowedDomestic = Eval<double>(formulaDomestic2, domesticParams2);
+                var x = allowedDomestic + disallowedDomestic;
+
+                double allowedCommercial = Eval<double>(formulaCommercial1, commercialParams1);
+                double disallowedCommercial = Eval<double>(formulaCommercial2, commercialParams2);
+                var y = allowedCommercial + disallowedCommercial;
+
+                return (flowControl: false, value: new TariffItemResult(allowedDomestic + allowedCommercial, disallowedDomestic + disallowedCommercial));
+            }
+
+            return (flowControl: true, value: null);
         }
 
         public TariffItemResult CalculateDiscount(ConsumptionPartialInfo consumptionPartialInfo, ZaribGetDto zarib, bool isVillageCalculation, double monthlyConsumption, CustomerInfoOutputDto customerInfo, NerkhGetDto nerkh, int olgoo, TariffItemResult calculateAbBahaOutputDto, int finalDomesticUnit)

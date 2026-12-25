@@ -31,7 +31,26 @@ namespace Aban360.ClaimPool.Application.Features.Land.Validations
 
             RuleFor(f => f.SiphonInstallationDateJalali)
                 .Must(IsValidInstallationDate).WithMessage(ExceptionLiterals.InvalidDate);
+
+            RuleFor(f => f.MeterRequestDateJalali)
+                .Must(IsValidRequestDate).WithMessage(ExceptionLiterals.InvalidDate)
+                .Must((input, requestDate) => IsRequestNotAfterInstallation(requestDate, input.MeterInstallationDateJalali))
+                .WithMessage("تاریخ واگذاری آب نباید بعد از تاریخ نصب آب باشد.");
+
+            RuleFor(f => f.SiphonRequestDateJalali)
+                .Must(IsValidRequestDate).WithMessage(ExceptionLiterals.InvalidDate)
+                .Must((input, requestDate) => IsRequestNotAfterInstallation(requestDate, input.SiphonInstallationDateJalali))
+                .WithMessage("تاریخ واگذاری فاضلاب نباید بعد از تاریخ نصب فاضلاب باشد.");
         }
+
+        private static bool IsValidRequestDate(string? value) =>
+            value is null || (!string.IsNullOrWhiteSpace(value) && IsValidInstallationDate(value));
+
+        private static bool IsRequestNotAfterInstallation(string? requestDate, string? installationDate) =>
+            requestDate is null || string.IsNullOrWhiteSpace(installationDate) ||
+            !IsValidRequestDate(requestDate) || !IsValidInstallationDate(installationDate) ||
+            installationDate == "1330/01/01" ||
+            string.CompareOrdinal(requestDate, installationDate) <= 0;
 
         private static bool IsValidInstallationDate(string? value) =>
             string.IsNullOrWhiteSpace(value) ||

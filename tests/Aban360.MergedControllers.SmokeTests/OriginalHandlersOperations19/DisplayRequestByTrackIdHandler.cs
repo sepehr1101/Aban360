@@ -38,10 +38,18 @@ namespace BeforeServiceOperations19.Aban360.ClaimPool.Application.Features.Reque
         public async Task<MoshtrakDataOutputDto> Handle(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
         {
             TrackingOutputDto trackingInfo = await _trackingQueryService.Get(trackId);
+#if REVIEWED_OPERATIONS19
+            // The shared tracking lookup checks zone access before reading customer data (19c48c37a).
+            await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
+#endif
             MoshtrakGetDto moshtrackSearch = new(trackingInfo.ZoneId, null, null, trackingInfo.TrackNumber);
             MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(moshtrackSearch, MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
+#if REVIEWED_OPERATIONS19
+            MoshtrakServiceDto sData = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
+#else
             await _commonZoneService.IsUserInZone(appUser, trackingInfo.ZoneId);
             MoshtrakServiceDto sData = GetSDto(moshtrakInfo);
+#endif
             IEnumerable<SelectionDto> companyServices = await _moshtrakService.GetMoshtrakCompanyServiceDto(sData, trackingInfo.ServiceGroupId);
             MoshtrakDataOutputDto moshtrakData = GetMoshtrakData(moshtrakInfo, companyServices, trackingInfo);
             return moshtrakData;

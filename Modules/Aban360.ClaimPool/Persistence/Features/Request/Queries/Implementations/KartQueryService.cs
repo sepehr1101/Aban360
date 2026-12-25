@@ -1,4 +1,4 @@
-﻿using Aban360.CalculationPool.Domain.Features.ServiceLink;
+using Aban360.CalculationPool.Domain.Features.ServiceLink;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Domain.Features.Tracking.Dto;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
@@ -20,7 +20,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
         {
             string dbName = GetDbName(zoneId);
             string query = GetByTrackNumberQuery(dbName);
-            IEnumerable<CalculationRequestDisplayDataOutputDto> data = await _sqlReportConnection.QueryAsync<CalculationRequestDisplayDataOutputDto>(query, new { stringTrackNumber });
+            IEnumerable<CalculationRequestDisplayDataOutputDto> data = await _sqlReportConnection.QueryAsync<CalculationRequestDisplayDataOutputDto>(query, new { stringTrackNumber, zoneId });
             return data;
         }
         public async Task<IEnumerable<OfferingAmountOutputDto>> GetByTrackNumber(string tableName, string trackNumber, int zoneId)
@@ -40,7 +40,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
         {
             string dbName = GetDbName(zoneId);
             string query = GetAllByTrackNumberQuery(dbName);
-            IEnumerable<KartGetDto> data = await _sqlReportConnection.QueryAsync<KartGetDto>(query, new { stringTrackNumber });
+            IEnumerable<KartGetDto> data = await _sqlReportConnection.QueryAsync<KartGetDto>(query, new { stringTrackNumber, zoneId });
             return data;
         }
         public async Task<IEnumerable<KartGetDto>> GetAll(int customerNumber, int zoneId)
@@ -71,6 +71,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
                         k.id,
                     	t100.C1 Title,
                     	k.pard Amount,
+                        k.jam_ha FinalAmount,
                     	k.takhfif Discount,
 						t15.C1 DiscountTypeTitle,
                         k.cod_takh DiscountTypeId,
@@ -80,7 +81,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
                     	ON k.noe_bed=t100.C0
 					Join [Db70].dbo.T15 t15
 						ON k.cod_takh = t15.C0
-                    where k.par_no=@stringTrackNumber";
+                    where k.par_no=@stringTrackNumber AND k.town=@zoneId";
         }
         private string GetRegisterOfferingQuery(string dbName, string tableName)
         {
@@ -100,6 +101,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
                             k.id,
                     	    t100.C1 Title,
                     	    k.pard Amount,
+                            k.jam_ha FinalAmount,
                     	    k.takhfif Discount,
                             k.cod_takh  DiscountTypeId,
 						    t15.C1 DiscountTypeTitle,
@@ -152,7 +154,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
                     	barge Barge ,
                         mohlat DueDateJalali
                     From [{dbName}].dbo.kart
-                    Where par_no=@stringTrackNumber
+                    Where par_no=@stringTrackNumber AND town=@zoneId
                     Order by date Asc";
         }
         private string GetAllByCustomeNumberQuery(string dbName)

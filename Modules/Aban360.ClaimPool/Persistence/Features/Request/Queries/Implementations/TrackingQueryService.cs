@@ -1,4 +1,4 @@
-﻿using Aban360.ClaimPool.Domain.Constants;
+using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.Db.Dapper;
@@ -264,7 +264,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
 					Join Db70.dbo.T46 t46
 						ON t51.C1=t46.C0
                     Where t.TrackNumber=@TrackNumber 
-					Order By t.DateAndTime Desc";
+					Order By t.DateAndTime Desc, t.TrackID Desc";
         }
         private string GetLatestAssessmentResultByTrackNumberQuery()
         {

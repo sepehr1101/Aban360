@@ -76,13 +76,15 @@ public sealed class ExistingScenariosTests
         parser.Parse(composite, "18", "TEJ");
         Check(composite.Issues.Any(i => i.Code == "FileName"), "composite filename restricted to Mellat");
 
-        BankReceiptReconciliationService.InstallmentResult installment = new(2, 100, 200);
-        Check(BankReceiptReconciliationService.Match(true, true, false, [installment]).InvoiceInstallmentId == 200,
-            "exact match carries real installment ID");
-        Check(BankReceiptReconciliationService.Match(true, true, false, [installment, installment with { InstallmentId = 201 }])
-            .Issues.Single().Code == "AmbiguousInstallment", "multiple current installments cannot be posted");
-        Check(BankReceiptReconciliationService.Match(true, true, true, [installment])
-            .Issues.Single().Code == "HistoricalDuplicate", "historical payment blocks valid installment");
+        Check(BankReceiptReconciliationService.Match(true, true).Issues.Count == 0 &&
+            BankReceiptReconciliationService.Match(true, true).InvoiceId == null, "valid payment without installment");
+        Check(BankReceiptReconciliationService.Match(false, true).Issues.Count == 0, "current warehouse bill does not require T52 mapping");
+        Check(BankReceiptReconciliationService.Match(false, false).Issues.Single().Code == "OutsideIsfahan", "missing bill outside city");
+        Check(BankReceiptReconciliationService.Match(true, false).Issues.Single().Code == "UnknownBillId", "unknown customer");
+        Check(good.Rows[0].TransactionTypeCode == 0 && good.Rows[0].PaymentMethodCode == 59 && good.Rows[0].PaymentMethodTitle == "اینترنت", "preview metadata");
+        BankReceiptImport dateChanged = Import(text.Replace("0000015914040101", "0000015914040102"));
+        parser.Parse(dateChanged, "18", "TEJ");
+        Check(dateChanged.Rows[0].Hash != good.Rows[0].Hash, "same identifiers on different dates are different events");
         var badDate = Import(text.Replace("14040101", "14041301")); parser.Parse(badDate, "18", "TEJ");
         Check(badDate.Issues.Any(i => i.Code == "SendDate") && badDate.Rows[0].Issues.Any(i => i.Code == "PayDate"), "invalid dates");
         var badCount = Import(text.Replace("000000000001\r", "000000000002\r")); parser.Parse(badCount, "18", "TEJ");
@@ -231,7 +233,7 @@ sealed class Banks(string bankCode = "18", string prefix = "TEJ") : IBankReceipt
 sealed class Matches(string? issue = null) : IBankReceiptReconciliationService
 {
     public Task<IReadOnlyDictionary<int, BankReceiptMatch>> Reconcile(IReadOnlyCollection<BankReceiptRow> rows, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlyDictionary<int, BankReceiptMatch>>(rows.ToDictionary(r => r.LineNumber, r => new BankReceiptMatch(1, 2, issue == null ? Array.Empty<BankReceiptIssue>() : new[] { new BankReceiptIssue(issue, "Mismatch") })));
+        => Task.FromResult<IReadOnlyDictionary<int, BankReceiptMatch>>(rows.ToDictionary(r => r.LineNumber, r => new BankReceiptMatch(null, null, issue == null ? Array.Empty<BankReceiptIssue>() : new[] { new BankReceiptIssue(issue, "Mismatch") })));
 }
 sealed class MemoryRepository : IBankReceiptImportRepository
 {

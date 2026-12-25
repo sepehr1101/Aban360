@@ -34,7 +34,11 @@ namespace BeforeServiceOperations19.Aban360.ClaimPool.Application.Features.Reque
             TrackingOutputDto trackingInfo = await _trackingQueryService.GetLatest(trackNumber);
             MoshtrakGetDto moshtrackSearch = new(trackingInfo.ZoneId, null, null, trackNumber);
             MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.Get(moshtrackSearch, MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
+#if REVIEWED_OPERATIONS19
+            MoshtrakServiceDto sData = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
+#else
             MoshtrakServiceDto sData = GetSDto(moshtrakInfo);
+#endif
             IEnumerable<SelectionDto> companyServices = await _moshtrakService.GetMoshtrakCompanyServiceDto(sData, trackingInfo.ServiceGroupId);
             MoshtrakDataOutputDto moshtrakData = GetMoshtrakData(moshtrakInfo, companyServices, trackingInfo);
             return moshtrakData;

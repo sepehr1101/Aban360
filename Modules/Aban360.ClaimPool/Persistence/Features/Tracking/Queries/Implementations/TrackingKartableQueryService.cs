@@ -26,7 +26,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Tracking.Queries.Implementation
             header.BillId = data.LastOrDefault().BillId;
             return new ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto>(_title, header, data);
         }
-        public async Task<string?> RepairBillId(int trackNumber)
+        public async Task<string?> RepairBillId(int trackNumber, bool persist = true)
         {
             TrackingBillIdRepairDto? trackingInfo = await _sqlReportConnection.QueryFirstOrDefaultAsync<TrackingBillIdRepairDto>(
                 GetTrackingInfoForBillIdRepairQuery(), new { trackNumber });
@@ -61,8 +61,11 @@ namespace Aban360.ClaimPool.Persistence.Features.Tracking.Queries.Implementation
                 return null;
             }
 
-            await _sqlReportConnection.ExecuteAsync(
-                GetTrackingBillIdUpdateCommand(), new { trackingInfo.TrackId, billId });
+            if (persist)
+            {
+                await _sqlReportConnection.ExecuteAsync(
+                    GetTrackingBillIdUpdateCommand(), new { trackingInfo.TrackId, billId });
+            }
             return billId;
         }
         private async Task<IEnumerable<TrackingDisplayFlowDateOutputDto>> GetDataByTrackNumber(int trackNumber)

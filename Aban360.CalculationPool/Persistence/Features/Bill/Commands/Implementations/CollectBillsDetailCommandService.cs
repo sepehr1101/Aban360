@@ -44,15 +44,15 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Commands.Implementat
         }
         private string GetInsertCommand()
         {
-            return @"Insert Into  [Atlas].dbo.CollectBillsDetail ( GroupingId, StepId, InsertDateTime, FinishDateTime, Description )
-                    Values( @GroupingId, @StepId, @InsertDateTime, @FinishDateTime, @Description );
+            return @"Insert Into  [Atlas].dbo.CollectBillsDetail ( GroupingId, StepId, InsertDateTime, FinishDateTime, Description, FileName )
+                    Values( @GroupingId, @StepId, @InsertDateTime, @FinishDateTime, @Description, COALESCE(@FileName, '') );
 
                     Select SCOPE_IDENTITY();";
         }
         private string GetUpdateCommand()
         {
             return @"Update Atlas.dbo.CollectBillsDetail
-                    Set FinishDateTime = @FinishDateTime , Description = Description+'-'+@Description
+                    Set FinishDateTime = @FinishDateTime, FileName = COALESCE(@FileName, FileName), Description = @Description
                     Where Id = @Id";
         }
     }

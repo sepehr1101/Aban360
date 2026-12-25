@@ -1,4 +1,4 @@
-﻿using Aban360.CalculationPool.Domain.Features.Bill.Dtos.Commands;
+using Aban360.CalculationPool.Domain.Features.Bill.Dtos.Commands;
 using Aban360.CalculationPool.Domain.Features.Bill.Dtos.Queries;
 using Aban360.CalculationPool.Persistence.Features.Bill.Queries.Contracts;
 using Aban360.Common.Db.Dapper;
@@ -13,16 +13,18 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
             : base(configuration)
         {
         }
-        public async Task<IEnumerable<CollectBillsDataDto>> Get(CollectBillsGetDataToSendInputDto input)
+        public async Task<IEnumerable<CollectBillsDataDto>> Get(CollectBillsGetDataToSendInputDto input, CancellationToken cancellationToken = default)
         {
             string query = GetQuery();
-            IEnumerable<CollectBillsDataDto> data = await _sqlReportConnection.QueryAsync<CollectBillsDataDto>(query, new { FromDateJalali = input.FromDateJalali, ToDateJalali = input.ToDateJalali }, null, 180);
+            using System.Data.IDbConnection connection = _sqlReportConnection;
+            IEnumerable<CollectBillsDataDto> data = await connection.QueryAsync<CollectBillsDataDto>(new CommandDefinition(query, new { input.FromDateJalali, input.ToDateJalali }, commandTimeout: 180, cancellationToken: cancellationToken));
 
             return data;
         }
         private string GetQuery()
         {
-            return @$"Select
+            // External positional file contract: keep column order and business eligibility filters unchanged.
+            return @"Select
 						CONCAT(
 							 c.ZoneTitle, ';', --ZoneTitle,
 							 '', ';',--ZoneAddress,
@@ -30,13 +32,13 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
 							 666 ,' ' Collate Latin1_General_BIN2 ,';',
 							 IIF(LEN(TRIM(c.ReadingNumber))>3,SUBSTRING(TRIM(c.ReadingNumber),1,2),'00'), ';',--MadoodeQeraat,
 							 REPLACE(SUBSTRING(B.RegisterDay,1,7),'/','-'), ';',--Cycle,
-							 IIF(5=5,N'خوداظهاری',N'قرائت دوره ای'), ';',
+							 N'خوداظهاری', ';',
 							 b.RegisterDay, ';', --IssueDate,
 							 '', ';',--NextReadingDate,
 							 b.OldDbSerial, ';',--BillSerialNumber,
 							 c.ReadingNumber, ';',--SubscriptionNumber,
 							 c.CustomerNumber, ';',--FileNumber,
-							 Replace( TRIM(c.FirstName)+' '+trim(c.SureName),';',''), ';',--FullName,
+							 REPLACE(CONCAT_WS(' ', TRIM(c.FirstName), TRIM(c.SureName)),';',''), ';',--FullName,
 							 REPLACE(Trim(c.Address),';',''), ';',--Address,
 							 c.PostalCode, ';', --ZipCode, ';',
 							 c.MeterSerialBody, ';', --CounterSerialNumber, ';',
@@ -139,8 +141,6 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
 					From CustomerWarehouse.dbo.Clients c
 					Join CustomerWarehouse.dbo.Bills b
 						On c.ZoneId=b.ZoneId AND c.CustomerNumber=b.CustomerNumber
-					Join CounterReadingTest01.dbo.CounterState cs--?
-						On b.CounterStateCode=cs.MoshtarakinId and b.ZoneId=cs.ZoneId
 					Join [Db70].dbo.T41 k
 						On c.UsageId=k.C0
 					Join Db70.dbo.T51 z
@@ -149,13 +149,13 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
 						On c.ZoneId=v.ZoneId and c.VillageId=v.VillageId
 					OUTER APPLY
 						(
-							Select top 1 *
+							Select TOP (1) bt.Id, bt.TagId, bt.BillId, bt.ExpireDateJalali
 							From CustomerWarehouse.dbo.BillIdTags bt
 							Where TRIM(bt.BillId)= TRIM(b.BillId) COLLATE SQL_Latin1_General_CP1_CI_AS
-							Order by bt.CreateDateTime Asc
+							Order by bt.CreateDateTime Asc, bt.Id Asc
 						)as bt
 					LEFT JOIN  CustomerWarehouse.dbo.Tags t
-						On bt.Id=bt.TagId
+						On t.Id=bt.TagId
 					LEFT JOIN CustomerWarehouse.dbo.TagGroups tg
 						On t.TagGroupId=tg.Id and tg.MainTagGroupId=11
 					Where 
@@ -168,7 +168,8 @@ namespace Aban360.CalculationPool.Persistence.Features.Bill.Queries.Implementati
 						c.ToDayJalali IS NULL AND
 						b.CounterStateCode NOT IN (4,7,8) AND
 						b.RegisterDay BETWEEN @FromDateJalali AND @ToDateJalali AND
-						cs.IsActive=1 AND
+						EXISTS (SELECT 1 FROM CounterReadingTest01.dbo.CounterState cs
+                                WHERE cs.MoshtarakinId = b.CounterStateCode AND cs.ZoneId = b.ZoneId AND cs.IsActive = 1) AND
 						TRIM(b.BillId)<>'' AND
 						TRIM(b.PayId)<>'' AND 
 						b.Payable>10000 AND 

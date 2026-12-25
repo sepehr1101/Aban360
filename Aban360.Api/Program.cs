@@ -1,4 +1,4 @@
-﻿using Aban360.Api.ExceptionHandlers;
+using Aban360.Api.ExceptionHandlers;
 using Aban360.Api.Extensions;
 using Aban360.Api.Filters;
 using Aban360.Api.Hubs.Implementations;
@@ -78,6 +78,8 @@ app.UseAuthorization();
 
 app.AddHangfireDashboard(configuration);
 //configuration.AddCronjobs();
+if (!app.Environment.IsDevelopment())
+    configuration.AddCollectBillsCronjob();
 app.MapHub<NotifyHub>("/v1/notify-hub", options =>
     options.CloseOnAuthenticationExpiration = configuration.GetValue<bool>("SignalR:CloseOnAuthenticationExpiration"));
 

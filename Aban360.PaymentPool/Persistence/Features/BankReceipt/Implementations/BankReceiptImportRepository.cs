@@ -6,6 +6,8 @@ using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using System.Data;
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -14,7 +16,11 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
 {
     internal sealed class BankReceiptImportRepository : BankReceiptAtlasConnection, IBankReceiptImportRepository
     {
-        public BankReceiptImportRepository(IConfiguration configuration) : base(configuration) { }
+        private readonly ILogger<BankReceiptImportRepository>? _logger;
+        public BankReceiptImportRepository(IConfiguration configuration, ILogger<BankReceiptImportRepository>? logger = null) : base(configuration)
+        {
+            _logger = logger;
+        }
 
         public async Task Create(BankReceiptImport import, CancellationToken cancellationToken)
         {
@@ -126,25 +132,61 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
 
         public async Task<IReadOnlySet<string>> FindCommittedPayments(IEnumerable<BankReceiptRow> rows, CancellationToken cancellationToken)
         {
-            using var connection = CreateAtlasConnection();
-            var found = new HashSet<string>();
-            var payments = rows.ToArray();
-            foreach (var batch in payments.Select(r => r.Hash).Distinct().Chunk(1000))
+            BankReceiptRow[] candidates = rows.ToArray();
+            if (candidates.Length == 0) return new HashSet<string>();
+            Stopwatch timer = Stopwatch.StartNew();
+            try
             {
-                var items = await connection.QueryAsync<string>(new CommandDefinition(@"
-                    SELECT Hash FROM [PaymentPool].[BankReceiptPaymentKey] WHERE Hash IN @batch",
-                    new { batch }, cancellationToken: cancellationToken));
-                found.UnionWith(items);
+                using SqlConnection connection = CreateAtlasConnection();
+                await connection.OpenAsync(cancellationToken);
+                return await FindCommittedPayments(connection, null, candidates, cancellationToken);
             }
-            // Older import paths may have populated Credit before payment keys existed.
-            foreach (var ids in payments.SelectMany(r => new[] { r.BillId, r.BillId.PadLeft(13, '0') }).Distinct().Chunk(1000))
+            finally
             {
-                var existing = await connection.QueryAsync<BankReceiptRow>(new CommandDefinition(@"
-                    SELECT BillId, PaymentId FROM [PaymentPool].[Credit]
-                    WHERE BillId IN @ids AND ValidTo IS NULL", new { ids }, cancellationToken: cancellationToken));
-                foreach (var item in existing)
-                    found.Add(Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(
-                        item.BillId.TrimStart('0') + ":" + item.PaymentId.TrimStart('0')))));
+                _logger?.LogInformation("Bank receipt duplicate lookup: {Count} rows in {ElapsedMs} ms", candidates.Length, timer.ElapsedMilliseconds);
+            }
+        }
+
+        private static async Task<IReadOnlySet<string>> FindCommittedPayments(SqlConnection connection,
+            SqlTransaction? transaction, IEnumerable<BankReceiptRow> rows, CancellationToken cancellationToken)
+        {
+            HashSet<string> found = new();
+            foreach (BankReceiptRow[] batch in rows.Chunk(1000))
+            {
+                // Exact event hashes use the primary key; no historical bill/payment pair scan.
+                IEnumerable<string> exact = await connection.QueryAsync<string>(new CommandDefinition("""
+                    SELECT Hash FROM [PaymentPool].[BankReceiptPaymentKey] WHERE Hash IN @hashes
+                    """, new { hashes = batch.Select(r => r.Hash).Distinct().Select(hash => new DbString { Value = hash, IsAnsi = true, Length = 64 }).ToArray() }, transaction,
+                    cancellationToken: cancellationToken));
+                found.UnionWith(exact);
+
+                // TEMPORARILY DISABLED: isolate the legacy Credit lookup while diagnosing timeouts.
+                // The exact event hash above, including the final transactional check, remains active.
+                // Re-enable this block only after the hash-only path is verified on production data.
+                /*
+                DateTime since = DateTime.UtcNow.AddDays(-3);
+                // Compatibility with receipts recorded before event hashes were introduced.
+                // Only recent Atlas credits with identical bank/date/branch/reference/channel qualify.
+                BankReceiptRow[] remaining = batch.Where(r => !found.Contains(r.Hash)).ToArray();
+                if (remaining.Length == 0) continue;
+                string payload = JsonSerializer.Serialize(remaining.Select(r => new
+                { r.Hash, r.BillId, r.PaymentId, r.BankCode, r.PayDate, r.BranchCode, r.ReferenceCode, r.ChannelType }));
+                IEnumerable<string> recent = await connection.QueryAsync<string>(new CommandDefinition("""
+                    SELECT DISTINCT i.Hash
+                    FROM OPENJSON(@payload) WITH (Hash varchar(64), BillId nvarchar(13), PaymentId nvarchar(13),
+                        BankCode nvarchar(2), PayDate nvarchar(8), BranchCode nvarchar(6), ReferenceCode nvarchar(6), ChannelType smallint) i
+                    INNER JOIN [PaymentPool].[Credit] c ON c.BillId IN (i.BillId, RIGHT(REPLICATE('0',13)+i.BillId,13))
+                        AND c.PaymentId IN (i.PaymentId, RIGHT(REPLICATE('0',13)+i.PaymentId,13))
+                        AND c.ValidFrom >= @since AND c.ValidTo IS NULL AND c.PaymentMethodId = i.ChannelType
+                    INNER JOIN [PaymentPool].[Uploader] u ON u.Id = c.UploaderId
+                    INNER JOIN [PaymentPool].[Bank] b ON b.Id = u.BankId AND b.CentralBankCode = i.BankCode
+                    CROSS APPLY (SELECT CASE WHEN ISJSON(c.InsertLogInfo)=1 THEN c.InsertLogInfo ELSE N'{}' END AS LogInfo) j
+                    WHERE JSON_VALUE(j.LogInfo,'$.PayDate') = i.PayDate
+                      AND JSON_VALUE(j.LogInfo,'$.BranchCode') = i.BranchCode
+                      AND JSON_VALUE(j.LogInfo,'$.ReferenceCode') = i.ReferenceCode;
+                    """, new { payload, since }, transaction, cancellationToken: cancellationToken));
+                found.UnionWith(recent);
+                */
             }
             return found;
         }
@@ -165,6 +207,8 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                     WHERE Id=@Id AND UserId=@UserId AND Version=@expectedVersion AND Status=2 AND IsDeleted=0",
                     new { import.Id, import.UserId, expectedVersion }, transaction, cancellationToken: cancellationToken));
                 if (claimed != 1) throw new BaseException("فایل ثبت شده یا وضعیت آن تغییر کرده است.");
+                if ((await FindCommittedPayments(connection, transaction, payments, cancellationToken)).Count != 0)
+                    throw new BaseException("حداقل یکی از پرداخت‌ها قبلاً ثبت شده است. تطبیق وصولی‌ها را دوباره اجرا کنید.");
                 var uploaderId = await connection.QuerySingleAsync<int>(new CommandDefinition(@"
                     INSERT INTO [PaymentPool].[Uploader]
                         (UserId, Username, BankId, InsertDateTime, InsertRecordCount, Amount)
@@ -179,8 +223,6 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                         LineNumber int NOT NULL,
                         BillId nvarchar(13) COLLATE DATABASE_DEFAULT NOT NULL,
                         PaymentId nvarchar(13) COLLATE DATABASE_DEFAULT NOT NULL,
-                        InvoiceId bigint NOT NULL,
-                        InvoiceInstallmentId bigint NOT NULL,
                         Amount bigint NOT NULL,
                         ChannelType smallint NOT NULL,
                         InsertLogInfo nvarchar(max) NOT NULL
@@ -191,16 +233,13 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 batch.Columns.Add("LineNumber", typeof(int));
                 batch.Columns.Add("BillId", typeof(string));
                 batch.Columns.Add("PaymentId", typeof(string));
-                batch.Columns.Add("InvoiceId", typeof(long));
-                batch.Columns.Add("InvoiceInstallmentId", typeof(long));
                 batch.Columns.Add("Amount", typeof(long));
                 batch.Columns.Add("ChannelType", typeof(short));
                 batch.Columns.Add("InsertLogInfo", typeof(string));
                 foreach (var row in payments)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    batch.Rows.Add(row.Hash, row.LineNumber, row.BillId, row.PaymentId, row.InvoiceId!.Value,
-                        row.InvoiceInstallmentId!.Value, row.Amount, row.ChannelType,
+                    batch.Rows.Add(row.Hash, row.LineNumber, row.BillId, row.PaymentId, row.Amount, row.ChannelType,
                         JsonSerializer.Serialize(new { import.Id, import.UserId, row.LineNumber, row.PayDate, row.ReferenceCode, row.BranchCode }));
                 }
 
@@ -213,23 +252,13 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 }
 
                 await connection.ExecuteAsync(new CommandDefinition(@"
-                    IF EXISTS (
-                        SELECT 1
-                        FROM #BankReceiptPayments p
-                        INNER JOIN [PaymentPool].[Credit] c WITH (UPDLOCK, HOLDLOCK)
-                            ON c.BillId IN (p.BillId, RIGHT(REPLICATE('0', 13) + p.BillId, 13))
-                            AND c.PaymentId IN (p.PaymentId, RIGHT(REPLICATE('0', 13) + p.PaymentId, 13))
-                        WHERE c.ValidTo IS NULL
-                    )
-                        THROW 51020, N'پرداخت تکراری شناسایی شد.', 1;
-
                     INSERT INTO [PaymentPool].[BankReceiptPaymentKey] (Hash, ImportId, LineNumber)
                     SELECT Hash, @ImportId, LineNumber FROM #BankReceiptPayments;
 
                     INSERT INTO [PaymentPool].[Credit]
                         (BillId, PaymentId, InvoiceId, InvoiceInstallmentId, Amount, UploaderId,
                          CreditorTypeId, PaymentMethodId, ValidFrom, InsertLogInfo, Hash)
-                    SELECT BillId, PaymentId, InvoiceId, InvoiceInstallmentId, Amount, @uploaderId,
+                    SELECT BillId, PaymentId, NULL, NULL, Amount, @uploaderId,
                            1, ChannelType, @now, InsertLogInfo, Hash
                     FROM #BankReceiptPayments;",
                     new { ImportId = import.Id, uploaderId, now = DateTime.UtcNow },
@@ -243,7 +272,7 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 transaction.Commit();
                 return uploaderId;
             }
-            catch (SqlException ex) when (ex.Number is 2601 or 2627 or 51020)
+            catch (SqlException ex) when (ex.Number is 2601 or 2627)
             {
                 transaction.Rollback();
                 throw new BaseException("حداقل یکی از پرداخت‌ها قبلاً ثبت شده است. مغایرت‌گیری را دوباره اجرا کنید.");

@@ -119,6 +119,14 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
             {
                 throw new InvalidCustomerCommandException("پس از صدور قبض، تغییر یا حذف تاریخ نصب آب مجاز نیست.");
             }
+            catch (SqlException exception) when (exception.Number == 51032)
+            {
+                throw new InvalidCustomerCommandException("تاریخ واگذاری آب نباید بعد از تاریخ نصب آب باشد.");
+            }
+            catch (SqlException exception) when (exception.Number == 51033)
+            {
+                throw new InvalidCustomerCommandException("تاریخ واگذاری فاضلاب نباید بعد از تاریخ نصب فاضلاب باشد.");
+            }
             if (recordCount <= 0)
             {
                 throw new InvalidCustomerCommandException(ClaimLiteral.ExceptionLiterals.InvalidUpdateMoshtrakin);
@@ -426,13 +434,15 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
         private string GetUpdateMeterInstallationDateCommand(string dbName)
         {
             return @$"DECLARE @changeWater bit = 0;
+                     DECLARE @waterPhysical varchar(10), @waterRegistration varchar(10),
+                             @waterRequest varchar(10), @sewagePhysical varchar(10), @sewageRequest varchar(10);
+                     SELECT @waterPhysical = inst_ab, @waterRegistration = G_inst_ab,
+                            @waterRequest = ask_ab, @sewagePhysical = inst_fas, @sewageRequest = ask_fas
+                     FROM [{dbName}].dbo.members WITH (UPDLOCK, HOLDLOCK)
+                     WHERE id=@id AND TRIM(bill_id)=@billId AND town=@zoneId AND radif=@customerNumber;
+
                      IF @MeterInstallationDateJalali IS NOT NULL
                      BEGIN
-                         DECLARE @waterPhysical varchar(10), @waterRegistration varchar(10);
-                         SELECT @waterPhysical = inst_ab, @waterRegistration = G_inst_ab
-                         FROM [{dbName}].dbo.members WITH (UPDLOCK, HOLDLOCK)
-                         WHERE id=@id AND TRIM(bill_id)=@billId AND town=@zoneId AND radif=@customerNumber;
-
                          IF EXISTS (SELECT 1 FROM [{dbName}].dbo.bed_bes WITH (HOLDLOCK)
                                     WHERE town=@zoneId AND radif=@customerNumber AND ghabs IN ('1', '2')
                                       AND cod_vas NOT IN (4,7,8))
@@ -448,12 +458,31 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                              SET @changeWater = 1;
                      END;
 
+                     DECLARE @effectiveWaterInstallation varchar(10) = CASE WHEN @changeWater=1 THEN @MeterInstallationDateJalali ELSE @waterPhysical END,
+                             @effectiveSewageInstallation varchar(10) = COALESCE(@SiphonInstallationDateJalali, @sewagePhysical),
+                             @effectiveWaterRequest varchar(10) = COALESCE(@MeterRequestDateJalali, @waterRequest),
+                             @effectiveSewageRequest varchar(10) = COALESCE(@SiphonRequestDateJalali, @sewageRequest);
+
+                     IF (@MeterRequestDateJalali IS NOT NULL OR @MeterInstallationDateJalali IS NOT NULL)
+                        AND NULLIF(TRIM(@effectiveWaterInstallation), '') IS NOT NULL
+                        AND TRIM(@effectiveWaterInstallation) <> '1330/01/01'
+                        AND TRIM(@effectiveWaterRequest) > TRIM(@effectiveWaterInstallation)
+                         THROW 51032, 'Water request date is after installation date.', 1;
+
+                     IF (@SiphonRequestDateJalali IS NOT NULL OR @SiphonInstallationDateJalali IS NOT NULL)
+                        AND NULLIF(TRIM(@effectiveSewageInstallation), '') IS NOT NULL
+                        AND TRIM(@effectiveSewageInstallation) <> '1330/01/01'
+                        AND TRIM(@effectiveSewageRequest) > TRIM(@effectiveSewageInstallation)
+                         THROW 51033, 'Sewage request date is after installation date.', 1;
+
                      UPDATE [{dbName}].dbo.members
                      SET 
                         inst_ab=CASE WHEN @changeWater=1 THEN @MeterInstallationDateJalali ELSE inst_ab END,
                         G_inst_ab=CASE WHEN @changeWater=0 THEN G_inst_ab
                                        WHEN @MeterInstallationDateJalali='' THEN '' ELSE @ToDayDateJalali END,
                         inst_fas=COALESCE(@SiphonInstallationDateJalali, inst_fas),
+                        ask_ab=COALESCE(@MeterRequestDateJalali, ask_ab),
+                        ask_fas=COALESCE(@SiphonRequestDateJalali, ask_fas),
                         G_inst_fas=CASE WHEN @SiphonInstallationDateJalali IS NULL THEN G_inst_fas
                                         WHEN @SiphonInstallationDateJalali='' THEN '' ELSE @ToDayDateJalali END,
 	                    date_sabt=@ToDayDateJalali,	
