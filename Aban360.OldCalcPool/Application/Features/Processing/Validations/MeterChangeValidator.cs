@@ -18,6 +18,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Validations
                 .NotNull().WithMessage(ExceptionLiterals.NotNull);
 
             RuleFor(g => g.MeterNumber)
+                .GreaterThanOrEqualTo(0).WithMessage(ExceptionLiterals.InvalidNegativeMeterNumber)
                 .NotNull().WithMessage(ExceptionLiterals.NotNull);
 
             RuleFor(g => g.BodySerial)

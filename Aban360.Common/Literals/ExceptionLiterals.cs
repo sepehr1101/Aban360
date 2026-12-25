@@ -208,6 +208,7 @@
         //Reading
         public static string InvalidRecord(int i) => $" خط {i} ام از فایل آپلود شده دارای مقدار نامعتبر است. ";
         public static string InvalidReadingFile => "خطا در پیمایش فایل";
+        public static string InvalidNegativeMeterNumber => "رقم کنتور نمی‌تواند منفی باشد.";
         public static string InvalidZeroMeterNumber => "رقم کنتور با وضعیت ارسالی مطابقت ندارد.";
         public static string InvalidDataInReadingFile => "اطلاعاتی در فایل بارگذاری شده یافت نشد.";
         public static string InvalidDuplicateFileName(string date) => $"نام فایل تکراری است. این فایل در تاریخ {date} ارسال شده";

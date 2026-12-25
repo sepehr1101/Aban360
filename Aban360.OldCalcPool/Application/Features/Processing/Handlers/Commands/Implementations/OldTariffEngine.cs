@@ -180,6 +180,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.
         }
         private async Task<AbBahaCalculationDetails> GetCalculationDetails(MeterInfoOutputDto meterInfo, CustomerInfoOutputDto customerInfo, IReadOnlyCollection<int>? tagIds = null)
         {
+            ValidateMeterNumbers(meterInfo.CurrentNumber, meterInfo.PreviousNumber);
             ConsumptionInfo consumptionInfo = _consumptionCalculator.GetConsumptionInfo(meterInfo, customerInfo);
             NerkhByConsumptionInputDto nerkhInput = CreateNerkhInput(meterInfo, customerInfo, consumptionInfo);
             ValidatePreviousDate(meterInfo.PreviousDateJalali);

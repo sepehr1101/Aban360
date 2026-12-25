@@ -378,6 +378,13 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
 
     public async Task OffloadAsync(IEnumerable<MeterReadingListOffLoadInputDto> inputDto, IAppUser appUser, CancellationToken cancellationToken)
     {
+        // Validate before writing any uploaded reading, without enabling unrelated offload rules.
+        MeterReadingListOffLoadInputDto? invalidReading = inputDto.FirstOrDefault(detail => detail.CounterNumber < 0);
+        if (invalidReading is not null)
+        {
+            throw new ReadingException($"{ExceptionLiterals.InvalidNegativeMeterNumber} {invalidReading.BillId}");
+        }
+
         //appUser Validate
         IEnumerable<TrackingGetDto> trackingsInfo = await OffloadTrackingValidate(inputDto, appUser);
         //await OffloadDetailValidate(inputDto);

@@ -695,6 +695,9 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
 
         private void FreeGenerateBillCounterStateValidation(FreeGenerateBillInputDto inputDto)
         {
+            if (inputDto.CurrentMeterNumber < 0 || inputDto.PreviousMeterNumber < 0)
+                throw new TariffCalcException(ExceptionLiterals.InvalidNegativeMeterNumber);
+
             if ((inputDto.CounterStateCode is null || !FreeGenerateBillIsChangedOrReverse(inputDto.CounterStateCode)) && !FreeGenerateBillIsAllowedZeroMeterNumber(inputDto.CounterStateCode) && (inputDto.CurrentMeterNumber < inputDto.PreviousMeterNumber))
             {
                 throw new TariffCalcException(ExceptionLiterals.CurrentNumberLessThanPreviousNumber);
@@ -1256,6 +1259,9 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
 
         private void GenerateBillCounterStateValidation(int? counterStateCode, int currentNumber, int? previousNumber)
         {
+            if (currentNumber < 0 || previousNumber < 0)
+                throw new TariffCalcException(ExceptionLiterals.InvalidNegativeMeterNumber);
+
             if ((counterStateCode is null || !GenerateBillIsChangedOrReverse(counterStateCode)) && (previousNumber.HasValue) && !GenerateBillIsAllowedZeroMeterNumber(counterStateCode) && (currentNumber < previousNumber))
             {
                 throw new TariffCalcException(ExceptionLiterals.CurrentNumberLessThanPreviousNumber);
@@ -1429,6 +1435,9 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 returnMessage = "انشعاب جمع‌آوری شده است.";
                 return new NowGenerateBillOutputDto(returnMessage, (int)NowGenerateBillErrorCodeEnum.InvalidDeletionState);
             }
+
+            if (inputDto.CurrentMeterNumber < 0 || customerInfo.LastMeterNumber < 0)
+                return new NowGenerateBillOutputDto(ExceptionLiterals.InvalidNegativeMeterNumber, (int)NowGenerateBillErrorCodeEnum.BadRequest);
 
             if (customerInfo.LastMeterNumber > inputDto.CurrentMeterNumber)
             {

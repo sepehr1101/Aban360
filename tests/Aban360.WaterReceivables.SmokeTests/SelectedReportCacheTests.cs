@@ -27,6 +27,7 @@ public sealed class SelectedReportCacheTests
     [InlineData(typeof(IConsumptionAverageManagementSummaryByUsageHandler), typeof(IConsumptionAverageManagementSummaryByUsageQueryService), "Handle")]
     [InlineData(typeof(IConsumptionAverageManagementSummaryByUsageHandler), typeof(IConsumptionAverageManagementSummaryByUsageQueryService), "HandleSummary")]
     [InlineData(typeof(IReadingStatusStatementSummaryByUsageHandler), typeof(IReadingStatusStatementSummaryByUsageQueryService), "Handle")]
+    [InlineData(typeof(IReadingListDetailHandler), typeof(IReadingListDetailQueryService), "Handle")]
     public async Task CachedReportsValidateEveryRequestAndIsolateResults(Type handlerType, Type queryType, string methodName)
     {
         MethodInfo handle = handlerType.GetMethod(methodName)!;
@@ -52,14 +53,20 @@ public sealed class SelectedReportCacheTests
         }
 
         using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
-        async Task<object> Read(int zone)
+        async Task<object> Read(int zone, string fromDate = "1405/01/01", int[]? usageIds = null, string? fromReading = null, string? toReading = null, int[]? zones = null)
         {
             using IServiceScope scope = provider.CreateScope();
             object handler = scope.ServiceProvider.GetRequiredService(handlerType);
             object input = Activator.CreateInstance(inputType)!;
-            inputType.GetProperty("ZoneIds")!.SetValue(input, new[] { zone });
-            inputType.GetProperty("FromDateJalali")!.SetValue(input, "1405/01/01");
+            inputType.GetProperty("ZoneIds")!.SetValue(input, zones ?? new[] { zone });
+            inputType.GetProperty("FromDateJalali")!.SetValue(input, fromDate);
             inputType.GetProperty("ToDateJalali")!.SetValue(input, "1405/03/31");
+            if (input is ReadingListDetailInputDto readingList)
+            {
+                readingList.UsageIds = usageIds;
+                readingList.FromReadingNumber = fromReading;
+                readingList.ToReadingNumber = toReading;
+            }
             Task task = (Task)handle.Invoke(handler, [input, CancellationToken.None])!;
             await task;
             return task.GetType().GetProperty("Result")!.GetValue(task)!;
@@ -93,11 +100,25 @@ public sealed class SelectedReportCacheTests
         Assert.Equal(2, fake.Calls);
         gates[inputType].Allow = true;
 
+        if (inputType == typeof(ReadingListDetailInputDto))
+        {
+            await Read(101, usageIds: []);
+            Assert.Equal(2, fake.Calls);
+            await Read(101, usageIds: [1, 2], zones: [101, 102]);
+            await Read(101, usageIds: [2, 1, 1], zones: [102, 101, 101]);
+            Assert.Equal(3, fake.Calls);
+            await Read(101, usageIds: [2]);
+            await Read(101, fromDate: "1405/01/02");
+            await Read(101, fromReading: "100", toReading: "200");
+            await Read(101, fromReading: "101", toReading: "200");
+            Assert.Equal(7, fake.Calls);
+        }
+        int callsBeforeDisable = fake.Calls;
         configuration["ReportCache:Enabled"] = "false";
         configuration.Reload();
         await Read(101);
         await Read(101);
-        Assert.Equal(4, fake.Calls);
+        Assert.Equal(callsBeforeDisable + 2, fake.Calls);
     }
 
     private static object Header(object report) => report.GetType().GetProperty("ReportHeader")!.GetValue(report)!;

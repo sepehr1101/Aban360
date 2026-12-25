@@ -33,6 +33,7 @@ public sealed class SubscriptionCardexDescriptionTests
         Assert.Contains("IIF(TypeCode=3, N'اصلاحات مثبت' + N' ' + ISNULL(ModifyCauseTitle COLLATE DATABASE_DEFAULT,'')", query);
         Assert.Contains("(Case When TypeCode=8 Then v.Title COLLATE DATABASE_DEFAULT Else TypeId COLLATE DATABASE_DEFAULT End)", query);
         Assert.Contains("+ N' ' + ISNULL(ReturnCauseTitle COLLATE DATABASE_DEFAULT,'')) as [Description]", query);
+        Assert.Contains("ISNULL(HouseholdCount, 0) HouseholderNumber", query);
         Assert.Contains("IIF(SumItems<0, 0, SumItems) DebtAmount", query);
         Assert.Contains("IIF(SumItems<0, SumItems*-1, 0) CreditAmount", query);
         Assert.Contains("N'پرداخت' [Description]", query);

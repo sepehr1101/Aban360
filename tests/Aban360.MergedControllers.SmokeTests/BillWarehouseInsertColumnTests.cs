@@ -79,6 +79,8 @@ public sealed class BillWarehouseInsertColumnTests
         Assert.Equal("b.town ZoneId", mapping["ZoneId"]);
         Assert.Equal("b.radif CustomerNumber", mapping["CustomerNumber"]);
         Assert.Equal("b.noe_va", mapping["BranchTypeId"]);
+        if (operation != "restore")
+            Assert.Equal("ISNULL(b.ted_khane, 0) HouseholdCount", mapping["HouseholdCount"]);
         if (operation == "return")
         {
             Assert.Equal("CASE WHEN cause.IsPositiveModification = 1 THEN NULL ELSE rc.Id END", mapping["ReturnCauseId"]);
@@ -147,7 +149,7 @@ public sealed class BillWarehouseInsertColumnTests
                 @"(insert into \[[^\]]+\]\.dbo\.Bills)\s*\([^)]+\)(\s*select)", "$1$2",
                 RegexOptions.IgnoreCase);
             Assert.NotEqual(command, legacy);
-            Assert.Equal(1, await db.ExecuteAsync(legacy, new DynamicParameters(parameters)));
+            Assert.Equal(1, await db.ExecuteAsync(legacy, CreateReplayParameters(parameters)));
 
             // New column exists only inside the disposable test database, never in production.
             if (operation == "restore")
@@ -155,7 +157,7 @@ public sealed class BillWarehouseInsertColumnTests
             if (!IsReturn(operation))
                 await db.ExecuteAsync("ALTER TABLE dbo.Bills ADD ModifyCauseId int NULL, ModifyCauseTitle nvarchar(255) NULL");
             await db.ExecuteAsync("ALTER TABLE dbo.Bills ADD FutureOptionalColumn int NULL");
-            Assert.Equal(1, await db.ExecuteAsync(command, new DynamicParameters(parameters)));
+            Assert.Equal(1, await db.ExecuteAsync(command, CreateReplayParameters(parameters)));
 
             string projection = string.Join(", ", columns.Select(column => $"[{column}]"));
             if (!IsReturn(operation))
@@ -166,6 +168,8 @@ public sealed class BillWarehouseInsertColumnTests
             Assert.Equal(2, result.Rows.Count);
             Assert.Equal(result.Rows[0].ItemArray, result.Rows[1].ItemArray);
             Assert.Equal(42m, Convert.ToDecimal(result.Rows[1]["CustomerNumber"]));
+            if (operation != "restore")
+                Assert.Equal(IsReturn(operation) ? 7 : 3, Convert.ToInt32(result.Rows[1]["HouseholdCount"]));
             Assert.Equal(IsReturn(operation) && !positive ? -123450L : 123450L, Convert.ToInt64(result.Rows[1]["SumItems"]));
             Assert.Equal(positive ? 3 : IsReturn(operation) ? 5 : 1, Convert.ToInt32(result.Rows[1]["TypeCode"]));
             Assert.Equal(IsReturn(operation) && !positive ? 7 : (object)DBNull.Value, result.Rows[1]["ReturnCauseId"]);
@@ -182,6 +186,46 @@ public sealed class BillWarehouseInsertColumnTests
             db.ChangeDatabase("master");
             await db.ExecuteAsync($"DROP DATABASE IF EXISTS [{database}]");
         }
+    }
+
+    [Theory]
+    [InlineData("return")]
+    [InlineData("manual-return")]
+    [InlineData("positive")]
+    [InlineData("legacy-positive")]
+    public async Task RecordedReturnParametersCanBeReplayedWithoutChangingNullValues(string operation)
+    {
+        (string sql, Dictionary<string, object> parameters, _) = await CaptureAsync(operation);
+        SqlRecording recording = new();
+        using RecordingConnection connection = recording.Connection;
+        connection.Open();
+        using IDbTransaction transaction = connection.BeginTransaction();
+        await connection.ExecuteAsync(sql, CreateReplayParameters(parameters), transaction);
+        (string _, Dictionary<string, object> replayParameters, bool _) = Assert.Single(recording.Commands);
+        Assert.Equal(parameters.Count, replayParameters.Count);
+        foreach (KeyValuePair<string, object> parameter in parameters)
+            Assert.Equal(parameter.Value, replayParameters[parameter.Key]);
+    }
+
+    private static DynamicParameters CreateReplayParameters(Dictionary<string, object> parameters)
+    {
+        DynamicParameters replay = new();
+        foreach (KeyValuePair<string, object> parameter in parameters)
+        {
+            // Recorded DbParameters contain DBNull.Value, not the original typed nullable values.
+            // Dapper needs the SQL type when replaying them as null.
+            DbType? dbType = parameter.Key switch
+            {
+                "IsPositiveModification" => DbType.Boolean,
+                "ModifyCauseId" => DbType.Int32,
+                "ModifyCauseTitle" => DbType.String,
+                _ => null
+            };
+            if (parameter.Value is DBNull && dbType is null)
+                throw new InvalidOperationException($"Missing SQL type for null recorded parameter: {parameter.Key}");
+            replay.Add(parameter.Key, parameter.Value is DBNull ? null : parameter.Value, dbType);
+        }
+        return replay;
     }
 
     private static string GetSqlType(Type type) =>
@@ -303,7 +347,7 @@ public sealed class BillWarehouseInsertColumnTests
                 '123456' eshtrak, 10 pri_no, 19 today_no, '1405/09/01' pri_date,
                 '1405/09/10' today_date, '1405/09/11' date_bed, 1 cod_enshab, 2 group1,
                 1 noe_va, 3 enshab, 4 fix_mas, 5 tedad_mas, 6 tedad_tej, 7 tedad_vahd,
-                8 Khali_s, 9 masraf, 10 modat, 27 rate, '1405/09/20' mohlat, 150000 jam,
+                3 ted_khane, 8 Khali_s, 9 masraf, 10 modat, 27 rate, '1405/09/20' mohlat, 150000 jam,
                 123450 baha, 101 ab_baha, 102 fas_baha, 103 abon_ab, 104 abon_fas,
                 105 shahrdari, 106 ab_10, 107 ab_20, 108 jarime, 109 zabresani, 110 zarib_d,
                 111 zaribfasl, 112 ztadil, 113 TAB_ABN_A, 114 TAB_ABN_F, 115 TABS_FA,
@@ -311,6 +355,7 @@ public sealed class BillWarehouseInsertColumnTests
                 '100001' sh_pard1, 1 cod_vas, '2' ghabs, 200 barge, 6 type, 7 elat
             INTO dbo.bed_bes;
             SELECT * INTO dbo.REPAIR FROM dbo.bed_bes;
+            UPDATE dbo.REPAIR SET ted_khane = 7;
             SELECT 131302 town, 42 radif, '1234567890123' bill_id, 1 sif_1, 2 sif_2,
                 3 sif_3, 4 sif_4, 5 sif_5, 6 sif_6, 7 sif_7, 8 sif_8, 4 fix_mas,
                 8 Khali_s, '100' VillageId, 'Village' VillageName INTO dbo.members;

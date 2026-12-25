@@ -101,6 +101,8 @@
       <RecordingNamespace Condition="'%(ReturnTransactionSource.FixtureNamespace)' != ''">%(ReturnTransactionSource.FixtureNamespace)</RecordingNamespace>
       <ReturnTransactionBody>$([System.IO.File]::ReadAllText('%(ReturnTransactionSource.FullPath)'))</ReturnTransactionBody>
       <ReturnTransactionBody>$(ReturnTransactionBody.Replace('namespace %(ReturnTransactionSource.SourceNamespace)', 'namespace $(RecordingNamespace)').Replace(': AbstractBaseConnection,', ': global::WorkflowRecordingConnectionBase,'))</ReturnTransactionBody>
+      <!-- This fixture compiles only the original registration partial, not its separately tested Legacy1522 implementation. -->
+      <ReturnTransactionBody Condition="'%(ReturnTransactionSource.FixtureNamespace)' == 'ClaimRegistrationFixture'">$(ReturnTransactionBody.Replace(', ILegacy1522RegistrationService', '').Replace('Legacy1522Policy.', 'global::Aban360.ClaimPool.Application.Features.Request.Services.Legacy1522Policy.').Replace('AssessmentSchedulingPolicy.', 'global::Aban360.ClaimPool.Application.Features.Request.Services.AssessmentSchedulingPolicy.'))</ReturnTransactionBody>
     </PropertyGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)%(ReturnTransactionSource.Filename).fixture.cs" Lines="$([MSBuild]::Escape($(ReturnTransactionBody)))" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
     <ItemGroup>

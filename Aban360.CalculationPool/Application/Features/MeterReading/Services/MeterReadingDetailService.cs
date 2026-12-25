@@ -368,7 +368,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
         {
             await MeterReadingDetailUpdateInputValidate(input, cancellationToken);
             await MeterReadingDetailUpdateRemovedValidate(previousMeterDetailDto);
-            MeterReadingDetailUpdateCounterStateValidate(input);
+            MeterReadingDetailUpdateCounterStateValidate(input, previousMeterDetailDto);
             MeterReadingDetailUpdateDataValidate(previousMeterDetailDto);
         }
 
@@ -401,8 +401,27 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Services
             }
         }
 
-        private void MeterReadingDetailUpdateCounterStateValidate(MeterReadingDetailUpdateDto input)
+        private void MeterReadingDetailUpdateCounterStateValidate(MeterReadingDetailUpdateDto input, MeterReadingDetailDataOutputDto previousMeterDetailDto)
         {
+            int counterStateCode = input.CurrentCounterStateCode ?? previousMeterDetailDto.CurrentCounterStateCode;
+            int currentNumber = input.CurrentNumber ?? previousMeterDetailDto.CurrentNumber;
+            int previousNumber = previousMeterDetailDto.PreviousNumber;
+
+            if (currentNumber < 0 || previousNumber < 0)
+            {
+                throw new ReadingException(ExceptionLiterals.InvalidNegativeMeterNumber);
+            }
+
+            if (counterStateCode == (int)CounterStateCodeEnum.WithoutConsumption && currentNumber != previousNumber)
+            {
+                throw new ReadingException(ExceptionLiterals.InvalidNotEqualMeterNumberInWithoutConsumption);
+            }
+
+            if (counterStateCode == (int)CounterStateCodeEnum.Common && currentNumber < previousNumber)
+            {
+                throw new ReadingException(ExceptionLiterals.CurrentNumberLessThanPreviousNumber);
+            }
+
             if (input.CurrentCounterStateCode == _MeterReadingDetailUpdatemalfunctionMeterStateId && input.MonthlyAverage is null)
             {
                 throw new ReadingException(ExceptionLiterals.InvalidMonthlyAverageWithMalfunctionState);

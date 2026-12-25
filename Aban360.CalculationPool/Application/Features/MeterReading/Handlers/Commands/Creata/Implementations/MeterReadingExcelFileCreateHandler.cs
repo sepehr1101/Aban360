@@ -89,7 +89,7 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Handlers.Com
                         int zoneId = Convert.ToInt32(row.ElementAt(4).Value);
 
 
-                        if ((currentNumber is null || currentNumber == 0) && !_validZeroCounterStateCode.Contains(counterStateCode))
+                        if (previousNumber >= 0 && (currentNumber is null || currentNumber == 0) && !_validZeroCounterStateCode.Contains(counterStateCode))
                         {
                             errorMessage = string.Join(" - ", errorMessage, ExceptionLiterals.InvalidZeroMeterNumber);
                             throw new ReadingException(errorMessage);

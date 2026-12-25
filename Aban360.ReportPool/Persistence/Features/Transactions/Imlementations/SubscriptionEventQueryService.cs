@@ -151,7 +151,7 @@ namespace Aban360.ReportPool.Persistence.Features.Transactions.Imlementations
 	             DomesticCount DomesticUnit,
 	             OtherCount OtherUnit,
 	             EmptyCount EmptyUnit,
-	             0 HouseholderNumber,
+	             ISNULL(HouseholdCount, 0) HouseholderNumber,
 	             ContractCapacity ContractualCapacity,
 	             UsageId UsageSellId,
 	             UsageId2 UsageConsumptionId,

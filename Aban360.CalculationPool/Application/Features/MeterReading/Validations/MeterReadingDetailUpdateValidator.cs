@@ -16,9 +16,8 @@ namespace Aban360.CalculationPool.Application.Features.MeterReading.Validations
             //RuleFor(m => m.CurrentCounterStateCode)
             //   .NotNull().WithMessage(ExceptionLiterals.NotNull) ;
 
-            //RuleFor(m=>m.CurrentNumber)
-            //   .NotNull().WithMessage(ExceptionLiterals.NotNull)
-            //   .NotEmpty().WithMessage(ExceptionLiterals.NotNull);
+            RuleFor(m => m.CurrentNumber)
+                .GreaterThanOrEqualTo(0).WithMessage(ExceptionLiterals.InvalidNegativeMeterNumber);
 
             //RuleFor(m=>m.CurrentDateJalali)
             //   .NotNull().WithMessage(ExceptionLiterals.NotNull)
