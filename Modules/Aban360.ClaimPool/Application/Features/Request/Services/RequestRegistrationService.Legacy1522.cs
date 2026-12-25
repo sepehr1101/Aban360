@@ -1,5 +1,4 @@
 using System.Data;
-using System.Runtime.ExceptionServices;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementations;
@@ -45,30 +44,14 @@ internal sealed partial class RequestRegistrationService
             return LegacyResult(key == 2 ? 404 : 400, key == 2 ? billId : "شناسه قبض صحیح نمیباشد");
 
         string dbName = GetDbName(member.ZoneId);
-        int assessmentCode = 0;
-        string assessmentDate = string.Empty;
-        ExceptionDispatchInfo? assessmentError = null;
-        // Do not turn an otherwise valid duplicate or already-installed response into a scheduler error.
-        try
-        {
-            if (key == 2 && Legacy1522Policy.SaleServices(input.ServiceId) is not null)
-                (assessmentCode, assessmentDate) = await CreateNewBranchGetAssessmentDateTime(member);
-            else if (key == 3 && Legacy1522Policy.AfterSaleServices(input.ServiceId) is not null
-                && !(input.ServiceId == 1 && Legacy1522Policy.HasSewage(member.SiphonInstallationDateJalali)))
-                (assessmentCode, assessmentDate) = await CreateAfterSaleGetAssessmentDateTime(member);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            assessmentError = ExceptionDispatchInfo.Capture(exception);
-        }
         await using SqlTransaction transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         // RequestRegistrationService acquires T0 before writing regional requests. Keep that lock order here too,
         // rather than holding a moshtrak range lock while waiting for the global sequence held by another writer.
         // Merely lock the sequence; rejected calls must not consume a tracking number.
-        await connection.QuerySingleAsync<int>("SELECT C1 FROM AbAndFazelab.dbo.T0 WITH (XLOCK, HOLDLOCK) WHERE C0 = 1", transaction: transaction);
+        await LockTrackingSequenceAsync(connection, transaction);
         Legacy1522Result result = key == 4
             ? await RegisterLegacyWaterAsync(connection, transaction, input, member, auditId)
-            : await RegisterLegacyConnectionAsync(connection, transaction, key, input, member, dbName, auditId, assessmentCode, assessmentDate, assessmentError);
+            : await RegisterLegacyConnectionAsync(connection, transaction, key, input, member, dbName, auditId);
         // The workflow and operation log must succeed together. Never return an error after a committed
         // request merely because the log could not be written. Rejected calls already have their Key2/3/4 audit row.
         if (result.StatusCode == 200 && result.RegisteredTrackNumber is int trackNumber)
@@ -145,8 +128,7 @@ internal sealed partial class RequestRegistrationService
         string.IsNullOrWhiteSpace(value) || value.Length > 15 ? fallback : value;
 
     private async Task<Legacy1522Result> RegisterLegacyConnectionAsync(SqlConnection connection, SqlTransaction transaction,
-        int key, Legacy1522Input input, MemberInfoGetDto member, string dbName, Guid auditId, int assessmentCode, string assessmentDate,
-        ExceptionDispatchInfo? assessmentError)
+        int key, Legacy1522Input input, MemberInfoGetDto member, string dbName, Guid auditId)
     {
         bool isSale = key == 2;
         string? mobile = isSale ? input.NotificationMobile : LegacyKey3Value(input.NotificationMobile, "00000000000");
@@ -182,7 +164,6 @@ internal sealed partial class RequestRegistrationService
             return new(406, member.SiphonInstallationDateJalali, [new(mobile ?? "", message, Guid.NewGuid())]);
         }
 
-        assessmentError?.Throw();
         if (!isSale && open is not null && open.TrackNumber is null)
             await CloseLegacyUntrackedRequestAsync(connection, transaction, open, member, dbName);
 
@@ -248,6 +229,7 @@ internal sealed partial class RequestRegistrationService
             await LinkLegacyCallAsync(connection, transaction, 2, auditId, trackNumber);
 
         List<Legacy1522Sms> notifications = [];
+        (int assessmentCode, string assessmentDate) = await FindAssessmentTimeAsync(connection, transaction, member);
         if (!string.IsNullOrWhiteSpace(assessmentDate))
         {
             TrackingInsertDuplicateDto next = new(trackNumber, 10, description, Legacy1522Policy.UserCode, Legacy1522Policy.Origin, true, false, 1);

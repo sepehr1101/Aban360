@@ -153,6 +153,14 @@ public sealed class ExistingScenariosTests
             ["DebuggerStepThroughAttribute::"], [],
             ["input:input:CollectBillsDateRangeInputDto{fromDateJalali:String:NotNull:;toDateJalali:String:NotNull:}", "input:logger:ILogger<CollectBillsController>"])).ToArray();
         expected = expected.Select(ProjectReviewedDtoChanges).ToArray();
+        Contract trackingFlow = expected.Single(contract => contract.Project == "Api" && contract.Route == "v1/tracking/display-flow");
+        expected = expected.Append(trackingFlow with
+        {
+            Verbs = ["GET"],
+            Parameters = trackingFlow.Parameters.Select(parameter => parameter.EndsWith(":Body", StringComparison.Ordinal)
+                ? parameter[..^5] + ":Query"
+                : parameter).ToArray(),
+        }).ToArray();
         expected = expected.Select(contract => (contract.Project, contract.Route) switch
         {
             ("Api", "v1/subscription/sti-lastdb") => contract with

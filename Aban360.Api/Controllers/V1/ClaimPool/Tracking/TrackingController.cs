@@ -229,5 +229,15 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Tracking
             ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto> result = await _trackingFlowHandler.Handle(input.Id, CurrentUser, cancellationToken);
             return Ok(result);
         }
+
+        [HttpGet]
+        [Route("display-flow")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto>>), StatusCodes.Status200OK)]
+        [ActionName("DisplayFlow")]
+        public async Task<IActionResult> GetDisplayFlow([FromQuery] SearchByIdInput input, CancellationToken cancellationToken)
+        {
+            ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto> result = await _trackingFlowHandler.Handle(input.Id, CurrentUser, cancellationToken, persistBillIdRepair: false);
+            return Ok(result);
+        }
     }
 }

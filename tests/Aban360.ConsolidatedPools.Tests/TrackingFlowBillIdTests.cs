@@ -36,8 +36,9 @@ public sealed class TrackingFlowBillIdTests
             new("Tracking", header, []);
         Type handlerType = typeof(ITrackingFlowGetHandler).Assembly.GetType(
             "Aban360.ClaimPool.Application.Features.Tracking.Handler.Queries.Implementations.TrackingFlowGetHandler", true)!;
+        TrackingQueries queries = new(report, repaired);
         ITrackingFlowGetHandler handler = (ITrackingFlowGetHandler)Activator.CreateInstance(
-            handlerType, new TrackingQueries(report, repaired), new AllowedZone())!;
+            handlerType, queries, new AllowedZone())!;
 
         ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto> result =
             await handler.Handle(123, new AppUserManual(), CancellationToken.None);
@@ -45,6 +46,25 @@ public sealed class TrackingFlowBillIdTests
         Assert.Same(report, result);
         Assert.Equal(repaired ?? original, result.ReportHeader.BillId);
         Assert.Equal(expected, result.ReportHeader.HasBillId);
+        Assert.True(queries.PersistBillId);
+    }
+
+    [Fact]
+    public async Task ReadOnlyFlowReturnsResolvedBillIdWithoutRequestingPersistence()
+    {
+        TrackingDisplayFlowHeaderOutputDto header = new() { ZoneId = 1 };
+        ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto> report = new("Tracking", header, []);
+        TrackingQueries queries = new(report, "1234567890123");
+        Type handlerType = typeof(ITrackingFlowGetHandler).Assembly.GetType(
+            "Aban360.ClaimPool.Application.Features.Tracking.Handler.Queries.Implementations.TrackingFlowGetHandler", true)!;
+        ITrackingFlowGetHandler handler = (ITrackingFlowGetHandler)Activator.CreateInstance(handlerType, queries, new AllowedZone())!;
+
+        ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto> result =
+            await handler.Handle(123, new AppUserManual(), CancellationToken.None, persistBillIdRepair: false);
+
+        Assert.Equal("1234567890123", result.ReportHeader.BillId);
+        Assert.True(result.ReportHeader.HasBillId);
+        Assert.False(queries.PersistBillId);
     }
 
     private sealed class TrackingQueries(
@@ -54,7 +74,13 @@ public sealed class TrackingFlowBillIdTests
         public Task<ReportOutput<TrackingDisplayFlowHeaderOutputDto, TrackingDisplayFlowDateOutputDto>> Get(int trackNumber) =>
             Task.FromResult(report);
 
-        public Task<string?> RepairBillId(int trackNumber) => Task.FromResult(repaired);
+        public bool? PersistBillId { get; private set; }
+
+        public Task<string?> RepairBillId(int trackNumber, bool persist = true)
+        {
+            PersistBillId = persist;
+            return Task.FromResult(repaired);
+        }
     }
 
     private sealed class AllowedZone : ICommonZoneService

@@ -1,5 +1,11 @@
 using System.Net;
 using System.Reflection;
+using Aban360.ClaimPool.Domain.Features.Land.Entities;
+using Aban360.ClaimPool.Persistence.Features.Land.Queries.Contracts;
+using Aban360.UserPool.Domain.Features.Auth.Dto.Commands;
+using Aban360.UserPool.Domain.Features.Auth.Entities;
+using Aban360.UserPool.Persistence.Features.Auth.Queries.Contracts;
+using DNTPersianUtils.Core;
 using Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create.Implementations;
 using Aban360.ClaimPool.Application.Features.Request.Services;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
@@ -119,15 +125,34 @@ public sealed class Legacy1522SqlIntegrationTests
         Assert.Equal(1, await Count(db, "[110001].dbo.moshtrak WHERE par_no='OLD-2' AND sabt=0"));
         Assert.Equal(1, await Count(db, "[110001].dbo.kart WHERE par_no='OLD-2' AND amount=333"));
         Assert.Equal(0, await Count(db, "[110001].dbo.T69 WHERE par_no='OLD-2'"));
+        // Actual Examination and second tracking inserts for simultaneous, distinct requests.
+        await db.ExecuteAsync("ALTER TABLE CustomerWarehouse.dbo.OpLog DROP CONSTRAINT CK_ForceOpLogFailure");
+        string[] workDays = Enumerable.Range(1, 10).Select(offset => DateTime.Today.AddDays(offset))
+            .Where(day => day.DayOfWeek != DayOfWeek.Friday).Take(4).Select(day => day.ToShortPersianDateString()).ToArray();
+        await db.ExecuteAsync("""
+            INSERT INTO AbAndFazelab.dbo.ExaminationSchedule
+                (ExaminerId,ExaminerCode,ExaminerName,ZoneId,ZoneTitle,IsRoosta,FromEshterak,ToEshterak,IsActive,Day0,Day1,Day2,Day3,Day4,Day5,Day6,Day7,InsertDateTime)
+            VALUES (NEWID(),42,'Examiner',110001,'Zone',0,'100000','200000',1,1,1,1,1,1,1,1,0,GETDATE()),
+                   (NEWID(),1,'Out of range',110001,'Zone',0,'200001','300000',1,1,1,1,1,1,1,1,0,GETDATE());
+            """);
+        Legacy1522Result[] scheduled = await Task.WhenAll(
+            Task.Run(() => Register(connectionString, 2, Input(Bill, 1, "4444444444"), workDays)),
+            Task.Run(() => Register(connectionString, 3, Input(ThirdBill, 2), workDays)));
+        Assert.All(scheduled, result => { Assert.Equal(200, result.StatusCode); Assert.Equal(2, result.Messages.Count); Assert.NotNull(result.RegistrationSms); });
+        Assert.Equal(workDays.Skip(2).ToArray(), (await db.QueryAsync<string>("SELECT DayJalali FROM AbAndFazelab.dbo.Examination WHERE ExaminerCode=42 ORDER BY DayJalali")).ToArray());
+        Assert.Equal(2, await Count(db, "AbAndFazelab.dbo.Tracking WHERE Status=10"));
+        Assert.Equal(2, await Count(db, "AbAndFazelab.dbo.Examination"));
+        Assert.Equal(logs + 2, await Count(db, "CustomerWarehouse.dbo.OpLog"));
+
     }
 
     private static Legacy1522Input Input(string bill, int service, string national = "1111111111") => new()
     { BillId = bill, NeighbourBillId = bill, ServiceId = service, NationalId = national, CId = "09120000000", NotificationMobile = "09120000000", Voice = "fixture.wav", CounterNumber = 123, Empty = 2 };
 
-    private static async Task<Legacy1522Result> Register(string connectionString, int key, Legacy1522Input input)
+    private static async Task<Legacy1522Result> Register(string connectionString, int key, Legacy1522Input input, string[]? workDays = null)
     {
-        // SQL writes and service mapping are production code. Member enrichment and the schedule are controlled
-        // fixtures: these tests exercise only the no-appointment branch, and never reach SMS or remote systems.
+        // SQL writes, subscription schedule lookup and service mapping are production code.
+        // Member enrichment, holiday/leave lists and examiner contacts are controlled fixtures; no SMS is sent.
         IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         { ["ConnectionStrings:ReportConnection"] = connectionString, ["ConnectionStrings:DefaultConnection"] = connectionString }).Build();
         DefaultHttpContext http = new();
@@ -147,13 +172,24 @@ public sealed class Legacy1522SqlIntegrationTests
                 BillId = $"{member.CustomerNumber}12311", FirstName = "Test", Surname = "Customer", FullName = "Test Customer", FatherName = "Test", Address = "Fixture address",
                 PhoneNumber = "12345678", MobileNumber = "09120000000", NationalCode = "9999999999", PostalCode = "", ReadingNumber = "123456", MainSiphon = "0", SiphonInstallationDateJalali = "" });
         });
-        IExaminationScheduleQueryService schedule = (IExaminationScheduleQueryService)FixtureProxy.For(typeof(IExaminationScheduleQueryService), (_, _) => Task.FromResult<IEnumerable<AssessmentScaduleGetDto>>([]));
+        IExaminationScheduleQueryService schedule = (IExaminationScheduleQueryService)Activator.CreateInstance(
+            assembly.GetType("Aban360.ClaimPool.Persistence.Features.Request.Commands.Implementations.ExaminationScheduleQueryService", true)!, configuration)!;
+        IOfficialHolidayQueryService holiday = (IOfficialHolidayQueryService)FixtureProxy.For(typeof(IOfficialHolidayQueryService), (_, _) =>
+            Task.FromResult<ICollection<OfficialHoliday>>(workDays is null ? [] : [new() { DateJalali = workDays[0] }]));
+        IExaminerOffQueryService off = (IExaminerOffQueryService)FixtureProxy.For(typeof(IExaminerOffQueryService), (_, _) =>
+            Task.FromResult<IEnumerable<AssessmentOffGetDto>>(workDays is null ? [] :
+                [new() { AssessmentCode = 42, OffDateJalali = workDays[1] }, new() { AssessmentCode = 42, OffDateJalali = workDays[2], IsCanceled = true }]));
+        IUserQueryService examiner = (IUserQueryService)FixtureProxy.For(typeof(IUserQueryService), (method, args) =>
+            method.Name == "Get" && (string)args[0]! == "42" ? Task.FromResult<User?>(new() { Username = "42", FullName = "Examiner", Mobile = "09121111111" }) : throw new InvalidOperationException(method.Name));
         ConstructorInfo constructor = Assert.Single(type.GetConstructors());
         object[] constructorArgs = constructor.GetParameters().Select(parameter => parameter.ParameterType == typeof(IConfiguration) ? (object)configuration
             : parameter.ParameterType == typeof(IHttpContextAccessor) ? accessor
             : parameter.ParameterType == typeof(IMoshtrakService) ? mapping
             : parameter.ParameterType == typeof(ICommonMemberQueryService) ? members
             : parameter.ParameterType == typeof(IExaminationScheduleQueryService) ? schedule
+            : parameter.ParameterType == typeof(IOfficialHolidayQueryService) ? holiday
+            : parameter.ParameterType == typeof(IExaminerOffQueryService) ? off
+            : parameter.ParameterType == typeof(IUserQueryService) ? examiner
             : FixtureProxy.For(parameter.ParameterType, (method, _) => throw new InvalidOperationException($"Unexpected fixture call: {method.Name}"))).ToArray();
         ILegacy1522RegistrationService service = (ILegacy1522RegistrationService)constructor.Invoke(constructorArgs);
         try { return await service.RegisterLegacy1522Async(key, input, default); }
@@ -199,8 +235,9 @@ public sealed class Legacy1522SqlIntegrationTests
             CREATE TABLE AbAndFazelab.dbo.Key2Requests(Id uniqueidentifier PRIMARY KEY,NeighbourBillId nvarchar(15),NationalId nvarchar(15),ServiceId2 int,CallerId nvarchar(15),NotificationMobile nvarchar(15),RegisterDateTime datetime,RegisterDateJalali nvarchar(10),VoiceAddress nvarchar(511),TrackNumber decimal(18,0) NULL);
             CREATE TABLE AbAndFazelab.dbo.Key3Requests(Id uniqueidentifier PRIMARY KEY,BillId nvarchar(15),ServiceId3 int,CallerId nvarchar(15),NotificationMobile nvarchar(15),RegisterDateTime datetime,RegisterDateJalali nvarchar(10));
             CREATE TABLE AbAndFazelab.dbo.Key4Requests(Id uniqueidentifier PRIMARY KEY,BillId nvarchar(15),ServiceId4 int,CallerId nvarchar(15),NotificationMobile nvarchar(15),RegisterDateTime datetime,RegisterDateJalali nvarchar(10),VoiceAddress nvarchar(511),CounterNumber int,TrackNumber decimal(18,0) NULL);
-            CREATE TABLE AbAndFazelab.dbo.Tracking(TrackID uniqueidentifier PRIMARY KEY,TrackNumber decimal(18,0),ZoneID nvarchar(6),DateAndTime datetime,DateTimeJalali nvarchar(63),BillID nvarchar(13),ServiceGroup_FK int,Status int,RequestOrigin int,IsConsiderd bit,InserrtedBy int,Description nvarchar(1000),Caller nvarchar(11),NotificationMobile nvarchar(11),NeighbourBillId nvarchar(13),AbBahaServiceId int,AbBahaServiceTitle nvarchar(255),C17 bit,C18 nvarchar(255),C19 bit);
-            CREATE TABLE AbAndFazelab.dbo.Examination(Id uniqueidentifier PRIMARY KEY,TrackNumber decimal(18,0),ExaminerMobile nvarchar(15),DayMiladi datetime);
+            CREATE TABLE AbAndFazelab.dbo.Tracking(TrackID uniqueidentifier PRIMARY KEY,TrackNumber decimal(18,0),ZoneID nvarchar(6),DateAndTime datetime,DateTimeJalali nvarchar(63),BillID nvarchar(13),ServiceGroup_FK int,Status int,RequestOrigin int,IsConsiderd bit,InserrtedBy int,Description nvarchar(1000),Caller nvarchar(11),NotificationMobile nvarchar(11),NeighbourBillId nvarchar(13),AbBahaServiceId int,AbBahaServiceTitle nvarchar(255),C17 bit,C18 nvarchar(255),C19 bit,C20 nvarchar(255),C21 nvarchar(255),C22 nvarchar(255),C23 nvarchar(255),C24 nvarchar(255));
+            CREATE TABLE AbAndFazelab.dbo.ExaminationSchedule(ExaminerId uniqueidentifier,ExaminerCode int,ExaminerName nvarchar(100),ZoneId int,ZoneTitle nvarchar(100),IsRoosta bit,FromEshterak nvarchar(20),ToEshterak nvarchar(20),IsActive bit,Day0 int,Day1 int,Day2 int,Day3 int,Day4 int,Day5 int,Day6 int,Day7 int,InsertDateTime datetime);
+            CREATE TABLE AbAndFazelab.dbo.Examination(Id uniqueidentifier PRIMARY KEY,TrackNumber decimal(18,0),BillId nvarchar(15),ExaminerCode int,ExaminerName nvarchar(100),ExaminerMobile nvarchar(15),DayJalali nvarchar(10),DayMiladi datetime,ZoneId int,ResultId int,SetResultDateTime datetime,ResultDescription nvarchar(max),TrackId uniqueidentifier,TrackIdResult uniqueidentifier,X1 nvarchar(50),Y1 nvarchar(50),X2 nvarchar(50),Y2 nvarchar(50),Accuracy float,FaseleKhakiA float,FaseleKhakiF float,FaseleAsphaultA float,FaseleAsphaultF float,FaseleSangA float,FaseleSangF float,FaseleOtherA float,FaseleOtherF float,OmgheZirzamin float,ChahAbBaran float,HasMap bit,ArzeshMelk float,Eshterak nvarchar(20),Arse float,KarbariId int,AllInJson nvarchar(max));
             CREATE TABLE AbAndFazelab.dbo.SmsColleague(Id uniqueidentifier PRIMARY KEY,TrackingId uniqueidentifier,SmsId uniqueidentifier,SmsText nvarchar(max),SmsState int,InsertDateTime datetime);
             CREATE TABLE CustomerWarehouse.dbo.OpLog(Id int IDENTITY PRIMARY KEY,UserId uniqueidentifier,DisplayName nvarchar(100),UserName nvarchar(50),Ip nvarchar(50),SystemInfo nvarchar(max),RegisterDateTime datetime,Description nvarchar(max) NOT NULL,Scope nvarchar(50));
             """);

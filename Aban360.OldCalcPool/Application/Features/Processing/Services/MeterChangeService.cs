@@ -145,7 +145,7 @@ internal sealed class MeterChangeService : AbstractBaseConnection, IMeterChangeS
         if (meterChangeGregorian.Length != 10)
             throw new InvalidDateException(meterChangeGregorian);
         if (meterChangeGregorian.CompareTo(currentDateGregorian.AddMonths(_meterChangeDateLimitMonth).Date.ToString("yyyy-MM-dd")) < 0)
-            throw new InvalidDateException(Exceptionliterals.InvalidDateLessThan1Month);
+            throw new InvalidDateException(Exceptionliterals.InvalidMeterChangeDateLimit(Math.Abs(_meterChangeDateLimitMonth)));
         if (meterChangeGregorian.CompareTo(currentDateGregorian.Date.ToString("yyyy-MM-dd")) > 0)
             throw new InvalidDateException(Exceptionliterals.InvalidDateMoreThanCurrentDay);
     }
