@@ -39,6 +39,5 @@ namespace Aban360.InstallationPool.Persistence.Features.Repositories
         {
             return await _equipmentBroker.ToListAsync();
         }
-
     }
 }
