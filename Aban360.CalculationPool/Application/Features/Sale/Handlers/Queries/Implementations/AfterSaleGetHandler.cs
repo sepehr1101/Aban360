@@ -354,7 +354,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
             IEnumerable<CompanyServiceEnum> afterSaleCompanySelected = GetAfterSaleCompanyServiceSelected(input.CompanyServiceIds);
             if (input.PreviousData.WaterDiameterId != input.CurrentData.WaterDiameterId && !afterSaleCompanySelected.Contains(CompanyServiceEnum.IsTaqirQotrEnsheab))
             {
-                throw new AfterSaleException(ExceptionLiterals.CheckCompanyService(ExceptionLiterals.ChangeWaterDiameter));
+                throw new AfterSaleException(ExceptionLiterals.ChangeWaterDiameter);
             }
             if (input.PreviousData.SiphonDiameterId is null && input.CurrentData.SiphonDiameterId is not null && !afterSaleCompanySelected.Contains(CompanyServiceEnum.IsAfterSaleEnsheabFazelab))
             {
@@ -364,7 +364,7 @@ namespace Aban360.CalculationPool.Application.Features.Sale.Handlers.Queries.Imp
                 && input.PreviousData.SiphonDiameterId != input.CurrentData.SiphonDiameterId
                 && !afterSaleCompanySelected.Contains(CompanyServiceEnum.TaqirQotrSifoon))
             {
-                throw new AfterSaleException(ExceptionLiterals.CheckCompanyService(ExceptionLiterals.ChangeSiphonDiameter));
+                throw new AfterSaleException(ExceptionLiterals.ChangeSiphonDiameter);
             }
             if (input.PreviousData.UsageId != input.CurrentData.UsageId && !afterSaleCompanySelected.Contains(CompanyServiceEnum.IsTaqirKarbari))
             {

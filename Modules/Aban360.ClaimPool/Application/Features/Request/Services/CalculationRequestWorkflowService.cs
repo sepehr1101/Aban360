@@ -15,7 +15,7 @@ using System.Data;
 namespace Aban360.ClaimPool.Application.Features.Request.Services;
 public interface ICalculationRequestWorkflowService
 {
-    Task CalculationRequestConfirmAsync(SetCalculationRequestInputDto inputDto, int userCode, CancellationToken cancellationToken);
+    Task<SetCalculationRequestOutputDto> CalculationRequestConfirmAsync(SetCalculationRequestInputDto inputDto, int userCode, CancellationToken cancellationToken);
     Task ReCalculationRequestAsync(TrackNumberWithDescriptionInputDto inputDto, int userCode, CancellationToken cancellationToken);
     Task<ReportOutput<SaleAndAfterSaleHeaderOutputDto, SaleAndAfterSaleDataOutputDto>> CalculationRequestDisplayAsync(int trackNumber, CancellationToken cancellationToken);
 }
@@ -40,7 +40,7 @@ internal sealed class CalculationRequestWorkflowService : AbstractBaseConnection
     private readonly IKartQueryService _kartQueryService;
     private const int RequestOrigin = 12;
 
-    public async Task CalculationRequestConfirmAsync(SetCalculationRequestInputDto inputDto, int userCode, CancellationToken cancellationToken)
+    public async Task<SetCalculationRequestOutputDto> CalculationRequestConfirmAsync(SetCalculationRequestInputDto inputDto, int userCode, CancellationToken cancellationToken)
     {
         TrackingOutputDto latestTrackingInfo = await _trackingQueryService.GetLatest(inputDto.TrackNumber);
         MoshtrakOutputDto moshtrakInfo = (await _moshtrakQueryService.GetValid(new MoshtrakGetDto(latestTrackingInfo.ZoneId, null, null, latestTrackingInfo.TrackNumber), MoshtrakSearchTypeEnum.ByTrackNumber)).FirstOrDefault();
@@ -48,6 +48,7 @@ internal sealed class CalculationRequestWorkflowService : AbstractBaseConnection
         ValidateConfirmation(installments, latestTrackingInfo, moshtrakInfo.CustomerNumber);
         TrackingInsertDuplicateDto trackingStep = new(latestTrackingInfo.TrackNumber, (int)TrackingStatusEnum.CalculationConfirmed, inputDto.Description, userCode, RequestOrigin, true, false);
         await RecordCalculationStatusAsync(trackingStep, latestTrackingInfo);
+        return new SetCalculationRequestOutputDto(inputDto.TrackNumber, inputDto.Description, latestTrackingInfo.ServiceGroupId, latestTrackingInfo.ServiceGroupTitle);
     }
 
     private async Task RecordCalculationStatusAsync(TrackingInsertDuplicateDto trackingStep, TrackingOutputDto trackingInfo)
