@@ -1,14 +1,58 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Aban360.Api.Controllers.V1.ClaimPool.Request.Commands;
+using Aban360.CalculationPool.Application.Features.Sale.Services;
 using Aban360.CalculationPool.Domain.Features.Sale.Dto.Output;
 using Aban360.ClaimPool.Application.Extentions;
 using Aban360.ClaimPool.Application.Features.Request.Services;
+using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.BaseEntities;
+using Aban360.Common.Categories.ApiResponse;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 public sealed class CalculationRequestDisplayTests
 {
+    [Theory]
+    [InlineData(1, "فروش جدید")]
+    [InlineData(2, "پس از فروش")]
+    public async Task CalculationConfirmationReturnsServiceGroupAlongsideExistingFields(int serviceGroupId, string serviceGroupTitle)
+    {
+        SetCalculationRequestInputDto input = new() { TrackNumber = 8123, Description = "confirm" };
+        SetCalculationRequestOutputDto output = new(input.TrackNumber, input.Description, serviceGroupId, serviceGroupTitle);
+        ICalculationRequestWorkflowService workflow = (ICalculationRequestWorkflowService)BillingQueryStub.For(
+            typeof(ICalculationRequestWorkflowService), (method, arguments) =>
+            {
+                Assert.Equal(nameof(ICalculationRequestWorkflowService.CalculationRequestConfirmAsync), method.Name);
+                Assert.Same(input, arguments[0]);
+                Assert.Equal(666, arguments[1]);
+                return Task.FromResult(output);
+            });
+        CalculationRequestController controller = new(
+            (ICalculationRequestPricingService)BillingQueryStub.For(typeof(ICalculationRequestPricingService), UnexpectedCall),
+            workflow,
+            (IManualCalculationRequestService)BillingQueryStub.For(typeof(IManualCalculationRequestService), UnexpectedCall));
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "666")], "test")),
+            },
+        };
+
+        OkObjectResult response = Assert.IsType<OkObjectResult>(await controller.CalculationConfirm(input, CancellationToken.None));
+        ApiResponseEnvelope<SetCalculationRequestOutputDto> envelope = Assert.IsType<ApiResponseEnvelope<SetCalculationRequestOutputDto>>(response.Value);
+        JsonElement data = JsonSerializer.SerializeToElement(envelope.Data, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.Equal(input.TrackNumber, data.GetProperty("trackNumber").GetInt32());
+        Assert.Equal(input.Description, data.GetProperty("description").GetString());
+        Assert.Equal(serviceGroupId, data.GetProperty("serviceGroupId").GetInt32());
+        Assert.Equal(serviceGroupTitle, data.GetProperty("serviceGroupTitle").GetString());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

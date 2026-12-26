@@ -321,9 +321,9 @@
 
         //AfterSale
         public static string CheckCompanyService(string item) => $"برای {item} ابتدا خدمت را انتخاب کنید.";
-        public static string ChangeWaterDiameter => "تغیر قطر انشعاب آب";
+        public static string ChangeWaterDiameter => "قطر کنتور نسبت به اطلاعات قبلی تغییر کرده است. لطفاً خدمت تغییر قطر انشعاب آب را نیز انتخاب نمایید.";
         public static string GetSewage => "انشعاب فاضلاب";
-        public static string ChangeSiphonDiameter => "تغیر قطر سیفون";
+        public static string ChangeSiphonDiameter => "قطر سیفون نسبت به اطلاعات قبلی تغییر کرده است. لطفاً خدمت تغییر قطر فاضلاب را نیز انتخاب نمایید.";
         public static string ChangeUsage => "تغیر کاربری";
         public static string ChangeContractualCapacity => "تغیر ظرفیت قراردادی";
         public static string InvalidTwoDiscount => "قابلیت اعمال تخفیف همزمان برای اطلاعات قبلی و فعلی وجود ندارد. ";

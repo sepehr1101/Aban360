@@ -279,7 +279,20 @@ internal static class Next28Checks
                         ["_c8_disconnectState"] = "_disconnectState",
                         ["_c8_connectState"] = "_connectState",
                     }).Visit(expected)!;
-                if (cls.Identifier.ValueText == "CalculationRequestController") expected = ConsolidateWorkflow((ClassDeclarationSyntax)expected);
+                if (cls.Identifier.ValueText == "CalculationRequestController")
+                {
+                    expected = ConsolidateWorkflow((ClassDeclarationSyntax)expected);
+                    MethodDeclarationSyntax confirmation = expected.DescendantNodes().OfType<MethodDeclarationSyntax>()
+                        .Single(method => method.Identifier.ValueText == "CalculationConfirm");
+                    // The confirmation response now includes the server-side service group.
+                    MethodDeclarationSyntax reviewed = (MethodDeclarationSyntax)SyntaxFactory.ParseMemberDeclaration(
+                        confirmation.ToString()
+                            .Replace("ApiResponseEnvelope<SetCalculationRequestInputDto>", "ApiResponseEnvelope<SetCalculationRequestOutputDto>")
+                            .Replace("await _calculationRequestWorkflowService.CalculationRequestConfirmAsync(inputDto, userCode, cancellationToken);",
+                                "SetCalculationRequestOutputDto result = await _calculationRequestWorkflowService.CalculationRequestConfirmAsync(inputDto, userCode, cancellationToken);")
+                            .Replace("return Ok(inputDto);", "return Ok(result);"))!;
+                    expected = expected.ReplaceNode(confirmation, reviewed);
+                }
                 if (cls.Identifier.ValueText == "GenerateBillController")
                 {
                     MethodDeclarationSyntax now = expected.DescendantNodes().OfType<MethodDeclarationSyntax>()

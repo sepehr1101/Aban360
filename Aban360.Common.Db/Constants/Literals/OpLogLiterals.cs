@@ -86,6 +86,7 @@
         public static string RequestAssessmentSetTimeOpLog => @"";
         public static string RequestAssessmentCompletionOpLog => @"درخواست تکمیل ارزیابی انجام شد. شماره پیگیری:{0}  شناسه یکتا جدول ارزیابی:{1}";
         public static string RequestConfirmTracking => @"ثبت قطعی درخواست انجام شد. شماره پیگیری:{0} ناحیه:{1}  شناسه جدول لاگ اطلاعات کاربر:{2}";
+        public static string RequestBrokerResendSms => "ارسال مجدد پیامک ارجاع به کارگزار بابت شماره پیگیری {0} و شناسه قبض {1} به شماره همراه {2} انجام شد.";
         public static string SetBillIdAssignment => "اختصاص ردیف و شناسه قبض. شماره پیگیری:{0} ناحیه:{1} ردیف:{2} شناسه قبض:{3}";
         public static string SubscriptionAssignmentByTrackNumberUpdateOpLog => @"انتساب اشتراک با شماره پیگیری انجام شد. شماره پیگیری:{0}";
 
