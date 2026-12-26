@@ -302,7 +302,15 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                 IsNonPermanent = inputDto.IsNonPermanent,
                 Address = inputDto.Address,
                 CounterType = inputDto.CounterType,
-                MainSiphon = inputDto.MainSiphon,
+                // The edit form can submit either a dictionary ID or the diameter in millimetres.
+                MainSiphon = inputDto.MainSiphon switch
+                {
+                    (int)SiphonDiameterEnum.siphon100 => 100,
+                    (int)SiphonDiameterEnum.siphon125 => 125,
+                    (int)SiphonDiameterEnum.siphon150 => 150,
+                    (int)SiphonDiameterEnum.siphon200 => 200,
+                    _ => inputDto.MainSiphon
+                },
                 CommonSiphon = inputDto.CommonSiphon,
                 Description = inputDto.Description,
                 IsSpecial = inputDto.IsSpecial,

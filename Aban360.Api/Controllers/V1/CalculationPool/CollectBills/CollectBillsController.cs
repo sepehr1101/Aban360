@@ -102,6 +102,7 @@ namespace Aban360.Api.Controllers.V1.CalculationPool.CollectBills
             await _collectBillsService.Initialize(CollectBillsDate.FromOffset(day), cancellationToken);
             return Ok();
         }
+
         /// <summary>Queue one independent export per billing date (inclusive, at most 31 days).</summary>
         [HttpPost]
         [Route("send-file/by-date")]

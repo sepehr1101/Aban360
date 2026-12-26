@@ -107,6 +107,15 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Request.Queries
             return Ok(input);
         }
 
+        [HttpPost("broker-reffer-send-sms-by-date")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<BrokerSmsBatchResult>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> BrokerRefferSendSmsByDate([FromBody] BrokerSmsDateInput? input, CancellationToken cancellationToken)
+        {
+            if (!CurrentUser.IsAdmin)
+                return Forbid();
+            return Ok(await _requestDisplayService.SendBrokerSmsByDate(input?.ReferralDateJalali ?? string.Empty, CurrentUser, cancellationToken));
+        }
+
         [HttpGet]
         [Route("block-dictionary")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<IEnumerable<StringDictionary>>), StatusCodes.Status200OK)]
