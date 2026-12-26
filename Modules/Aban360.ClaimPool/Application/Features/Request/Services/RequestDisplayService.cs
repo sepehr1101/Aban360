@@ -1,3 +1,4 @@
+using Aban360.ClaimPool.Persistence.Features.Request;
 using Aban360.ClaimPool.Application.Features.Request.Handler.Commands.Create.Implementations;
 using Aban360.ClaimPool.Domain.Constants;
 using Aban360.ClaimPool.Domain.Features.Request.Dto.Commands;
@@ -24,6 +25,10 @@ using FluentValidation;
 
 namespace Aban360.ClaimPool.Application.Features.Request.Services
 {
+    public record BrokerSmsDateInput(string ReferralDateJalali);
+    public record BrokerSmsItem(int TrackNumber, string Outcome);
+    public record BrokerSmsBatchResult(int Total, int Accepted, List<BrokerSmsItem> Items);
+
     public interface IRequestDisplayService
     {
         Task<MoshtrakDataOutputDto> DisplayRequestAsync(int trackNumber, CancellationToken cancellationToken);
@@ -37,6 +42,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         Task<ToSetAssessmentTimeGetDto> ToSetAssessmentTimeGetByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
         Task<ToSetReAssessmentTimeGetDto> ToSetReAssessmentTimeGetByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
         Task<BrokerInfoGetDto> DisplayBrokerInfoAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
+        Task<BrokerSmsBatchResult> SendBrokerSmsByDate(string date, IAppUser user, CancellationToken token);
         Task SendBrokerSms(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
     }
 
@@ -60,7 +66,9 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         private static int _ToCalulationConfirmassessmentResultId = (int)RequestStatusEnum.SetExaminationResult;
         private static int _ToSetAssessmentTimeGetByTrackIdreaderRoleId = ReportLiterals.AssessmentRoleId;
         private static string _KartableRequestGetAlltitle = "کارتابل درخواست‌ها";
-        public RequestDisplayService(IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler, IEquipmentBrokerQueryService equipmentBrokerQueryService, IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler, IOpLogCommandService opLogCommandService)
+        private const string BrokerTestMobile = "09135742556";
+        private readonly IBrokerSmsBatchStore _batchStore;
+        public RequestDisplayService(IBrokerSmsBatchStore batchStore, IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler, IEquipmentBrokerQueryService equipmentBrokerQueryService, IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler, IOpLogCommandService opLogCommandService)
         {
             _moshtrakQueryService = moshtrakQueryService;
             _moshtrakQueryService.NotNull(nameof(moshtrakQueryService));
@@ -70,6 +78,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             _moshtrakService.NotNull(nameof(moshtrakService));
             _validator = validator;
             _validator.NotNull(nameof(validator));
+            _batchStore = batchStore;
             _commonZoneService = commonZoneService;
             _commonZoneService.NotNull(nameof(commonZoneService));
             _userClaimQueryService = userClaimQueryService;
@@ -556,6 +565,14 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
             }
 
+            string sms = await BuildBrokerSms(trackingInfo, moshtrakInfo);
+            const string mobile = BrokerTestMobile;
+            await _smsOldHandler.Send(mobile, sms, trackId);
+            string opLogText = string.Format(OpLogLiterals.RequestBrokerResendSms, trackingInfo.TrackNumber, trackingInfo.BillId, mobile);
+            await _opLogCommandService.Insert(opLogText, appUser);
+        }
+        private async Task<string> BuildBrokerSms(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
+        {
             EquipmentBrokerZone? equipmentBrokerZoneInfo = await GetBrokerInfo(moshtrakInfo.BrokerId, trackingInfo.ZoneId);
 
             string packId = GetPackId(moshtrakInfo.MeterDiameterId, moshtrakInfo.CounterType);
@@ -564,13 +581,100 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                 .Replace("your-trackNumber", trackingInfo.TrackNumber.ToString())
                 .Replace("your-kit-code", moshtrakInfo.KitId.ToString());
 
-            string sms = string.Format(SmsTemplates.RequestBrokerReffer, moshtrakInfo.ZoneTitle, moshtrakInfo.FullName, trackingInfo.BillId, link, Environment.NewLine);
+            return string.Format(SmsTemplates.RequestBrokerReffer, moshtrakInfo.ZoneTitle, moshtrakInfo.FullName, trackingInfo.BillId, link, Environment.NewLine);
 
-            const string mobile = "09135742556"; // Temporarily keep the fixed recipient.
-            await _smsOldHandler.Send(mobile, sms, trackId);
-            string opLogText = string.Format(OpLogLiterals.RequestBrokerResendSms, trackingInfo.TrackNumber, trackingInfo.BillId, mobile);
-            await _opLogCommandService.Insert(opLogText, appUser);
         }
+
+        public async Task<BrokerSmsBatchResult> SendBrokerSmsByDate(string date, IAppUser user, CancellationToken token)
+        {
+            if (!user.IsAdmin)
+                throw new AccessZoneException(ExceptionLiterals.NotAccessZone);
+            if (!ValidReferralDate(date))
+                throw new InvalidTrackingException(ExceptionLiterals.InvalidDate);
+
+            token.ThrowIfCancellationRequested();
+            int[] zones = (await _commonZoneService.GetMyZoneIds(user)).Distinct().ToArray();
+            List<BrokerSmsItem> items = [];
+            if (zones.Length == 0)
+                return new(0, 0, items);
+
+            const int status = (int)RequestStatusEnum.RefferedToEquipment;
+            IEnumerable<int> numbers = await _batchStore.Find(date, status, zones, token);
+            foreach (int number in numbers.Distinct())
+            {
+                token.ThrowIfCancellationRequested();
+                string outcome;
+                try
+                {
+                    TrackingOutputDto latest = await _trackingQueryService.GetLatest(number);
+                    if (latest.StatusId != status || latest.InsertDateJalali != date || !zones.Contains(latest.ZoneId))
+                        outcome = "NoLongerEligible";
+                    else
+                        outcome = await ResendReferral(latest, user, token);
+                }
+                catch (Exception) when (!token.IsCancellationRequested)
+                {
+                    outcome = "PreparationFailed";
+                }
+                items.Add(new(number, outcome));
+            }
+            return new(items.Count, items.Count(item => item.Outcome is "Accepted" or "AcceptedLogFailed" or "AcceptedAuditFailed"), items);
+        }
+
+        private async Task<string> ResendReferral(TrackingOutputDto tracking, IAppUser user, CancellationToken token)
+        {
+            MoshtrakGetDto search = new(tracking.ZoneId, null, null, tracking.TrackNumber);
+            MoshtrakOutputDto? request = (await _moshtrakQueryService.Get(search, MoshtrakSearchTypeEnum.ByTrackNumber, true)).SingleOrDefault();
+            if (request is null || !request.HasBroker || request.KitId <= 0)
+                return "InvalidBrokerData";
+
+            const string mobile = BrokerTestMobile;
+            string sms = await BuildBrokerSms(tracking, request);
+            token.ThrowIfCancellationRequested();
+            if (!await _batchStore.Reserve(tracking.InsertDateJalali, tracking.TrackNumber, tracking.TrackId,
+                tracking.StatusId, user.UserId, token))
+                return "AlreadyReservedOrInactive";
+
+            string outcome = "SendUnknown";
+            try
+            {
+                await _smsOldHandler.Send(mobile, sms, tracking.TrackId);
+                outcome = "AcceptedLogFailed";
+                await _opLogCommandService.Insert(string.Format(OpLogLiterals.RequestBrokerResendSms,
+                    tracking.TrackNumber, tracking.BillId, mobile), user);
+                outcome = "Accepted";
+            }
+            catch (Exception)
+            {
+                // Preserve the last confirmed stage. Never repeat an external send on a logging failure.
+            }
+            try
+            {
+                await _batchStore.Complete(tracking.TrackId, outcome);
+                return outcome;
+            }
+            catch (Exception)
+            {
+                return outcome == "Accepted" ? "AcceptedAuditFailed" : outcome;
+            }
+        }
+
+        private static bool ValidReferralDate(string date)
+        {
+            if (date is null || !System.Text.RegularExpressions.Regex.IsMatch(date, @"\A[0-9]{4}/[0-9]{2}/[0-9]{2}\z"))
+                return false;
+            try
+            {
+                System.Globalization.PersianCalendar calendar = new();
+                DateTime day = calendar.ToDateTime(int.Parse(date[..4]), int.Parse(date[5..7]), int.Parse(date[8..]), 0, 0, 0, 0);
+                return day <= DateTime.Today;
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return false;
+            }
+        }
+
         private async Task<EquipmentBrokerZone> GetBrokerInfo(int brokerId, int zoneId)
         {
             if (brokerId <= 0)
