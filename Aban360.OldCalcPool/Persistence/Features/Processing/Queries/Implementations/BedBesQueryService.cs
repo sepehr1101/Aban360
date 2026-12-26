@@ -1005,7 +1005,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
 		                    m.hasf IN (0,5) AND
                             b.cod_vas NOT IN (4,7,8)
                     )
-                    Select Top 5000 * 
+                    Select Top 15000 * 
                     From Bills
                     Where Rn=1";
         }
