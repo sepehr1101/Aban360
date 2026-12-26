@@ -94,12 +94,12 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Request.Commands
 
         [HttpPost]
         [Route("calculation-confirm")]
-        [ProducesResponseType(typeof(ApiResponseEnvelope<SetCalculationRequestInputDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<SetCalculationRequestOutputDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> CalculationConfirm([FromBody] SetCalculationRequestInputDto inputDto, CancellationToken cancellationToken)
         {
             int userCode = UserService.GetUserCode(CurrentUser.Username);
-            await _calculationRequestWorkflowService.CalculationRequestConfirmAsync(inputDto, userCode, cancellationToken);
-            return Ok(inputDto);
+            SetCalculationRequestOutputDto result = await _calculationRequestWorkflowService.CalculationRequestConfirmAsync(inputDto, userCode, cancellationToken);
+            return Ok(result);
         }
     }
 }

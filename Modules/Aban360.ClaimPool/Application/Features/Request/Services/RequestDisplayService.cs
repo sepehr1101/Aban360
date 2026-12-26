@@ -5,6 +5,7 @@ using Aban360.ClaimPool.Domain.Features.Request.Dto.Queries;
 using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
+using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
@@ -54,11 +55,12 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         private readonly IEquipmentBrokerQueryService _equipmentBrokerQueryService;
         private readonly IEquipmentBrokerZoneQueryService _equipmentBrokerZoneQueryService;
         private readonly ISmsOldHandler _smsOldHandler;
+        private readonly IOpLogCommandService _opLogCommandService;
         private readonly IValidator<ZoneIdAndTrackNumber> _validator;
         private static int _ToCalulationConfirmassessmentResultId = (int)RequestStatusEnum.SetExaminationResult;
         private static int _ToSetAssessmentTimeGetByTrackIdreaderRoleId = ReportLiterals.AssessmentRoleId;
         private static string _KartableRequestGetAlltitle = "کارتابل درخواست‌ها";
-        public RequestDisplayService(IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler, IEquipmentBrokerQueryService equipmentBrokerQueryService, IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler)
+        public RequestDisplayService(IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler, IEquipmentBrokerQueryService equipmentBrokerQueryService, IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler, IOpLogCommandService opLogCommandService)
         {
             _moshtrakQueryService = moshtrakQueryService;
             _moshtrakQueryService.NotNull(nameof(moshtrakQueryService));
@@ -88,6 +90,8 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             _equipmentBrokerZoneQueryService.NotNull(nameof(equipmentBrokerZoneQueryService));
             _smsOldHandler = smsOldHandler;
             _smsOldHandler.NotNull(nameof(smsOldHandler));
+            _opLogCommandService = opLogCommandService;
+            _opLogCommandService.NotNull(nameof(opLogCommandService));
         }
 
         public async Task<MoshtrakDataOutputDto> DisplayRequestAsync(int trackNumber, CancellationToken cancellationToken)
@@ -562,7 +566,10 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
 
             string sms = string.Format(SmsTemplates.RequestBrokerReffer, moshtrakInfo.ZoneTitle, moshtrakInfo.FullName, trackingInfo.BillId, link, Environment.NewLine);
 
-            await _smsOldHandler.Send("09135742556"/*moshtrakInfo.NotificationMobile*/, sms, trackId);
+            const string mobile = "09135742556"; // Temporarily keep the fixed recipient.
+            await _smsOldHandler.Send(mobile, sms, trackId);
+            string opLogText = string.Format(OpLogLiterals.RequestBrokerResendSms, trackingInfo.TrackNumber, trackingInfo.BillId, mobile);
+            await _opLogCommandService.Insert(opLogText, appUser);
         }
         private async Task<EquipmentBrokerZone> GetBrokerInfo(int brokerId, int zoneId)
         {

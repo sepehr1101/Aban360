@@ -116,7 +116,11 @@ public sealed class AfterSaleCalculationReadabilityTests
             case "current-discount": input.CurrentData.DiscountCount = null; break;
         }
         Fixture fixture = new(SewageStateEnum.Must, false);
-        await Assert.ThrowsAsync<AfterSaleException>(() => fixture.Handler.Handle(input, CancellationToken.None));
+        AfterSaleException error = await Assert.ThrowsAsync<AfterSaleException>(() => fixture.Handler.Handle(input, CancellationToken.None));
+        if (scenario == "water")
+            Assert.Equal("قطر کنتور نسبت به اطلاعات قبلی تغییر کرده است. لطفاً خدمت تغییر قطر انشعاب آب را نیز انتخاب نمایید.", error.Message);
+        if (scenario == "sewage-diameter")
+            Assert.Equal("قطر سیفون نسبت به اطلاعات قبلی تغییر کرده است. لطفاً خدمت تغییر قطر فاضلاب را نیز انتخاب نمایید.", error.Message);
         Assert.Empty(fixture.Calls);
     }
 
