@@ -511,7 +511,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             MoshtrakServiceDto moshtrakServiceDto = _moshtrakService.GetMoshtrakServiceDto(moshtrakInfo);
             IEnumerable<NumericDictionary> serviceSelected = await _moshtrakService.GetServicesSelectedDto(moshtrakServiceDto, trackingInfo.ServiceGroupId);
             ICollection<NumericDictionary> kitsList = KitCodeDictionaryGetAsync(cancellationToken);
-            string brokerTitle = moshtrakInfo.BrokerId > 0 ? (await _equipmentBrokerQueryService.Get((short)moshtrakInfo.BrokerId)).Title : string.Empty;
+            EquipmentBrokerZone brokerInfo = await GetBrokerInfo(moshtrakInfo.BrokerId, moshtrakInfo.ZoneId);
 
             BrokerInfoGetDto result = new()
             {
@@ -541,8 +541,8 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                 KitTitle = kitsList?.Where(k => k.Id == moshtrakInfo.KitId)?.FirstOrDefault()?.Title ?? string.Empty,
                 CounterType = moshtrakInfo.CounterType,
                 CounterTypeTitle = moshtrakInfo.CounterTypeTitle,
-                BrokerId = moshtrakInfo.BrokerId,
-                BrokerTitle = brokerTitle,
+                BrokerId = brokerInfo.EquipmentBroker.Id,
+                BrokerTitle = brokerInfo.EquipmentBroker.Title,
                 ServiceSelected = serviceSelected,
             };
             return result;
@@ -556,11 +556,8 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
             }
 
-            EquipmentBrokerZone? equipmentBrokerZoneInfo = await _equipmentBrokerZoneQueryService.GetByZoneId(trackingInfo.ZoneId);
-            if (equipmentBrokerZoneInfo == null)
-            {
-                throw new InvalidTrackingException(ExceptionLiterals.NotFoundEquipmentBrokerZoneInfo);
-            }
+            EquipmentBrokerZone? equipmentBrokerZoneInfo = await GetBrokerInfo(moshtrakInfo.BrokerId, trackingInfo.ZoneId);
+
             string packId = GetPackId(moshtrakInfo.MeterDiameterId, moshtrakInfo.CounterType);
             string link = equipmentBrokerZoneInfo.EquipmentBroker.ApiUrl
                 .Replace("your-packId", packId)
@@ -573,6 +570,20 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             await _smsOldHandler.Send(mobile, sms, trackId);
             string opLogText = string.Format(OpLogLiterals.RequestBrokerResendSms, trackingInfo.TrackNumber, trackingInfo.BillId, mobile);
             await _opLogCommandService.Insert(opLogText, appUser);
+        }
+        private async Task<EquipmentBrokerZone> GetBrokerInfo(int brokerId, int zoneId)
+        {
+            if (brokerId <= 0)
+            {
+                throw new InvalidTrackingException(ExceptionLiterals.WithoutBroker);
+            }
+            EquipmentBrokerZone? brokerInfo = await _equipmentBrokerZoneQueryService.GetByZoneId(zoneId);
+            if (brokerInfo is null)
+            {
+                throw new InvalidTrackingException(ExceptionLiterals.NotFoundEquipmentBrokerZoneInfo);
+            }
+
+            return brokerInfo;
         }
         private async Task<(TrackingOutputDto, MoshtrakOutputDto)> GetTrackingMoshtrakInfo(Guid trackId, IAppUser appUser)
         {
