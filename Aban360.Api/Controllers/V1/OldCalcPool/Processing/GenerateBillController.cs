@@ -1,5 +1,4 @@
 using System.Net;
-using Aban360.CalculationPool.Application.Features.Bill.Handlers.Queries.Contracts;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.Categories.ApiResponse;
 using Aban360.Common.Db.Constants.Literals;
@@ -9,7 +8,6 @@ using Aban360.Common.Extensions;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Literals;
 using Aban360.NotificationPool.Application.Features.Sms;
-using Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.Contracts;
 using Aban360.OldCalcPool.Domain.Constants;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Queries.Input;
@@ -18,7 +16,6 @@ using Hangfire;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Aban360.OldCalcPool.Application.Features.Processing.Services;
-using Aban360.Api.Controllers.V1.OldCalcPool.Processing;
 using Aban360.CalculationPool.Application.Features.Bill.Services;
 
 namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
