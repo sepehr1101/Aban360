@@ -1002,7 +1002,8 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
                     	Where 
                             m.town={zoneId} AND
                             (TRIM(b.eshtrak) BETWEEN @FromReadingNumber AND @ToReadingNumber ) AND
-		                    m.hasf IN (0,5)
+		                    m.hasf IN (0,5) AND
+                            b.cod_vas NOT IN (4,7,8)
                     )
                     Select Top 5000 * 
                     From Bills

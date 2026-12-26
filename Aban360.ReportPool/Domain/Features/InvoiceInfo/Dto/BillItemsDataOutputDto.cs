@@ -2,6 +2,9 @@
 {
     public record BillItemsDataOutputDto
     {
+        public string PreviousDateJalali { get; set; }
+        public string CurrentDateJalali { get; set; }
+        public int Duration { get; set; }
         public long AbBaha { get; set; }
         public long FazelabBaha { get; set; }
         public long AbonmanAb { get; set; }

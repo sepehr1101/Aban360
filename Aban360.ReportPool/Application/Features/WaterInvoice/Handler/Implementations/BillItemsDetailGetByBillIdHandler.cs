@@ -22,6 +22,9 @@ namespace Aban360.ReportPool.Application.Features.WaterInvoice.Handler.Implement
             BillItemsGetDto billItems = await _billQueryService.Get(billId);
             BillItemsDataOutputDto data = new()
             {
+                PreviousDateJalali = billItems.PreviousDateJalali,
+                CurrentDateJalali = billItems.CurrentDateJalali,
+                Duration = billItems.Duration,
                 Consumption = billItems.Consumption,
                 ConsumptionAverage = billItems.ConsumptionAverage,
                 AbBaha = billItems.AbBaha,
