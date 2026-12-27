@@ -55,7 +55,7 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Implementations
 						c.DeletionStateTitle DeletionStateTitle,
 						c.BranchType BranchTypeTitle,
 						c.WaterRequestDate , 
-						c.WaterInstallDate AS WaterInstallationDate,
+						c.PhysicalWaterInstallDateJalali AS WaterInstallationDate,
 						c.WaterRegisterDateJalali AS WaterRegistrationDate,
 						'' AS GuaranteeDate,
 						'' AS LastReconnectionDate,
@@ -64,7 +64,7 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Implementations
 						'' AS HouseholdCountStartDate,
 						'' AS HouseholdCountEndDate,
 						c.SewageRequestDate AS SewageRequestDate,
-						c.SewageInstallDate AS SewageInstallationDate,
+						c.PhysicalSewageInstallDateJalali AS SewageInstallationDate,
 						c.SewageRegisterDateJalali AS SewageRegistrationDate,
 						'' AS SiphonReplacementDate
 					from [CustomerWarehouse].dbo.Clients c

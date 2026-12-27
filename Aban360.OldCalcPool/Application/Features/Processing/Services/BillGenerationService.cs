@@ -114,20 +114,20 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private static int _ExpireCurrentMothToGenerateBill = 8;
         private readonly IBillIssuanceSettingsService _billIssuanceSettings;
         public BillGenerationService(
-            IHttpContextAccessor contextAccessor, 
-            IBillGenerationBalanceQueryService customerInfoService, 
+            IHttpContextAccessor contextAccessor,
+            IBillGenerationBalanceQueryService customerInfoService,
             IOldTariffEngine tariffEngine,
-            ICommonMemberQueryService commonMemberQueryService, 
-            IBedBesQueryService bedBesQueryService, 
+            ICommonMemberQueryService commonMemberQueryService,
+            IBedBesQueryService bedBesQueryService,
             IConfiguration configuration,
-            IValidator<FreeGenerateBillInputDto> validator, 
+            IValidator<FreeGenerateBillInputDto> validator,
             IVariabService variabService,
-            IValidator<GenerateBillInputDto> generateBillvalidator, 
-            ICommonZoneService commonZoneService, 
+            IValidator<GenerateBillInputDto> generateBillvalidator,
+            ICommonZoneService commonZoneService,
             ISubscriptionEventQueryService subscriptionEventQueryService,
             IOpLogCommandService opLogCommandService,
-            IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator, 
-            INowGenerateBillRequestService requestService, 
+            IValidator<NowGenerateBillInputDto> nowGenerateBillvalidator,
+            INowGenerateBillRequestService requestService,
             IBillIssuanceSettingsService billIssuanceSettings,
             INowGenerateBillLockService nowGenerateBillLock) : base(configuration)
         {
@@ -176,7 +176,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             //CustomerInfoGetDto customerInfo = await _customerInfoService.Get(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber);
             CustomerLastInfoGetDto customerInfo = await _commonMemberQueryService.GetMembersBedBesTavizFlatInfo(zoneIdAndCustomerNumber.ZoneId, zoneIdAndCustomerNumber.CustomerNumber, true);
             BedBesPreviousNumberAndDateOutputDto? previousInfo = await _bedBesQueryService.GetPreviousDateAndNumber(zoneIdAndCustomerNumber, inputDto.BillId, true);
-            await FreeGenerateBillValidate(inputDto, zoneIdAndCustomerNumber, customerInfo, previousInfo);
+            await FreeGenerateBillValidate(inputDto, zoneIdAndCustomerNumber, customerInfo, previousInfo, appUser);
             AbBahaCalculationDetails abBahaCalcResult = await FreeGenerateBillGetAbBahaCalc(inputDto, customerInfo, cancellationToken);
             abBahaCalcResult.MeterInfo.CounterStateCode = inputDto.CounterStateCode ?? 0;
             NewBillOutputDto result = new()
@@ -502,7 +502,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private async Task<BedBesCreateDto> FreeGenerateBillGetBedBes(CustomerLastInfoGetDto customerInfo, AbBahaCalculationDetails abBahaCalc, FreeGenerateBillInputDto generateBillInfo, ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, int? counterSatetCode)
         {
             double preDebtAmount = await _customerInfoService.GetMembersBedBes(zoneIdAndCustomerNumber); //checkResult: changeDto
-            var(sumItems, jam, pard) = TransactionIdGenerator.GetAmounts(preDebtAmount, abBahaCalc.SumItems);
+            var (sumItems, jam, pard) = TransactionIdGenerator.GetAmounts(preDebtAmount, abBahaCalc.SumItems);
             string currentDateJalali = DateTime.Now.ToShortPersianDateString();
             string mohlatDateJalali = DateTime.Now.AddDays(_FreeGenerateBillpaymentDeadline).ToShortPersianDateString();
             string paymentIdOption = $"{CommonLiterals.WaterPayIdUniqueCode}{currentDateJalali.Substring(5, 2)}";
@@ -640,9 +640,9 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             };
         }
 
-        private async Task FreeGenerateBillValidate(FreeGenerateBillInputDto inputDto, ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, CustomerLastInfoGetDto customerInfo, BedBesPreviousNumberAndDateOutputDto? previousInfo)
+        private async Task FreeGenerateBillValidate(FreeGenerateBillInputDto inputDto, ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, CustomerLastInfoGetDto customerInfo, BedBesPreviousNumberAndDateOutputDto? previousInfo, IAppUser appUser)
         {
-            await FreeGenerateBillInputPreviousDataValidate(inputDto, customerInfo, previousInfo);
+            await FreeGenerateBillInputPreviousDataValidate(inputDto, customerInfo, previousInfo, appUser);
             await FreeGenerateBillDeletionStateValidation(zoneIdAndCustomerNumber);
             FreeGenerateBillCounterStateValidation(inputDto);
         }
@@ -714,18 +714,21 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             }
         }
 
-        private async Task FreeGenerateBillInputPreviousDataValidate(FreeGenerateBillInputDto inputDto, CustomerLastInfoGetDto customerInfo, BedBesPreviousNumberAndDateOutputDto? previousInfo)
+        private async Task FreeGenerateBillInputPreviousDataValidate(FreeGenerateBillInputDto inputDto, CustomerLastInfoGetDto customerInfo, BedBesPreviousNumberAndDateOutputDto? previousInfo, IAppUser appUser)
         {
-            string previousDateExpected = previousInfo is not null ? previousInfo.PreviousDateJalali : customerInfo.MeterInstallationDateJalali;
-            int previousMeterNumberExpected = previousInfo is not null ? previousInfo.PreviousNumber : _FreeGenerateBillfirstMeterNumber;
-            if (inputDto.PreviousDateJalali.CompareTo(previousDateExpected) != 0)
+            if (!appUser.IsAdmin)
             {
-                throw new InvalidBillCommandException(ExceptionLiterals.InvalidPreviousDateJalali);
-            }
+                string previousDateExpected = previousInfo is not null ? previousInfo.PreviousDateJalali : customerInfo.MeterInstallationDateJalali;
+                int previousMeterNumberExpected = previousInfo is not null ? previousInfo.PreviousNumber : _FreeGenerateBillfirstMeterNumber;
+                if (inputDto.PreviousDateJalali.CompareTo(previousDateExpected) != 0)
+                {
+                    throw new InvalidBillCommandException(ExceptionLiterals.InvalidPreviousDateJalali);
+                }
 
-            if (inputDto.PreviousMeterNumber != previousMeterNumberExpected)
-            {
-                throw new InvalidBillCommandException(ExceptionLiterals.InvalidPreviousNumber);
+                if (inputDto.PreviousMeterNumber != previousMeterNumberExpected)
+                {
+                    throw new InvalidBillCommandException(ExceptionLiterals.InvalidPreviousNumber);
+                }
             }
         }
 
@@ -1073,7 +1076,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
         private async Task<BedBesCreateDto> GenerateBillGetBedBes(CustomerLastInfoGetDto customerInfo, AbBahaCalculationDetails abBahaCalc, GenerateBillInputDto generateBillInfo, ZoneIdAndCustomerNumber zoneIdAndCustomerNumber, int? counterSatetCode)
         {
             double preDebtAmount = await _customerInfoService.GetMembersBedBes(zoneIdAndCustomerNumber); //checkResult: changeDto
-            var(sumItems, jam, pard) = TransactionIdGenerator.GetAmounts(preDebtAmount, abBahaCalc.SumItems);
+            var (sumItems, jam, pard) = TransactionIdGenerator.GetAmounts(preDebtAmount, abBahaCalc.SumItems);
             string currentDateJalali = DateTime.Now.ToShortPersianDateString();
             string mohlatDateJalali = DateTime.Now.AddDays(_GenerateBillpaymentDeadline).ToShortPersianDateString();
             string paymentIdOption = $"{CommonLiterals.WaterPayIdUniqueCode}{currentDateJalali.Substring(5, 2)}";
@@ -1366,7 +1369,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             }
 
             await NowGenerateBillValidateInput(inputDto, cancellationToken);
-            var(zoneIdAndCustomerNumber, customerInfo, customerValidateResult) = await NowGenerateBillCustomerValidate(inputDto);
+            var (zoneIdAndCustomerNumber, customerInfo, customerValidateResult) = await NowGenerateBillCustomerValidate(inputDto);
             if (customerValidateResult is not null)
             {
                 return customerValidateResult;
@@ -1405,7 +1408,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             }
         }
 
-        private async Task<(ZoneIdAndCustomerNumber? , CustomerLastInfoGetDto? , NowGenerateBillOutputDto? )> NowGenerateBillCustomerValidate(NowGenerateBillInputDto inputDto)
+        private async Task<(ZoneIdAndCustomerNumber?, CustomerLastInfoGetDto?, NowGenerateBillOutputDto?)> NowGenerateBillCustomerValidate(NowGenerateBillInputDto inputDto)
         {
             string returnMessage = string.Empty;
             ZoneIdAndCustomerNumber? zoneIdAndCustomerNumber = await _commonMemberQueryService.Get(inputDto.BillId);
