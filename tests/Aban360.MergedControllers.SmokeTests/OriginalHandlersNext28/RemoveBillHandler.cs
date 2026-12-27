@@ -19,6 +19,7 @@ using Microsoft.AspNetCore.Http;
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.Db.Services;
 using Aban360.Common.Db.Constants.Literals;
+using Aban360.ReportPool.Domain.Base;
 
 namespace BeforeServiceNext28
 {
@@ -30,7 +31,7 @@ namespace BeforeServiceNext28
         private readonly IVariabOperationValidationService _variabService;
         private readonly IBedBesQueryService _bedBesQueryService;
         private readonly ITavizQueryService _tavizQueryService;
-        private int _operator = 666;
+        private int _operator = ReportLiterals.RayabOperator;
 
         public RemoveBillHandler(
             IHttpContextAccessor contextAccessor,

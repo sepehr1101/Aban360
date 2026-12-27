@@ -138,6 +138,15 @@ namespace Aban360.Api.Controllers.V1.CalculationPool.CollectBills
             }
             return Ok(results);
         }
+
+        //[HttpPost]
+        //[Route("confirm")]
+        //[ProducesResponseType(StatusCodes.Status200OK)]
+        //public async Task<IActionResult> ConfirmFile(Guid groupingId, string fileId, string zipFileName, CancellationToken cancellationToken)
+        //{
+        //    await _collectBillsService.Confirm(groupingId, fileId, zipFileName);
+        //    return Ok();
+        //}
     }
 }
 
