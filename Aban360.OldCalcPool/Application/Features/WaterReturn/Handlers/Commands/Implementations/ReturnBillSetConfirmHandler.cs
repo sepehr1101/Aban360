@@ -2,15 +2,18 @@
 using Aban360.Common.ApplicationUser;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Constants.Literals;
-using Aban360.OldCalcPool.Domain.Constants;
 using Aban360.Common.Db.Dapper;
 using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
 using Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands.Contracts;
+using Aban360.OldCalcPool.Domain.Constants;
+using Aban360.OldCalcPool.Domain.Features.Db70.Dto.Commands;
+using Aban360.OldCalcPool.Domain.Features.Db70.Dto.Queries;
 using Aban360.OldCalcPool.Domain.Features.Processing.Dto.Commands;
 using Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries;
+using Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Contracts;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implementations;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.OldCalcPool.Persistence.Features.WaterReturn.Command.Implementations;
@@ -41,6 +44,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         private readonly IBedBesQueryService _bedBesQueryService;
         private readonly IBillQueryService _billQueryService;
         private readonly IUserRoleQueryService _userRoleQueryService;
+        private readonly IBillReturnCauseQueryService _billReturnCauseQueryService;
         private readonly IVariabService _variabService;
         private static string _title = "تایید برگشتی";
         public ReturnBillSetConfirmHandler(
@@ -48,6 +52,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             IAutoBackQueryService autoBackQueryService,
             IRepairQueryService repairQueryService,
             ICommonMemberQueryService commonMemberQueryService,
+            IBillReturnCauseQueryService billReturnCauseQueryService,
             ICommonZoneService commonZoneService,
             IBedBesQueryService bedBesQueryService,
             IBillQueryService billQueryService,
@@ -64,6 +69,9 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
 
             _repairQueryService = repairQueryService;
             _repairQueryService.NotNull(nameof(repairQueryService));
+
+            _billReturnCauseQueryService = billReturnCauseQueryService;
+            _billReturnCauseQueryService.NotNull(nameof(billReturnCauseQueryService));
 
             _bedBesQueryService = bedBesQueryService;
             _bedBesQueryService.NotNull(nameof(bedBesQueryService));
@@ -337,7 +345,6 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         private async Task<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>> GetResult(IEnumerable<AutoBackGetByBargeDto> returnedInfo, ReturnBillSetConfirmInputDto input, MemberInfoGetDto memberInfo)
         {
             AutoBackGetByBargeDto firstAutoBackInfo = returnedInfo.FirstOrDefault();
-            string description = "";//todo
 
             AutoBackGetByBargeDto bedBes = returnedInfo.ElementAt(0);
             AutoBackGetByBargeDto newCalculation = returnedInfo.ElementAt(1);
@@ -489,11 +496,18 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 IsSpecial = bedBes.EdarehK,
                 Lavazem = 0
             };
+         
+            string description = await GetDescription(memberInfo, bedBes);
             ReturnBillOutputDto data = new(previousValues, currentValues, returnValues);
             ReturnBillHeaderOutputDto header = new(bedBes.DateBed, description, memberInfo.ZoneTitle, input.ConfirmedNumber, string.Empty, input.IsConfirmed, string.Empty);
 
             FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = new(_title, header, data);
             return result;
+        }
+        private async Task<string> GetDescription(MemberInfoGetDto customerInfo, AutoBackGetByBargeDto bedBesValue)
+        {
+            BillReturnCauseGetDto returnCause = await _billReturnCauseQueryService.Get(new SearchShortInputDto { Id = (short)bedBesValue.Elat });
+            return string.Format(Literals.WaterReturnDescription, customerInfo.BillId, customerInfo.ReadingNumber, customerInfo.FullName, customerInfo.UsageTitle, returnCause.Title, bedBesValue.TedGhabs, bedBesValue.PriDate, bedBesValue.TodayDate, bedBesValue.Modat);
         }
     }
 }

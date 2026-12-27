@@ -29,19 +29,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
 
         private string GetQuery(string dbName)
         {
-            return $@";With AmountConfirmTracking AS
-					(
-					    SELECT
-							ZoneId,
-					        TrackNumber,
-					        DateAndTime,
-					        DateTimeJalali,
-					        Status,
-					        Rn = ROW_NUMBER() OVER (PARTITION BY trackNumber ORDER BY DateAndTime DESC)
-					    FROM AbAndFazelab.dbo.Tracking
-					    WHERE ZoneId = @ZoneId
-					),
-					MoshtrakInfo AS
+            return $@";With MoshtrakInfo AS
 					(
 						SELECT
 							t46.C0 RegionId,
@@ -50,7 +38,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
 							t51.C2 ZoneTitle,
 							m.Radif CustomerNumber,
 							m.TrackingNumber,
-							a.TrackNumber,
+							t.TrackNumber,
 							TRIM(m.name) FirstName,
 							TRIM(m.family) Surname,
 							TRIM(m.name) + ' ' + TRIM(m.family) FullName,
@@ -62,12 +50,12 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
 							TRIM(m.post_cod)PostalCode,
 							TRIM(m.NeighbourBillID) NeighbourBillId,
 							m.C99 NotificationNumber,
-							a.DateAndTime AmountRegisteredDateTime,
-							a.DateTimeJalali AmountRegisteredDateJalali,
+							t.DateAndTime AmountRegisteredDateTime,
+							t.DateTimeJalali AmountRegisteredDateJalali,
 							m.Sabt
 						FROM [{dbName}].dbo.moshtrak m
-						Join AmountConfirmTracking a
-							ON m.Town = a.ZoneId AND m.TrackingNumber = a.TrackNumber AND a.Status = 75 AND a.Rn = 1
+						Join [AbAndFazelab].dbo.Tracking t
+							ON m.Town = t.ZoneId AND m.TrackingNumber = t.TrackNumber AND t.Status = 75 AND t.IsConsiderd = 0
 						Left Join Db70.dbo.T51 t51
 						    ON m.town=t51.C0
 						Left Join Db70.dbo.t46 t46

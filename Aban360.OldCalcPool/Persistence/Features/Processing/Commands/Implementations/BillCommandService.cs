@@ -455,7 +455,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Commands.Implement
                     	    PreviousNumber=@previousNumber AND
                     	    NextDay=@CurrentDateJalali AND
                     	    NextNumber=@CurrentNumber AND
-                            TypeCode=1
+                            TypeCode IN (1,8) -- حذف قبض و بسته و مانع
                          ORDER BY RegisterDay DESC, Id DESC)
                          DELETE FROM DeleteCte;";
         }

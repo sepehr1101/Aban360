@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using ReportPoolDomain = Aban360.ReportPool.Domain.Features.Transactions;
 using System.Data;
+using Aban360.ReportPool.Domain.Base;
 
 namespace Aban360.OldCalcPool.Application.Features.Processing.Services;
 public interface IBillRemovalService
@@ -55,7 +56,7 @@ internal sealed class BillRemovalService : AbstractBaseConnection, IBillRemovalS
     private readonly IVariabOperationValidationService _variabService;
     private readonly IBedBesQueryService _bedBesQueryService;
     private readonly ITavizQueryService _tavizQueryService;
-    private int _operator = 666;
+    private int _operator = ReportLiterals.RayabOperator;
     public async Task RemoveBillAsync(RemoveBillInputDto input, IAppUser appUser, CancellationToken cancellationToken)
     {
         RemoveBillDataInputDto removeBill = await RemoveBillGetRemoveBillInputDto(input);
