@@ -1376,7 +1376,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 customerInfo.ZoneId, customerInfo.CustomerNumber, transaction, cancellationToken);
             if (latestState == (int)CounterStateCodeEnum.Malfunction)
             {
-                return new NowGenerateBillOutputDto(SmsTemplates.NowGenerateBillMeterMalfunctionReason, (int)NowGenerateBillErrorCodeEnum.BadRequest)
+                return new NowGenerateBillOutputDto(SmsTemplates.NowGenerateBillMeterMalfunctionReason, (int)NowGenerateBillErrorCodeEnum.MeterMalfunction)
                 {
                     SmsCategory = NowGenerateBillSmsCategoryEnum.MeterMalfunction
                 };

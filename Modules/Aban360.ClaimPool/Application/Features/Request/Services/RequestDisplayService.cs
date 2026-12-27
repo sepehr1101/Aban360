@@ -566,11 +566,16 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             }
 
             string sms = await BuildBrokerSms(trackingInfo, moshtrakInfo);
-            const string mobile = BrokerTestMobile;
+            string mobile = GetBrokerMobile(moshtrakInfo)
+                ?? throw new InvalidTrackingException("شماره همراه گیرنده پیامک ارجاع به کارگزار نامعتبر است.");
             await _smsOldHandler.Send(mobile, sms, trackId);
-            string opLogText = string.Format(OpLogLiterals.RequestBrokerResendSms, trackingInfo.TrackNumber, trackingInfo.BillId, mobile);
+            string opLogText = string.Format(OpLogLiterals.RequestBrokerResendSms, trackingInfo.TrackNumber, trackingInfo.BillId, SmsRecipient.Mask(mobile));
             await _opLogCommandService.Insert(opLogText, appUser);
         }
+        private static string? GetBrokerMobile(MoshtrakOutputDto request) =>
+            SmsRecipient.Normalize(string.IsNullOrWhiteSpace(request.NotificationMobile)
+                ? request.MobileNumber : request.NotificationMobile);
+
         private async Task<string> BuildBrokerSms(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
         {
             EquipmentBrokerZone? equipmentBrokerZoneInfo = await GetBrokerInfo(moshtrakInfo.BrokerId, trackingInfo.ZoneId);

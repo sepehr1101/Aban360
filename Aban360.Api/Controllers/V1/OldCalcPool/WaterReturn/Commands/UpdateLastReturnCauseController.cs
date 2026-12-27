@@ -9,7 +9,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.WaterReturn.Commands;
 public sealed class UpdateLastReturnCauseController(IUpdateLastReturnCauseHandler handler) : BaseController
 {
     [HttpPost("update-last-cause")]
-    [TypeFilter(typeof(EndpointAuthorizationFilter))]
+    //[TypeFilter(typeof(EndpointAuthorizationFilter))]
     [ProducesResponseType(typeof(ApiResponseEnvelope<UpdatedReturnCause>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Update([FromBody] UpdateLastReturnCauseInput input, CancellationToken token)
         => Ok(await handler.Handle(input, CurrentUser, token));

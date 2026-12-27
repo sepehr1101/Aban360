@@ -10,6 +10,9 @@ namespace Aban360.NotificationPool.Application.Extensions
     {
         public static void AddNotificationPoolApplicationInjections(this IServiceCollection services)
         {           
+            // The legacy query string contains the recipient, key and SMS body.
+            services.AddHttpClient("172").RemoveAllLoggers();
+            services.AddHttpClient(Aban360.Common.Literals.HttpClientNames.Sms).RedactLoggedHeaders(_ => true);
             services.AddScoped<ISmsStateTemplateQueryService, SmsStateTemplateQueryService>();
             services.Scan(scan =>
                           scan
