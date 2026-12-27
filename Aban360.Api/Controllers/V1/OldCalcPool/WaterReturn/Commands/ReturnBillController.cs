@@ -52,6 +52,18 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.WaterReturn.Commands
             FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billHandler.Handle(input, CurrentUser, cancellationToken);
             return Ok(result);
         }
+     
+        [HttpPost]
+        [Route("both-sti")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<JsonReportId>), StatusCodes.Status200OK)]
+        [TypeFilter(typeof(EndpointAuthorizationFilter))]
+        public async Task<IActionResult> GetReturnBothSti([FromBody] ReturnBillInputDto input, CancellationToken cancellationToken)
+        {
+            int reportCode = (int)StiReportCodeLiterals.ReturnBill;
+            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billHandler.Handle(input, CurrentUser, cancellationToken);
+            JsonReportId reportId = await JsonOperation.ExportToJsonFlat(result, cancellationToken, reportCode, true);
+            return Ok(reportId);
+        }
 
         [HttpPost]
         [Route("partial")]
