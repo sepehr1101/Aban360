@@ -175,6 +175,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
                 NowGenerateBillSmsCategoryEnum.Subscription => SmsTemplates.NowGenerateBillSubscriptionReason,
                 NowGenerateBillSmsCategoryEnum.ReadingReview => SmsTemplates.NowGenerateBillReadingReviewReason,
                 NowGenerateBillSmsCategoryEnum.RecentBill => SmsTemplates.NowGenerateBillRecentBillReason,
+                NowGenerateBillSmsCategoryEnum.MeterMalfunction => SmsTemplates.NowGenerateBillMeterMalfunctionReason,
                 _ => SmsTemplates.NowGenerateBillSystemReason
             };
         }

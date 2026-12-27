@@ -213,7 +213,8 @@ public sealed class ExistingScenariosTests
         Check(recentBill.ErrorCode == (int)NowGenerateBillErrorCodeEnum.Low && recentBill.SmsCategory == NowGenerateBillSmsCategoryEnum.RecentBill,
             "Recent issuance keeps its API error code and is distinct from low consumption for SMS");
 
-        foreach (bool limitReached in new[] { true, false })
+        NowGenerateBillOutputDto brokenMeter = null!;
+        foreach ((bool limitReached, int latestState) in new[] { (false, 1), (true, 0), (false, 4) })
         {
             int historyCalls = 0;
             int calculationCalls = 0;
@@ -239,6 +240,8 @@ public sealed class ExistingScenariosTests
                                 LastMeterDateJalali = DateTime.Now.AddDays(-30).ToShortPersianDateString()
                             });
                     }
+                    if (parameter.ParameterType == typeof(IBedBesQueryService) && method.Name == "GetLatestBillCounterState")
+                        return Task.FromResult<int?>(latestState);
                     if (parameter.ParameterType == typeof(IBedBesQueryService)
                         && method.Name == "HasConsecutiveSelfClaimBills")
                     {
@@ -256,7 +259,15 @@ public sealed class ExistingScenariosTests
                     throw new Exception("Unexpected dependency: " + method.Name);
                 })).ToArray();
             var limitHandler = (IBillGenerationService)Activator.CreateInstance(handlerType, limitArguments)!;
-            if (limitReached)
+            if (latestState == 1)
+            {
+                brokenMeter = await limitHandler.NowGenerateBillAsync(valid, new AppUserManual(), CancellationToken.None);
+                Check(brokenMeter.ErrorCode == (int)NowGenerateBillErrorCodeEnum.BadRequest
+                    && brokenMeter.SmsCategory == NowGenerateBillSmsCategoryEnum.MeterMalfunction
+                    && historyCalls == 0 && calculationCalls == 0,
+                    "Malfunction blocks immediate issuance before calculation");
+            }
+            else if (limitReached)
             {
                 var output = await limitHandler.NowGenerateBillAsync(valid, new AppUserManual(), CancellationToken.None);
                 Check(output.ErrorCode == (int)NowGenerateBillErrorCodeEnum.NotAvailableNow
@@ -294,6 +305,7 @@ public sealed class ExistingScenariosTests
             (NowGenerateBillErrorCodeEnum.High, "مبلغ دوره جاری بیش از 5میلیون تومان است.", null, SmsTemplates.NowGenerateBillReadingReviewReason),
             (NowGenerateBillErrorCodeEnum.Low, "مصرف دوره جاری نمی‌تواند کمتر از 2مترمکعب باشد.", null, SmsTemplates.NowGenerateBillReadingReviewReason),
             (NowGenerateBillErrorCodeEnum.Low, recentBill.Message, recentBill.SmsCategory, SmsTemplates.NowGenerateBillRecentBillReason),
+            (NowGenerateBillErrorCodeEnum.BadRequest, brokenMeter.Message, brokenMeter.SmsCategory, SmsTemplates.NowGenerateBillMeterMalfunctionReason),
             (NowGenerateBillErrorCodeEnum.BadRequest, unauthorized.Message, unauthorized.SmsCategory, SmsTemplates.NowGenerateBillSystemReason),
             (NowGenerateBillErrorCodeEnum.NotAvailableNow, "سیستم قادر به محاسبه نیست", null, SmsTemplates.NowGenerateBillSystemReason)
         };

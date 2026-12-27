@@ -58,7 +58,7 @@ namespace Aban360.OldCalcPool.Persistence.Features.WaterReturn.Command.Implement
                     	edareh_k, date_sbt, Avarez           
                     From [{dbName}].dbo.REPAIR
                     Where 
-                        id = Id AND
+                        id = @Id AND
                     	town = @ZoneId AND
                     	radif = @CustomerNumber AND
                     	jalase_no = @MinutesNumber;

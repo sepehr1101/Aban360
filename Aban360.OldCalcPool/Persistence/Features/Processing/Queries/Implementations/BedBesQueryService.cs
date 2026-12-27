@@ -27,6 +27,18 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
         {
         }
 
+        public Task<int?> GetLatestBillCounterState(int zoneId, int customerNumber, IDbTransaction transaction, CancellationToken token)
+        {
+            string sql = $"""
+                SELECT TOP (1) cod_vas
+                FROM [{GetDbName(zoneId)}].dbo.bed_bes WITH (READCOMMITTED)
+                WHERE town = @zoneId AND radif = @customerNumber AND del = 0
+                ORDER BY date_bed DESC, id DESC
+                """;
+            return transaction.Connection!.QuerySingleOrDefaultAsync<int?>(
+                new CommandDefinition(sql, new { zoneId, customerNumber }, transaction, cancellationToken: token));
+        }
+
         public async Task<bool> HasConsecutiveSelfClaimBills(int zoneId, int customerNumber, int periodLimit)
         {
             if (periodLimit <= 0)
@@ -564,7 +576,10 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
                     	r.ted_khane as HouseholdNumber,
 						r.modat Duration,
 						r.elat ReturnCauseId,
-						rc.Title ReturnCauseTitle,
+						CASE WHEN r.[type] = '4' AND r.elat = 1 THEN
+                            RTRIM(N'اصلاحات مثبت' + N' ' + ISNULL(w.ModifyCauseTitle COLLATE DATABASE_DEFAULT, N''))
+                            ELSE rc.Title COLLATE DATABASE_DEFAULT
+                        END ReturnCauseTitle,
 						r.jalase_no MinutesNumber,
 						r.ted_ghabs BillCount
                     FROM [{dbName}].dbo.REPAIR r
@@ -580,6 +595,17 @@ namespace Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Implementa
 						ON r.town=t51.c0
 					JOIN [Db70].dbo.BillReturnCause rc
 						ON r.elat=rc.Id
+                    OUTER APPLY (
+                        SELECT CASE WHEN COUNT(DISTINCT b.ModifyCauseTitle) = 1
+                                    THEN NULLIF(TRIM(MAX(b.ModifyCauseTitle)), N'') END AS ModifyCauseTitle
+                        FROM [CustomerWarehouse].dbo.Bills b
+                        WHERE r.[type] = '4' AND r.elat = 1
+                          AND b.ZoneId = r.town AND b.CustomerNumber = r.radif AND b.TypeCode = 3
+                          AND b.RegisterDay = r.date_bed COLLATE Persian_100_CI_AI
+                          AND b.PreviousDay = r.pri_date COLLATE Persian_100_CI_AI
+                          AND b.NextDay = r.today_date COLLATE Persian_100_CI_AI
+                          AND b.SumItems = r.baha
+                    ) w
                     WHERE r.town = @ZoneId
                     ORDER BY r.radif DESC,r.date_bed Desc";
         }

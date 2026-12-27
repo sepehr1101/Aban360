@@ -17,6 +17,8 @@ namespace Aban360.Common.Literals
             "کارکرد اعلام‌شده نیاز به بررسی دارد. ";
         public const string NowGenerateBillRecentBillReason =
             "به دلیل صدور قبض اخیر، در حال حاضر امکان صدور قبض جدید وجود ندارد.";
+        public const string NowGenerateBillMeterMalfunctionReason =
+            "در آخرین قبض شما، وضعیت کنتور «خراب» ثبت شده است. لطفاً برای پیگیری تعویض کنتور با امور مشترکین آبفا تماس بگیرید.";
         public const string NowGenerateBillSystemReason =
             "درخواست شما در حال حاضر قابل انجام نیست. لطفاً در زمان دیگری اقدام کنید.";
 
