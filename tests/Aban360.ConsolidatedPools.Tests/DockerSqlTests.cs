@@ -126,6 +126,7 @@ internal static class DockerSqlTests
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "001_PaymentPool_Base_Atlas.sql"));
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "002_BankReceipt_Atlas.sql"));
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "003_BankReceipt_IndependentPayments.sql"));
+        await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "006_BankReceipt_RejectedRetry.sql"));
         await using PaymentPoolContext atlasContext = new(new DbContextOptionsBuilder<PaymentPoolContext>().UseSqlServer(atlas).Options);
         Bank bank = new() { BankName = "Test bank", CentralBankCode = "999" };
         atlasContext.Banks.Add(bank);
@@ -143,6 +144,22 @@ internal static class DockerSqlTests
             .Get(import.Id, userId, CancellationToken.None);
         Program.Check(savedImport.BankId == bank.Id && savedImport.FileName == import.FileName &&
             savedImport.Status == BankReceiptImportStatus.Uploaded, "The bank receipt import did not round-trip through Atlas.");
+
+        IBankReceiptImportRepository receipts = scoped.GetRequiredService<IBankReceiptImportRepository>();
+        savedImport.Status = BankReceiptImportStatus.Reconciled;
+        await receipts.Save(savedImport, savedImport.Version, CancellationToken.None);
+        savedImport.Status = BankReceiptImportStatus.Rejected;
+        await receipts.Save(savedImport, savedImport.Version, CancellationToken.None);
+        BankReceiptImport retry = new()
+        {
+            Id = Guid.NewGuid(), UserId = userId, BankId = bank.Id, BankName = bank.BankName,
+            FileName = import.FileName, FileHash = import.FileHash, CreatedAt = DateTime.UtcNow
+        };
+        await receipts.Create(retry, CancellationToken.None);
+        Xunit.Assert.Equal(BankReceiptImportStatus.Rejected, (await receipts.Get(import.Id, userId, CancellationToken.None)).Status);
+        Xunit.Assert.Equal(BankReceiptImportStatus.Uploaded, (await receipts.Get(retry.Id, userId, CancellationToken.None)).Status);
+        retry.Id = Guid.NewGuid();
+        await Xunit.Assert.ThrowsAsync<Aban360.Common.Exceptions.BaseException>(() => receipts.Create(retry, CancellationToken.None));
 
         await BankReceiptDistributionDockerSqlTests.RunAsync(database, scoped, userId);
         await BankReceiptPerformanceDockerSqlTests.RunAsync(database, scoped, userId);

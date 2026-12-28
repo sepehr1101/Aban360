@@ -111,7 +111,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
         public async Task<BankReceiptDisplayDto> BankReceiptFlowDisplayAsync(Guid id, Guid userId, CancellationToken cancellationToken) => BankReceiptFlowToDisplay(await _bankReceiptBankReceiptFlowrepository.Get(id, userId, cancellationToken));
         public async Task<BankReceiptReconcileDto> BankReceiptFlowReconcileAsync(Guid id, Guid userId, CancellationToken cancellationToken)
         {
-            var import = await _bankReceiptBankReceiptFlowrepository.Get(id, userId, cancellationToken);
+            BankReceiptImport import = await BankReceiptTimeout.RunAsync("Atlas / خواندن فایل وصول (BankReceiptImport)",
+                () => _bankReceiptBankReceiptFlowrepository.Get(id, userId, cancellationToken));
             BankReceiptFlowEnsureUndecided(import);
             if (import.Status == BankReceiptImportStatus.Uploaded)
                 throw new BaseException("ابتدا صحت‌سنجی فایل را اجرا کنید.");
@@ -133,7 +134,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
 
             import.Status = BankReceiptImportStatus.Reconciled;
             BankReceiptFlowSetExclusionReasons(import);
-            await _bankReceiptBankReceiptFlowrepository.Save(import, version, cancellationToken);
+            await BankReceiptTimeout.RunAsync("Atlas / ذخیره نتیجه مغایرت‌گیری",
+                () => _bankReceiptBankReceiptFlowrepository.Save(import, version, cancellationToken));
             return new(import.Version, import.DataRowCount, import.DataRowCount - import.Rows.Count + import.Rows.Count(r => r.Issues.Count != 0), import.Rows)
             {
                 CanConfirm = BankReceiptFlowReady(import)
@@ -197,13 +199,14 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
                 throw new BaseException("بیش از یک سرویس مغایرت‌گیری ثبت شده است.");
 
             return services.Length == 1
-                ? await services[0].Reconcile(rows, cancellationToken)
+                ? await BankReceiptTimeout.RunAsync($"تطبیق مشترک و شهر ({rows.Length} رکورد)",
+                    () => services[0].Reconcile(rows, cancellationToken))
                 : new Dictionary<int, BankReceiptMatch>();
         }
 
         private async Task BankReceiptFlowParse(BankReceiptImport import)
         {
-            var bank = await _banks.Get(import.BankId);
+            var bank = await BankReceiptTimeout.RunAsync("Atlas / خواندن اطلاعات بانک (Bank)", () => _banks.Get(import.BankId));
             _parser.Parse(import, bank.CentralBankCode, bank._3Char ?? string.Empty);
             EnsureFileStructure(import);
         }
@@ -223,7 +226,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
         private async Task BankReceiptFlowMarkDuplicates(BankReceiptImport import, CancellationToken cancellationToken)
         {
             IEnumerable<BankReceiptRow> candidates = import.Rows.Where(r => r.Hash.Length != 0 && r.Issues.Count == 0 && !r.IsExcluded);
-            IReadOnlySet<string> hashes = await _bankReceiptBankReceiptFlowrepository.FindCommittedPayments(candidates, cancellationToken);
+            IReadOnlySet<string> hashes = await BankReceiptTimeout.RunAsync("Atlas / کنترل پرداخت تکراری",
+                () => _bankReceiptBankReceiptFlowrepository.FindCommittedPayments(candidates, cancellationToken));
             foreach (var row in import.Rows.Where(r => hashes.Contains(r.Hash) && r.Issues.All(i => i.Code != "AlreadyPaid")))
                 row.Issues.Add(new("AlreadyPaid", "این پرداخت قبلاً در سامانه ثبت شده است.", row.LineNumber));
         }

@@ -42,7 +42,7 @@ INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [D
 GO
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک سینا', N'', N'ibl32 ibl-sina', N'59', N'')
 GO
-INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'قرض الحسنه مهر', N'', N'ibl32 ibl-miran', N'60', N'')
+INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'قرض الحسنه مهر', N'QMB', N'ibl32 ibl-miran', N'60', N'')
 GO
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک شهر', N'CTY', N'ibl32 ibl-shahr', N'61', N'')
 GO
