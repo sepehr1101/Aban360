@@ -172,7 +172,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             }
 
             BedBesCreateDto bedBesResult = _returnBillBaseHandler.GetBedbes(bedBesInfo, customerInfo);
-            long inputAmounts = inputDto.Item1 + inputDto.Item2 + inputDto.Item3 + inputDto.Item4 + inputDto.Item5 + inputDto.Item6 + inputDto.Item10 + inputDto.Item11 + inputDto.Item13 + inputDto.Item14 + inputDto.Item16;
+            long inputAmounts = checked(inputDto.Item1 + inputDto.Item2 + inputDto.Item3 + inputDto.Item4 + inputDto.Item5 + inputDto.Item6 + inputDto.Item10 + inputDto.Item11 + inputDto.Item13 + inputDto.Item14 + inputDto.Item16);
             if (inputAmounts > bedBesResult.Baha)
             {
                 throw new ReturnedBillException(ExceptionLiterals.InvalidInputAmountGTBedBes);
@@ -346,7 +346,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
         }
         private RepairCreateDto GetRepairDto(BedBesCreateDto bedBesDto, CustomerLastInfoGetDto memberInfo, ReturnBillManualInputDto inputDto, int minutesNumber, int billCount, long debtAmount)
         {
-            long amount = inputDto.Item1 + inputDto.Item2 + inputDto.Item3 + inputDto.Item4 + inputDto.Item5 + inputDto.Item6 + inputDto.Item10 + inputDto.Item11 + inputDto.Item13 + inputDto.Item14 + inputDto.Item16;
+            long amount = checked(inputDto.Item1 + inputDto.Item2 + inputDto.Item3 + inputDto.Item4 + inputDto.Item5 + inputDto.Item6 + inputDto.Item10 + inputDto.Item11 + inputDto.Item13 + inputDto.Item14 + inputDto.Item16);
             return new RepairCreateDto()
             {
                 Town = bedBesDto.Town,
@@ -370,8 +370,8 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 Mohlat = bedBesDto.Mohlat,
                 Baha = amount,
                 AbonAb = inputDto.Item3,
-                Pard = amount + debtAmount,
-                Jam = amount + debtAmount,
+                Pard = (decimal)amount + debtAmount,
+                Jam = (decimal)amount + debtAmount,
                 CodVas = bedBesDto.CodVas,
                 Ghabs = "0",
                 Del = false,

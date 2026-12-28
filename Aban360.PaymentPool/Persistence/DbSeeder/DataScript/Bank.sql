@@ -44,7 +44,7 @@ INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [D
 GO
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'قرض الحسنه مهر', N'', N'ibl32 ibl-miran', N'60', N'')
 GO
-INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک شهر', N'', N'ibl32 ibl-shahr', N'61', N'')
+INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک شهر', N'CTY', N'ibl32 ibl-shahr', N'61', N'')
 GO
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک تات', N'', N'', N'62', N'')
 GO
@@ -54,7 +54,7 @@ INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [D
 GO
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک حکمت ایرانیان', N'', N'ibl32 ibl-hi', N'65', N'')
 GO
-INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک دی', N'', N'ibl32 ibl-day', N'66', N'')
+INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک دی', N'DAY', N'ibl32 ibl-day', N'66', N'')
 GO
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) VALUES (N'بانک ایران زمین', N'', N'ibl32 ibl-iz', N'69', N'')
 GO
