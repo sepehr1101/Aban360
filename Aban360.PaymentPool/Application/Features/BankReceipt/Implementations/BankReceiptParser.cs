@@ -24,25 +24,47 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 return;
             }
             string normalizedBankCode = bankCode.Trim().PadLeft(2, '0');
+            // These codes were missing from the original bank seed data.
+            if (string.IsNullOrWhiteSpace(bankIdentifier))
+                bankIdentifier = normalizedBankCode switch { "61" => "CTY", "66" => "DAY", _ => bankIdentifier };
             bool isMellat = normalizedBankCode == "12";
+            using StringReader reader = new(Encoding.ASCII.GetString(import.Content));
+            string? header = reader.ReadLine();
+            bool legacy = (normalizedBankCode is "16" or "19") && header?.Length == 30;
+            bool tejaratTotal = normalizedBankCode == "18" && import.FileName.StartsWith("TEJ.TOTAL.", StringComparison.OrdinalIgnoreCase);
+            int dateLength = legacy ? 6 : 8;
+            int amountLength = legacy || tejaratTotal ? 10 : 20;
+            int countLength = legacy || tejaratTotal ? 8 : 12;
+            int headerLength = 6 + dateLength + amountLength + countLength;
+            int rowLength = 40 + dateLength;
             string subsidiaryPattern = isMellat ? "0?[0-9]{3}" : "[0-9]{3}";
             string suffixPattern = isMellat
                 ? $@"(?:\.(?<subsidiary>{subsidiaryPattern})|(?<composite>CMP)\.[0-9]{{4}})"
                 : $@"\.(?<subsidiary>{subsidiaryPattern})";
+            if (normalizedBankCode == "56")
+                suffixPattern = @"\.(?<subsidiary>[0-9]{3}|t037)";
+            string datePattern = legacy ? (normalizedBankCode == "19" ? "[0-9]{5,6}" : "[0-9]{6}") : "[0-9]{8}";
+            string copySuffix = normalizedBankCode == "14" ? "(?:_[0-9]+)?" : string.Empty;
+            string namePattern = tejaratTotal
+                ? @"\A(?<prefix>TEJ)\.TOTAL\.(?<date>[0-9]{8})\.txt\z"
+                : $@"\A(?<prefix>[A-Z]{{3}})(?<date>{datePattern})(?<utility>[A-Z]{{2}})[0-9]{{3}}{copySuffix}{suffixPattern}\z";
             Match name = Regex.Match(import.FileName,
-                $@"\A([A-Z]{{3}})([0-9]{{8}})([A-Z]{{2}})([0-9]{{3}}){suffixPattern}\z",
+                namePattern,
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             if (!name.Success)
-                import.Issues.Add(new("FileName", "نام فایل با الگوی بانک، تاریخ، شرکت، توالی و کد تابعه مطابقت ندارد."));
-            using var reader = new StringReader(Encoding.ASCII.GetString(import.Content));
-            var header = reader.ReadLine();
-            if (!Numeric(header, 46))
-                import.Issues.Add(new("Header", "سطر اول باید شامل ۴۶ رقم باشد.", 1));
+            {
+                string message = GetFileNameError(import.FileName, bankIdentifier, normalizedBankCode, legacy, tejaratTotal);
+                if (header?.Length != headerLength)
+                    message += $" سربرگ (سطر ۱) نیز به‌جای {headerLength} رقم، {header?.Length ?? 0} کاراکتر دارد.";
+                import.Issues.Add(new("FileName", message));
+            }
+            if (!Numeric(header, headerLength))
+                import.Issues.Add(new("Header", $"سربرگ باید شامل {headerLength} رقم لاتین باشد؛ طول سربرگ دریافتی {header?.Length ?? 0} کاراکتر است.", 1));
             else
             {
-                bool validAmount = long.TryParse(header!.AsSpan(14, 20), NumberStyles.None, CultureInfo.InvariantCulture, out long amount)
+                bool validAmount = long.TryParse(header!.AsSpan(6 + dateLength, amountLength), NumberStyles.None, CultureInfo.InvariantCulture, out long amount)
                     && amount <= long.MaxValue / 1000;
-                bool validCount = int.TryParse(header.AsSpan(34, 12), NumberStyles.None, CultureInfo.InvariantCulture, out int recordCount);
+                bool validCount = int.TryParse(header.AsSpan(6 + dateLength + amountLength, countLength), NumberStyles.None, CultureInfo.InvariantCulture, out int recordCount);
                 if (!validAmount)
                     import.Issues.Add(new("Total", "مبلغ کل سربرگ خارج از محدوده معتبر است.", 1));
                 if (!validCount)
@@ -51,7 +73,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 import.Header = new()
                 {
                     UtilityCode = header![..1], SubUtilityCode = header.Substring(1, 3),
-                    BankCode = header.Substring(4, 2), SendDate = header.Substring(6, 8),
+                    BankCode = header.Substring(4, 2), SendDate = NormalizeDate(header.Substring(6, dateLength), legacy),
                     Amount = validAmount ? amount * 1000 : 0,
                     RecordCount = validCount ? recordCount : 0
                 };
@@ -63,46 +85,63 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                     import.Issues.Add(new("Utility", "فایل متعلق به آبفا نیست.", 1));
                 if (name.Success)
                 {
-                    string prefix = name.Groups[1].Value;
+                    string prefix = name.Groups["prefix"].Value;
                     if (!prefix.Equals(bankIdentifier, StringComparison.OrdinalIgnoreCase) &&
                         !(isMellat && prefix.Equals("CMP", StringComparison.OrdinalIgnoreCase)))
                         import.Issues.Add(new("BankIdentifier", "مشخصه بانک در نام فایل با بانک انتخاب‌شده مطابقت ندارد."));
-                    if (name.Groups[2].Value != import.Header.SendDate)
+                    string fileDate = NormalizeDate(name.Groups["date"].Value.PadLeft(dateLength, '0'), legacy);
+                    if (fileDate != import.Header.SendDate)
                         import.Issues.Add(new("FileSendDate", "تاریخ نام فایل با تاریخ Header مطابقت ندارد."));
-                    if (!name.Groups[3].Value.Equals("WA", StringComparison.OrdinalIgnoreCase))
+                    if (!tejaratTotal && !name.Groups["utility"].Value.Equals("WA", StringComparison.OrdinalIgnoreCase))
                         import.Issues.Add(new("FileUtility", "نوع شرکت در نام فایل متعلق به آبفا نیست."));
                     bool composite = name.Groups["composite"].Success;
-                    if (composite
-                        ? !prefix.Equals(bankIdentifier, StringComparison.OrdinalIgnoreCase) || import.Header.SubUtilityCode != "000"
-                        : name.Groups["subsidiary"].Value[^3..] != import.Header.SubUtilityCode)
-                        import.Issues.Add(new("SubUtilityCode", "کد شرکت تابعه در نام فایل با Header مطابقت ندارد."));
+                    if (composite)
+                    {
+                        if (!prefix.Equals(bankIdentifier, StringComparison.OrdinalIgnoreCase) || import.Header.SubUtilityCode != "000")
+                            import.Issues.Add(new("SubUtilityCode", $"فایل تجمیعی «{import.FileName}» باید با کد بانک «{bankIdentifier}» شروع شود و کد شرکت تابعه در سربرگ (کاراکترهای ۲ تا ۴) برابر 000 باشد؛ کد بانک در نام فایل «{prefix}» و کد شرکت تابعه در سربرگ «{import.Header.SubUtilityCode}» است.", 1));
+                    }
+                    else if (tejaratTotal)
+                    {
+                        if (import.Header.SubUtilityCode != "163")
+                            import.Issues.Add(new("SubUtilityCode", $"کد شرکت تابعه در سربرگ فایل تجمیعی تجارت باید 163 باشد؛ کد دریافتی {import.Header.SubUtilityCode} است.", 1));
+                    }
+                    else
+                    {
+                        string suffix = name.Groups["subsidiary"].Value;
+                        string fileSubUtilityCode = isMellat ? suffix[^3..] : suffix;
+                        if (!SubsidiaryMatches(normalizedBankCode, fileSubUtilityCode, import.Header.SubUtilityCode, legacy))
+                            import.Issues.Add(new("SubUtilityCode", $"کد شرکت تابعه در نام فایل «{import.FileName}» برابر {fileSubUtilityCode} است، اما در سربرگ (کاراکترهای ۲ تا ۴) برابر {import.Header.SubUtilityCode} است. لطفاً صحت کد شرکت تابعه را با بانک بررسی کنید.", 1));
+                    }
                 }
             }
-            var hashes = new HashSet<string>();
+            HashSet<string> hashes = new();
             string? line;
             int lineNumber = 1;
             while ((line = reader.ReadLine()) != null)
             {
                 lineNumber++;
                 import.DataRowCount++;
-                if (!Numeric(line, 48))
+                if (!Numeric(line, rowLength))
                 {
-                    import.Issues.Add(new("RowStructure", "سطر پرداخت باید شامل ۴۸ رقم باشد.", lineNumber));
+                    string message = $"سطر پرداخت باید شامل {rowLength} رقم لاتین باشد؛ طول سطر دریافتی {line.Length} کاراکتر است.";
+                    import.Issues.Add(new("RowStructure", message, lineNumber));
                     import.Rows.Add(new BankReceiptRow
                     {
                         LineNumber = lineNumber, RawData = line,
-                        Issues = new() { new("RowStructure", "سطر پرداخت باید شامل ۴۸ رقم باشد.", lineNumber) }
+                        Issues = new() { new("RowStructure", message, lineNumber) }
                     });
                     continue;
                 }
-                var row = new BankReceiptRow
+                // Canonicalize only the legacy date; the hash matches the equivalent 48-digit row.
+                string normalizedLine = legacy ? line.Insert(8, "14") : line;
+                BankReceiptRow row = new()
                 {
                     LineNumber = lineNumber, RawData = line, BankCode = normalizedBankCode, BranchCode = line[..6],
                     ChannelType = short.Parse(line.Substring(6, 2), CultureInfo.InvariantCulture),
-                    PayDate = line.Substring(8, 8), BillId = line.Substring(16, 13).TrimStart('0'),
-                    PaymentId = line.Substring(29, 13).TrimStart('0'), ReferenceCode = line.Substring(42, 6)
+                    PayDate = normalizedLine.Substring(8, 8), BillId = normalizedLine.Substring(16, 13).TrimStart('0'),
+                    PaymentId = normalizedLine.Substring(29, 13).TrimStart('0'), ReferenceCode = normalizedLine.Substring(42, 6)
                 };
-                row.Hash = Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(normalizedBankCode + ":" + line)));
+                row.Hash = Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(normalizedBankCode + ":" + normalizedLine)));
                 if (!hashes.Add(row.Hash)) row.Issues.Add(new("DuplicateRow", "پرداخت در فایل تکرار شده است.", lineNumber));
                 if (!ValidDate(row.PayDate)) row.Issues.Add(new("PayDate", "تاریخ پرداخت معتبر نیست.", lineNumber));
                 if (!Enum.IsDefined(typeof(PaymentMethodEnum), row.ChannelType)) row.Issues.Add(new("Channel", "روش پرداخت معتبر نیست.", lineNumber));
@@ -124,6 +163,51 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 if (import.Header.Amount != import.Rows.Sum(r => r.Amount))
                     import.Issues.Add(new("Total", "جمع مبلغ سطرها با مبلغ Header مطابقت ندارد."));
             }
+        }
+
+        // The observed short Jalali dates belong to 1400–1499; no Gregorian conversion is performed.
+        private static string NormalizeDate(string value, bool legacy) => legacy ? "14" + value : value;
+
+        private static bool SubsidiaryMatches(string bankCode, string fileCode, string headerCode, bool legacy)
+        {
+            // Bank-specific observed exceptions. Do not waive the subsidiary check for other codes/banks.
+            if (bankCode == "56" && fileCode.Equals("t037", StringComparison.OrdinalIgnoreCase))
+                return headerCode == "000";
+            return fileCode == headerCode || (bankCode == "54" && fileCode == "163" && headerCode == "057")
+                || (bankCode == "16" && legacy && fileCode == "090" && headerCode == "000");
+        }
+
+        private static string GetFileNameError(string fileName, string bankIdentifier, string bankCode, bool legacy, bool tejaratTotal)
+        {
+            bool isMellat = bankCode == "12";
+            string example = $"{bankIdentifier}14050101WA001.091";
+            string expected = $"الگوی مورد انتظار: {example} (کد سه‌حرفی بانک، تاریخ شمسی ۸ رقمی، WA، شماره توالی ۳ رقمی، نقطه و کد تابعه ۳ رقمی).";
+            if (legacy)
+                expected = $"الگوی مورد انتظار قالب قدیمی: {bankIdentifier}050101WA001.091 (تاریخ ۶ رقمی).";
+            if (legacy && bankCode == "19")
+                expected += " در صادرات تاریخ ۵ رقمی بدون صفر ابتدایی نیز مجاز است.";
+            if (tejaratTotal)
+                expected = "الگوی مورد انتظار فایل تجمیعی تجارت: TEJ.TOTAL.14050101.txt.";
+            if (bankCode == "56")
+                expected += " برای سامان پسوند t037 نیز مجاز است.";
+            if (bankCode == "14")
+                expected += " برای مسکن شماره نسخه مانند _26 قبل از نقطه نیز مجاز است.";
+            if (isMellat)
+                expected += $" برای بانک ملت پسوند ۴ رقمی با صفر اولیه و قالب تجمیعی مانند {bankIdentifier}14050101WA001CMP.1336 نیز مجاز است.";
+
+            Match parts = Regex.Match(fileName, @"\A[A-Z]{3}(?<date>[0-9]+)[A-Z]{2}[0-9]{3}\.(?<suffix>[^.]+)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            string details = string.Empty;
+            if (parts.Success)
+            {
+                string date = parts.Groups["date"].Value;
+                string suffix = parts.Groups["suffix"].Value;
+                int expectedDateLength = legacy ? 6 : 8;
+                if (date.Length != expectedDateLength && !(legacy && bankCode == "19" && date.Length == 5))
+                    details += $" بخش تاریخ «{date}» به‌جای {expectedDateLength} رقم، {date.Length} رقم دارد.";
+                if (!Regex.IsMatch(suffix, isMellat ? @"\A0?[0-9]{3}\z" : @"\A[0-9]{3}\z") && !(bankCode == "56" && suffix.Equals("t037", StringComparison.OrdinalIgnoreCase)))
+                    details += $" پسوند «{suffix}» با قالب عددی کد شرکت تابعه مطابقت ندارد.";
+            }
+            return $"نام فایل «{fileName}» با الگوی وصول بانکی مطابقت ندارد.{details} {expected} قالب فایل را با بانک بررسی کنید؛ صرفاً تغییر نام فایل لزوماً کافی نیست.";
         }
 
         private static bool Numeric(string? value, int length) => value?.Length == length && value.All(c => c >= '0' && c <= '9');

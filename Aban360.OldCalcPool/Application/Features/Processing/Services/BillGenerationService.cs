@@ -1375,6 +1375,16 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
                 return customerValidateResult;
             }
 
+            int? latestState = await _bedBesQueryService.GetLatestBillCounterState(
+                customerInfo.ZoneId, customerInfo.CustomerNumber, transaction, cancellationToken);
+            if (latestState == (int)CounterStateCodeEnum.Malfunction)
+            {
+                return new NowGenerateBillOutputDto(SmsTemplates.NowGenerateBillMeterMalfunctionReason, (int)NowGenerateBillErrorCodeEnum.MeterMalfunction)
+                {
+                    SmsCategory = NowGenerateBillSmsCategoryEnum.MeterMalfunction
+                };
+            }
+
             NowGenerateBillOutputDto? previousInfoValidate = NowGenerateBillPreviousInfoValidate(inputDto, customerInfo);
             if (previousInfoValidate is not null)
             {

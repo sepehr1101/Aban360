@@ -86,10 +86,14 @@ public sealed class BrokerSmsOpLogTests
     [Theory]
     [InlineData("success")]
     [InlineData("sms-failure")]
+    [InlineData("fallback")]
+    [InlineData("missing")]
+    [InlineData("invalid-mobile")]
     [InlineData("invalid-status")]
     public async Task ResendLogsOnlyAcceptedSmsWithActualRecipientAndUser(string scenario)
     {
-        const string recipient = "09135742556";
+        string recipient = scenario == "fallback" ? "09350000000" : "09000000000";
+        string masked = scenario == "fallback" ? "093******00" : "090******00";
         TrackingOutputDto tracking = new()
         {
             TrackId = Guid.NewGuid(), TrackNumber = 8123, ZoneId = 131420,
@@ -99,7 +103,8 @@ public sealed class BrokerSmsOpLogTests
         MoshtrakOutputDto request = new()
         {
             ZoneTitle = "test-zone", FullName = "test-customer", MeterDiameterId = 1,
-            CounterType = 1, BrokerId = 1, KitId = 5, NotificationMobile = "09000000000",
+            CounterType = 1, BrokerId = 1, KitId = 5, NotificationMobile = scenario switch { "missing" or "fallback" => " ", "invalid-mobile" => "bad", _ => "۹۰۰۰۰۰۰۰۰۰" },
+            MobileNumber = scenario == "missing" ? "" : "09350000000",
         };
         IAppUser user = new AppUserManual();
         List<string> calls = [];
@@ -131,7 +136,7 @@ public sealed class BrokerSmsOpLogTests
             if (parameter.ParameterType == typeof(IOpLogCommandService))
             {
                 Assert.Equal(nameof(IOpLogCommandService.Insert), method.Name);
-                Assert.Equal($"ارسال مجدد پیامک ارجاع به کارگزار بابت شماره پیگیری {tracking.TrackNumber} و شناسه قبض {tracking.BillId} به شماره همراه {recipient} انجام شد.", arguments[0]);
+                Assert.Equal($"ارسال مجدد پیامک ارجاع به کارگزار بابت شماره پیگیری {tracking.TrackNumber} و شناسه قبض {tracking.BillId} به شماره همراه {masked} انجام شد.", arguments[0]);
                 Assert.Same(user, arguments[1]);
                 calls.Add("log");
                 return Task.CompletedTask;
@@ -140,7 +145,7 @@ public sealed class BrokerSmsOpLogTests
         })).ToArray();
         IRequestDisplayService service = (IRequestDisplayService)constructor.Invoke(dependencies);
 
-        if (scenario == "invalid-status")
+        if (scenario is "invalid-status" or "missing" or "invalid-mobile")
         {
             await Assert.ThrowsAsync<InvalidTrackingException>(() => service.SendBrokerSms(tracking.TrackId, user, CancellationToken.None));
             Assert.Empty(calls);

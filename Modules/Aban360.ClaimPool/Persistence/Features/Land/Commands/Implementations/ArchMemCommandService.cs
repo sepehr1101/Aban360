@@ -90,7 +90,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
         }
         public async Task<int> Insert(CustomerMobileUpdateDto updateDto, string dbName)
         {
-            string command = GetInsertMobileQuery(dbName);
+            string command = GetContactOrVillageQuery(dbName, changeVillage: false);
             int? insertResultId = await _sqlConnection.QueryFirstOrDefaultAsync<int>(command, updateDto, _dbTransaction);
             if (insertResultId is null || insertResultId <= 0)
             {
@@ -216,7 +216,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -226,7 +226,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                         @ImprovementCommertial, @MeterRequestDateJalali, {waterPhysical}, @SewageRequestDateJalali, {sewagePhysical}, @Address, @Plaque, bed_bes, @IsSpecial,
                         @DeletionStateId, n_ab, n_faz, @BranchTypeId, @MainSiphon, @Siphon100, @Siphon125, @Siphon150, @Siphon200, @CommonSiphon,
                         @ContractualCapacity, @UsageConsumptionId, @BodySerial, {waterRegistration}, {sewageRegistration},  @operator, @ToDayDateJalali AS date_roz, @PostalCode,
-                        @PhoneNumber, @MobileNumber, @NationalCode, oRadif, @Siphon5, @Siphon6, @Siphon7, @Siphon8, bill_id, MOJAVZ,
+                        @PhoneNumber, @MobileNumber, @NationalCode, oRadif, @Siphon5, @Siphon6, @Siphon7, @Siphon8, bill_id, m.VillageId, MOJAVZ,
                          c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                         tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_sabt, @EmptyUnit, @GuildId, @HouseholdDateJalali--,@x,@y,@ToDayDateJalaliWithFragmentYear
                     FROM cte m
@@ -254,7 +254,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -264,7 +264,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va,  @MainSiphon, @Siphon100, @Siphon125, @Siphon150, @Siphon200, @CommonSiphon,
                     	fix_mas, group1, @BodySerial, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, @Siphon5, @Siphon6, @Siphon7, @Siphon8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, @Siphon5, @Siphon6, @Siphon7, @Siphon8, bill_id, m.VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     FROM cte m
@@ -291,7 +291,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -301,7 +301,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	@ImprovementCommertial, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	@ContractualCapacity, @UsageConsumptionId, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, @EmptyUnit, @GuildId, date_KHANE--,x,y,DATEINS, 
                     FROM cte m
@@ -328,7 +328,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -338,7 +338,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, @BranchTypeId, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     FROM cte m
@@ -365,7 +365,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -375,7 +375,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	@DeletionStateId, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     FROM cte m
@@ -385,7 +385,17 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
 
                     SELECT CAST(SCOPE_IDENTITY() AS INT)";
         }
-        private string GetInsertMobileQuery(string dbName)
+        public async Task<int> InsertVillageAsync(string dbName, int zoneId, int customerNumber, int villageId, string today)
+        {
+            string command = GetContactOrVillageQuery(dbName, changeVillage: true);
+            int? id = await _sqlConnection.QuerySingleAsync<int?>(command,
+                new { zoneId, customerNumber, villageId, ToDayDateJalali = today }, _dbTransaction);
+            if (id is null or <= 0)
+                throw new InvalidCustomerCommandException(ExceptionLiterals.InvalidInsertArchmem);
+            return id.Value;
+        }
+
+        private string GetContactOrVillageQuery(string dbName, bool changeVillage)
         {
             return @$";With cte as
                     (
@@ -402,9 +412,9 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
-                    	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
+                        tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE
                     )
                     SELECT 
                         town, radif, par_no, eshtrak, name, family, father_nam, enshab, cod_enshab,
@@ -412,9 +422,9 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	PHONE_NO, @MobileNumber, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, {(changeVillage ? "MOBILE" : "@MobileNumber")}, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, {(changeVillage ? "@VillageId" : "m.VillageId")}, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
-                    	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS,
+                        tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE
                     FROM cte m
                     WHERE 
                         m.town=@zoneId AND
@@ -439,7 +449,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -449,7 +459,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, @BranchTypeId, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS,
                     FROM cte m
@@ -476,7 +486,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -486,7 +496,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, @HouseholdDateJalali--,x,y,DATEINS,
                     FROM cte m
@@ -513,7 +523,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	    aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	    hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	    fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	    PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                            PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	    c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	    tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                         )
@@ -523,7 +533,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	    aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, @Address, pelak, bed_bes, edareh_k,
                     	    hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	    fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, @PostalCode,
-                    	    PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                            PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	    c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	    tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS,
                         FROM cte m
@@ -550,7 +560,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	    aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	    hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	    fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	    PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                            PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	    c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	    tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                         )
@@ -560,7 +570,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                             aian_tej, installation.WaterRequest, installation.WaterPhysical, installation.SewageRequest, installation.SewagePhysical, address, pelak, bed_bes, edareh_k,
                     	    hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                             fix_mas, group1, serial_co, installation.WaterRegistration, installation.SewageRegistration, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	    PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                            PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	    c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	    tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS,
                         FROM cte m
@@ -599,7 +609,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	    aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	    hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	    fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	    PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                            PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	    c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	    tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                         )
@@ -609,7 +619,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	    aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	    hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	    fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, {ReportLiterals.RayabOperator}, @ToDayDateJalali, POST_COD,
-                    	    PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                            PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	    c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	    tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, @EmptyUnit, Senf, date_KHANE--,x,y,DATEINS,
                         FROM cte m
@@ -636,7 +646,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	hasf, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, date_roz, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS, 
                     )
@@ -646,7 +656,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                     	aian_tej, ask_ab, inst_ab, ask_fas, inst_fas, address, pelak, bed_bes, edareh_k,
                     	@deletionStateId, n_ab, n_faz, noe_va, master_sif, sif_1, sif_2, sif_3, sif_4, sif_mosh_1,
                     	fix_mas, group1, serial_co, G_inst_ab, G_inst_fas, operator, @ToDayDateJalali, POST_COD,
-                    	PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, MOJAVZ,
+                        PHONE_NO, MOBILE, MELI_COD, oRadif, sif_5, sif_6, sif_7, sif_8, bill_id, m.VillageId, MOJAVZ,
                     	c20, balansing, tmp_date_sabt, tmp_ask_ab, tmp_ask_fas, tmp_inst_ab,
                     	tmp_inst_fas, tmp_g_inst_ab, tmp_g_inst_fas, tmp_date_roz, Khali_s, Senf, date_KHANE--,x,y,DATEINS,
                     FROM cte m

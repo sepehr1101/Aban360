@@ -104,6 +104,10 @@ internal sealed class ComparisonFixture
             return Task.FromResult(Customer);
         if (name == "ICommonZoneService" && method.Name == "IsUserInZone")
             return Task.FromResult<IEnumerable<int>>(new[] { Customer.ZoneId });
+        if (name == "ICommonMemberQueryService" && method.Name == "GetMembersBedBesTavizFlatInfo")
+            return Task.FromResult<CustomerLastInfoGetDto?>(new CustomerLastInfoGetDto { DebtAmount = 43210 });
+        if (name == "IModifyCauseQueryService" && method.Name == "Get")
+            return Task.FromResult(new NumericDictionary((int)values[0]!, "Test"));
         if (name == "ICommonMemberQueryService" && method.Name == "Get")
             return Task.FromResult<MemberInfoGetDto?>(new MemberInfoGetDto { DebtAmount = 43210 });
         if (name == "IHBedBesQueryService" && method.Name == "Get") return Task.FromResult(false);

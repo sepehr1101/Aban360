@@ -213,7 +213,8 @@ public sealed class ExistingScenariosTests
         Check(recentBill.ErrorCode == (int)NowGenerateBillErrorCodeEnum.Low && recentBill.SmsCategory == NowGenerateBillSmsCategoryEnum.RecentBill,
             "Recent issuance keeps its API error code and is distinct from low consumption for SMS");
 
-        foreach (bool limitReached in new[] { true, false })
+        NowGenerateBillOutputDto brokenMeter = null!;
+        foreach ((bool limitReached, int latestState) in new[] { (false, 1), (true, 0), (false, 4) })
         {
             int historyCalls = 0;
             int calculationCalls = 0;
@@ -239,6 +240,8 @@ public sealed class ExistingScenariosTests
                                 LastMeterDateJalali = DateTime.Now.AddDays(-30).ToShortPersianDateString()
                             });
                     }
+                    if (parameter.ParameterType == typeof(IBedBesQueryService) && method.Name == "GetLatestBillCounterState")
+                        return Task.FromResult<int?>(latestState);
                     if (parameter.ParameterType == typeof(IBedBesQueryService)
                         && method.Name == "HasConsecutiveSelfClaimBills")
                     {
@@ -256,7 +259,15 @@ public sealed class ExistingScenariosTests
                     throw new Exception("Unexpected dependency: " + method.Name);
                 })).ToArray();
             var limitHandler = (IBillGenerationService)Activator.CreateInstance(handlerType, limitArguments)!;
-            if (limitReached)
+            if (latestState == 1)
+            {
+                brokenMeter = await limitHandler.NowGenerateBillAsync(valid, new AppUserManual(), CancellationToken.None);
+                Check(brokenMeter.ErrorCode == (int)NowGenerateBillErrorCodeEnum.MeterMalfunction
+                    && brokenMeter.SmsCategory == NowGenerateBillSmsCategoryEnum.MeterMalfunction
+                    && historyCalls == 0 && calculationCalls == 0,
+                    "Malfunction blocks immediate issuance before calculation");
+            }
+            else if (limitReached)
             {
                 var output = await limitHandler.NowGenerateBillAsync(valid, new AppUserManual(), CancellationToken.None);
                 Check(output.ErrorCode == (int)NowGenerateBillErrorCodeEnum.NotAvailableNow
@@ -294,6 +305,7 @@ public sealed class ExistingScenariosTests
             (NowGenerateBillErrorCodeEnum.High, "مبلغ دوره جاری بیش از 5میلیون تومان است.", null, SmsTemplates.NowGenerateBillReadingReviewReason),
             (NowGenerateBillErrorCodeEnum.Low, "مصرف دوره جاری نمی‌تواند کمتر از 2مترمکعب باشد.", null, SmsTemplates.NowGenerateBillReadingReviewReason),
             (NowGenerateBillErrorCodeEnum.Low, recentBill.Message, recentBill.SmsCategory, SmsTemplates.NowGenerateBillRecentBillReason),
+            (NowGenerateBillErrorCodeEnum.MeterMalfunction, brokenMeter.Message, null, SmsTemplates.NowGenerateBillMeterMalfunctionReason),
             (NowGenerateBillErrorCodeEnum.BadRequest, unauthorized.Message, unauthorized.SmsCategory, SmsTemplates.NowGenerateBillSystemReason),
             (NowGenerateBillErrorCodeEnum.NotAvailableNow, "سیستم قادر به محاسبه نیست", null, SmsTemplates.NowGenerateBillSystemReason)
         };
@@ -336,18 +348,37 @@ public sealed class ExistingScenariosTests
             failQueue: true);
         Check(queueFailure.Response.StatusCode == 429 && queueFailure.Jobs.Count == 1,
             "Queue failure preserves the original API result and does not enqueue a second SMS");
+        var missingMobile = valid with { MobileNumber = "" };
+        var supplied = await InvokeController(() => Task.FromResult(brokenMeter), valid);
+        Check(supplied.Jobs.Count == 1 && (string)supplied.Jobs.Single().Args[0] == valid.MobileNumber
+            && supplied.Jobs.Single().Method.Name == "SendNew"
+            && (string)supplied.Jobs.Single().Args[1] == string.Format(SmsTemplates.NowGenerateBillFailed, valid.BillId, SmsTemplates.NowGenerateBillMeterMalfunctionReason)
+            && supplied.Logs.Last().Contains("ErrorCode=12") && supplied.Logs.Last().Contains("JobId=failure-sms")
+            && supplied.Logs.Last().Contains(supplied.Jobs.Single().Args[2]!.ToString()!),
+            "Malfunction uses standard failure SMS and logs the queue and correlation IDs");
+        var noMobile = await InvokeController(() => Task.FromResult(brokenMeter), missingMobile);
+        Check(noMobile.Jobs.Count == 0 && noMobile.Logs.Last().Contains("نامعتبر"), "Missing recipient is logged");
+        var unavailable = await InvokeController(() => Task.FromResult(brokenMeter), valid, failQueue: true);
+        Check(unavailable.Logs.Last().Contains("خطای ثبت در صف") && unavailable.Jobs.Count == 1
+            && ((ApiResponseEnvelope<NowGenerateBillOutputDto>)unavailable.Response.Value!).Data!.ErrorCode == 12,
+            "Queue failure is logged and preserves malfunction code");
         Console.WriteLine($"{checks} checks passed.");
 
-        async Task<(ObjectResult Response, List<Job> Jobs, int SuccessSmsCalls)> InvokeController(
+        async Task<(ObjectResult Response, List<Job> Jobs, int SuccessSmsCalls, List<string> Logs)> InvokeController(
             Func<Task<NowGenerateBillOutputDto>> result, NowGenerateBillInputDto input, bool failSuccessSms = false, bool failQueue = false)
         {
             var jobs = new List<Job>();
+            List<string> logs = new();
             int successSmsCalls = 0;
             var args = typeof(GenerateBillController).GetConstructors().Single().GetParameters().Select(parameter =>
                 Stub.For(parameter.ParameterType, (method, values) =>
                 {
                     if (parameter.ParameterType == typeof(IBillGenerationService)) return result();
-                    if (parameter.ParameterType == typeof(IOpLogCommandService)) return Task.CompletedTask;
+                    if (parameter.ParameterType == typeof(IOpLogCommandService))
+                    {
+                        logs.Add((string)values[0]!);
+                        return Task.CompletedTask;
+                    }
                     if (parameter.ParameterType == typeof(ILatestBillSmsService))
                     {
                         successSmsCalls++;
@@ -365,7 +396,7 @@ public sealed class ExistingScenariosTests
             var controller = (GenerateBillController)Activator.CreateInstance(typeof(GenerateBillController), args)!;
             controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
             var response = (ObjectResult)await controller.GetInstantly(input, CancellationToken.None);
-            return (response, jobs, successSmsCalls);
+            return (response, jobs, successSmsCalls, logs);
         }
     }
 }

@@ -1,5 +1,6 @@
 ﻿using Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations;
 using Aban360.Common.ApplicationUser;
+using Aban360.OldCalcPool.Domain.Constants;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Db.Constants.Literals;
 using Aban360.Common.Db.Dapper;
@@ -89,6 +90,21 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                 throw new ReturnedBillException(ExceptionLiterals.InvalidRemoveReturnedAfterLockDate);
             }
             await BillsValidate(repairInfo);
+            WaterReturnDebt debt = new(repairInfo.Type, repairInfo.Elat, repairInfo.Baha);
+            if (debt.IsPositiveModification)
+            {
+                using IDbConnection connection = _sqlReportConnection;
+                connection.Open();
+                using IDbTransaction transaction = connection.BeginTransaction();
+                PositiveModificationRemoval removal = new(connection, transaction);
+                int historyId = await removal.Remove(repairInfo, billId, GetDbName(inputDto.ZoneId), cancellationToken);
+                OpLogWithTransactionCommandService log = new(_contextAccessor, connection, transaction);
+                await log.Insert($"حذف اصلاح مثبت شناسه قبض {billId} به مبلغ {repairInfo.Baha}، رکورد {repairInfo.Id}، تاریخچه {historyId}", appUser);
+                cancellationToken.ThrowIfCancellationRequested();
+                transaction.Commit();
+                return;
+            }
+
             IEnumerable<BedBesCreateDto> bedBesInfoList = await _bedBesQueryService.Get(new ZoneCustomerFromToDateDto((int)repairInfo.Town, (int)repairInfo.Radif, repairInfo.PriDate, repairInfo.TodayDate));
             if (bedBesInfoList.Where(b => b.Del == false).Any())
             {
@@ -102,7 +118,7 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
             BillsOldDbDelUpdateDto repairInbillInfo = await _billQueryService.GetReturnedBill(billFindReturnDto, ReportLiterals.RepairReturnTypeCode);
             BillRemoveByIdDto billRemoveByIdDto = new(repairInbillInfo.Id, repairInbillInfo.ZoneId, repairInbillInfo.CustomerNumber);
 
-            await ExecSql(hRepairInsertDto, bedBesDelUpdateDto, repairDeleteDto, billsDelUpdateDto, billRemoveByIdDto, (long)repairInfo.Baha, billId, appUser);
+            await ExecSql(hRepairInsertDto, bedBesDelUpdateDto, repairDeleteDto, billsDelUpdateDto, billRemoveByIdDto, debt.OnRemoval, billId, appUser);
         }
         private async Task ExecSql(HRepairByRepairIdInsertDto hRepairInsertDto, IEnumerable<BedBesUpdateDelDto> bedBesDelUpdateDto, RepairByInfoDeleteDto repairDeleteDto, IEnumerable<BillsOldDbDelUpdateDto> billsDelUpdateDto, BillRemoveByIdDto billRemoveByIdDto, long amount, string billId, IAppUser appUser)
         {
