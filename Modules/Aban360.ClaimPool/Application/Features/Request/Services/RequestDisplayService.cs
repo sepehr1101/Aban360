@@ -574,6 +574,10 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         private async Task<string> BuildBrokerSms(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
         {
             EquipmentBrokerZone? equipmentBrokerZoneInfo = await GetBrokerInfo(moshtrakInfo.BrokerId, trackingInfo.ZoneId);
+            if (equipmentBrokerZoneInfo.EquipmentBrokerId == 3 && moshtrakInfo.KitId <= 0)
+            {
+                throw new InvalidTrackingException(ExceptionLiterals.InvalidZeroKitCode);
+            }
 
             string packId = GetPackId(moshtrakInfo.MeterDiameterId, moshtrakInfo.CounterType);
             string link = equipmentBrokerZoneInfo.EquipmentBroker.ApiUrl
