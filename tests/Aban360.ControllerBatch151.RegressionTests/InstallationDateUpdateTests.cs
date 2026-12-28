@@ -157,24 +157,10 @@ public sealed class InstallationDateUpdateTests
                     date_sabt char(10), operator int);
                 CREATE TABLE [{database}].dbo.bed_bes (town int, radif int, ghabs char(1), cod_vas int);
                 CREATE TABLE [{database}].dbo.Hbedbes (town int, radif int, sh_ghabs1 char(15));
-                CREATE TABLE [{database}].dbo.arch_mem (
-                    id int IDENTITY PRIMARY KEY, town int, radif int, bill_id varchar(15), date_roz char(10),
-                    ask_ab char(10), ask_fas char(10), inst_ab char(10), inst_fas char(10), G_inst_ab char(10), G_inst_fas char(10),
-                    par_no varchar(30), eshtrak varchar(30), name varchar(30), family varchar(30), father_nam varchar(30),
-                    enshab varchar(30), cod_enshab varchar(30), tedad_vahd varchar(30), tedad_mas varchar(30),
-                    ted_khane varchar(30), tedad_tej varchar(30), date_sabt varchar(30), arse varchar(30), aian varchar(30),
-                    aian_mas varchar(30), aian_tej varchar(30), address varchar(30), pelak varchar(30), bed_bes varchar(30),
-                    edareh_k varchar(30), hasf varchar(30), n_ab varchar(30), n_faz varchar(30), noe_va varchar(30),
-                    master_sif varchar(30), sif_1 varchar(30), sif_2 varchar(30), sif_3 varchar(30), sif_4 varchar(30),
-                    sif_mosh_1 varchar(30), fix_mas varchar(30), group1 varchar(30), serial_co varchar(30), operator int,
-                    POST_COD varchar(30), PHONE_NO varchar(30), MOBILE varchar(30), MELI_COD varchar(30), oRadif varchar(30),
-                    sif_5 varchar(30), sif_6 varchar(30), sif_7 varchar(30), sif_8 varchar(30), MOJAVZ varchar(30),
-                    c20 varchar(30), balansing varchar(30), tmp_date_sabt varchar(30), tmp_ask_ab varchar(30),
-                    tmp_ask_fas varchar(30), tmp_inst_ab varchar(30), tmp_inst_fas varchar(30), tmp_g_inst_ab varchar(30),
-                    tmp_g_inst_fas varchar(30), tmp_date_roz varchar(30), Khali_s varchar(30), Senf varchar(30), date_KHANE varchar(30));
+                {CreateArchiveTable(database)}
                 INSERT [{database}].dbo.members (id, town, radif, bill_id) VALUES (1, 131420, 2, '123');
-                INSERT [{database}].dbo.arch_mem (town, radif, bill_id, date_roz, ask_ab, ask_fas)
-                    VALUES (131420, 2, '123', '1403/01/01', '1400/01/01', '1400/02/01');
+                INSERT [{database}].dbo.arch_mem (town, radif, bill_id, date_roz, ask_ab, ask_fas, VillageId)
+                    VALUES (131420, 2, '123', '1403/01/01', '1400/01/01', '1400/02/01', 321);
                 INSERT [{database}].dbo.bed_bes VALUES (131420, 2, '0', 0), (131421, 2, '1', 0),
                     (131420, 2, '1', 4), (131420, 2, '1', 7), (131420, 2, '1', 8),
                     (131420, 2, '2', 4), (131420, 2, '2', 7), (131420, 2, '2', 8);
@@ -239,7 +225,10 @@ public sealed class InstallationDateUpdateTests
             };
             await members.Update(update, database);
             ArchMemCommandService archive = new(connection, transaction);
-            await archive.Insert(update, database);
+            int archiveId = await archive.Insert(update, database);
+            Assert.Equal(321, await connection.QuerySingleAsync<int>(
+                $"SELECT VillageId FROM [{database}].dbo.arch_mem WHERE id = @archiveId",
+                new { archiveId }, transaction));
             await transaction.CommitAsync();
         }
 
@@ -252,6 +241,24 @@ public sealed class InstallationDateUpdateTests
         Task<(string, string)> ReadArchivedRequestDates() => connection.QuerySingleAsync<(string, string)>(
             $"SELECT TOP 1 TRIM(ask_ab), TRIM(ask_fas) FROM [{database}].dbo.arch_mem ORDER BY date_roz DESC, id DESC;");
     }
+
+    internal static string CreateArchiveTable(string database) => $"""
+                CREATE TABLE [{database}].dbo.arch_mem (
+                    id int IDENTITY PRIMARY KEY, town int, radif int, bill_id varchar(15), date_roz char(10),
+                    ask_ab char(10), ask_fas char(10), inst_ab char(10), inst_fas char(10), G_inst_ab char(10), G_inst_fas char(10),
+                    par_no varchar(30), eshtrak varchar(30), name varchar(30), family varchar(30), father_nam varchar(30),
+                    enshab varchar(30), cod_enshab varchar(30), tedad_vahd varchar(30), tedad_mas varchar(30),
+                    ted_khane varchar(30), tedad_tej varchar(30), date_sabt varchar(30), arse varchar(30), aian varchar(30),
+                    aian_mas varchar(30), aian_tej varchar(30), address varchar(30), pelak varchar(30), bed_bes varchar(30),
+                    edareh_k varchar(30), hasf varchar(30), n_ab varchar(30), n_faz varchar(30), noe_va varchar(30),
+                    master_sif varchar(30), sif_1 varchar(30), sif_2 varchar(30), sif_3 varchar(30), sif_4 varchar(30),
+                    sif_mosh_1 varchar(30), fix_mas varchar(30), group1 varchar(30), serial_co varchar(30), operator int,
+                    POST_COD varchar(30), PHONE_NO varchar(30), MOBILE varchar(30), MELI_COD varchar(30), oRadif varchar(30),
+                    sif_5 varchar(30), sif_6 varchar(30), sif_7 varchar(30), sif_8 varchar(30), MOJAVZ varchar(30), VillageId int NULL, DATEINS datetime NULL,
+                    c20 varchar(30), balansing varchar(30), tmp_date_sabt varchar(30), tmp_ask_ab varchar(30),
+                    tmp_ask_fas varchar(30), tmp_inst_ab varchar(30), tmp_inst_fas varchar(30), tmp_g_inst_ab varchar(30),
+                    tmp_g_inst_fas varchar(30), tmp_date_roz varchar(30), Khali_s varchar(30), Senf varchar(30), date_KHANE varchar(30));
+                """;
 
     private static string ReadQuery<T>(string method, params object[] arguments) =>
         (string)typeof(T).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Instance)!
