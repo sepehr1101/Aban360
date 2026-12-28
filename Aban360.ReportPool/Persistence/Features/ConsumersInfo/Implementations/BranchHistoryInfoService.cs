@@ -19,7 +19,6 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Implementations
             string lastPaymentQuery = GetLastPaymentDateQuery();
             string waterReplacementDateQuery = GetWaterReplacementDateQuery();
             string billsQuery = GetDataInBillsQuery();
-            string latestHouseholdDateQuery = GetLatestHouseholdDateQuery();
             string latestTemporarilyDeletionQuery = GetLatestTemporarilyDeletionDateQuery();
             string latestReconnectionQuery = GetLatestReconnectionDateQuery();
 			string latestCancellationQuery = GetLatestCancellationDateQuery();
@@ -39,7 +38,6 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Implementations
 
             result.LastPaymentDate = await _sqlReportConnection.QueryFirstOrDefaultAsync<string>(lastPaymentQuery, new { billId });
             result.WaterReplacementDate = await _sqlReportConnection.QueryFirstOrDefaultAsync<string>(waterReplacementDateQuery, new { zoneId = result.ZoneId, customerNumber = result.CustomerNumber });
-            result.HouseholdCountStartDate = await _sqlReportConnection.QueryFirstOrDefaultAsync<string>(latestHouseholdDateQuery, new { billId });
             result.LastTemporaryDisconnectionDate = await _sqlReportConnection.QueryFirstOrDefaultAsync<string>(latestTemporarilyDeletionQuery, new { billId });
             result.LastReconnectionDate = await _sqlReportConnection.QueryFirstOrDefaultAsync<string>(latestReconnectionQuery, new { billId = billId, latestDeletionState = result.LastTemporaryDisconnectionDate });
 			result.WaterSubscriptionCancellationDate = await _sqlReportConnection.QueryFirstOrDefaultAsync<string>(latestCancellationQuery, new { billId });
@@ -61,7 +59,7 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Implementations
 						'' AS LastReconnectionDate,
 						'' AS WaterSubscriptionCancellationDate,
 						c.RegisterDayJalali AS LattestChangeMianInfoDate,
-						'' AS HouseholdCountStartDate,
+						c.HouseholdDateJalali AS HouseholdCountStartDate,
 						'' AS HouseholdCountEndDate,
 						c.SewageRequestDate AS SewageRequestDate,
 						c.PhysicalSewageInstallDateJalali AS SewageInstallationDate,
@@ -134,17 +132,6 @@ namespace Aban360.ReportPool.Persistence.Features.ConsumersInfo.Implementations
 						r.TypeCode = 4
 					Order By r.RegisterDate Desc";
 		}
-
-        private string GetLatestHouseholdDateQuery()
-        {
-            return @"Select top 1 c.HouseholdDateJalali
-					From [CustomerWarehouse].dbo.Clients c
-					Where 
-						c.BillId=@billId AND
-						c.FamilyCount>0 AND
-						c.HouseholdDateJalali > '0001/01/01'
-					Order By c.HouseholdDateJalali Desc";
-        }
 
         private string GetLatestTemporarilyDeletionDateQuery()
         {

@@ -1,3 +1,5 @@
+use Atlas;
+
 SET XACT_ABORT ON;
 IF DB_NAME() <> N'Atlas' THROW 51010, N'Atlas required.', 1;
 
