@@ -240,21 +240,20 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Handlers.Commands.
                 sumBoodjePart2 += resultCalc.BoodjePart2;
                 sumHotSeasonAbBaha += resultCalc.HotSeasonAbBahaAmount;
                 sumHotSeasonFazelab += resultCalc.HotSeasonFazelabAmount;
+                sumAbBahaDiscount += resultCalc.AbBahaDiscount;
+                sumFazelabDiscount += resultCalc.FazelabDiscount;
+                sumHotSeasonAbDiscount += resultCalc.HotSeasonDiscount;
+                sumHotSeasonFazelabDiscount += resultCalc.HotSeasonFazelabDiscount;
                 sumAvarez += resultCalc.AvarezAmount;
                 sumJavaniAmount += resultCalc.JavaniAmount;
-
-                sumAbBahaDiscount += Math.Min(sumAbBaha, resultCalc.AbBahaDiscount);
-                sumFazelabDiscount += Math.Min(sumFazelab, resultCalc.FazelabDiscount);
-                sumHotSeasonAbDiscount += Math.Min(sumHotSeasonAbBaha, resultCalc.HotSeasonDiscount);
-                sumHotSeasonFazelabDiscount += Math.Min(sumHotSeasonFazelab, resultCalc.HotSeasonFazelabDiscount);
-                sumAvarezDiscount += Math.Min(sumAvarez, resultCalc.AvarezDiscount);
-                sumBoodjeDiscount += Math.Min((sumBoodjePart1 + sumBoodjePart2), resultCalc.BoodjeDiscount);
-                sumJavaniDiscount += Math.Min(sumJavaniAmount, resultCalc.JavaniDiscount);
+                sumAvarezDiscount += resultCalc.AvarezDiscount;
+                sumBoodjeDiscount += resultCalc.BoodjeDiscount;
+                sumJavaniDiscount += resultCalc.JavaniDiscount;
 
                 counter++;
             }
             ConsumptionPartialInfo consumptionPartialInfo = _consumptionCalculator.GetPartial(meterInfo, consumptionInfo, meterInfo.PreviousDateJalali, meterInfo.CurrentDateJalali, IsDomestic(customerInfo.UsageId) ? GetOlgoo(meterInfo.CurrentDateJalali, table1.olgo) : customerInfo.ContractualCapacity);
-
+             
             TariffItemResult sumAbonmanAbBaha = _abonmanCalculator.CalculateAb(customerInfo, meterInfo, currentDateJalali, consumptionPartialInfo, out double before1403_12_02, out double before1404);
             TariffItemResult sumAbonmanFazelab = _fazelabCalculator.Calculate(consumptionInfo, null,null, null, null, null,meterInfo.PreviousDateJalali, currentDateJalali, consumptionInfo.Duration, customerInfo, sumAbonmanAbBaha.Summation, currentDateJalali, true, isVillageCalculation:false, consumptionPartialInfo, abCalcResult: sumAbonmanAbBaha, tagIds: [], out double multiplierFazelab);
             TariffItemResult sumAbonmanAbDiscount = _abonmanCalculator.CalculateDiscount(customerInfo.UsageId, customerInfo.BranchType, sumAbonmanAbBaha.Summation, sumAbBahaDiscount, customerInfo.IsSpecial, consumptionInfo, customerInfo, consumptionPartialInfo, sumAbonmanAbBaha.Allowed, sumAbonmanAbBaha, before1403_12_02, before1404);
