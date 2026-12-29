@@ -4,6 +4,9 @@
     {
         public string PreviousDateJalali { get; set; }
         public string CurrentDateJalali { get; set; }
+        public int PreviousNumber { get; set; }
+        public int CurrentNumber { get; set; }
+
         public int Duration { get; set; }
         public long AbBaha { get; set; }
         public long FazelabBaha { get; set; }

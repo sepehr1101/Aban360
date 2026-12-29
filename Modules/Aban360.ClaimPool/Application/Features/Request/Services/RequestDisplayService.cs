@@ -586,6 +586,10 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             string? apiUrl = equipmentBrokerZoneInfo.EquipmentBroker?.ApiUrl;
             if (string.IsNullOrWhiteSpace(apiUrl))
                 throw new InvalidTrackingException("آدرس خرید تجهیزات کارگزار تعریف نشده است.");
+            if (equipmentBrokerZoneInfo.EquipmentBrokerId == 3 && moshtrakInfo.KitId <= 0)
+            {
+                throw new InvalidTrackingException(ExceptionLiterals.InvalidZeroKitCode);
+            }
 
             string packId = GetPackId(moshtrakInfo.MeterDiameterId, moshtrakInfo.CounterType);
             string link = apiUrl

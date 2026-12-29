@@ -12,5 +12,6 @@ namespace Aban360.OldCalcPools.Persistence.Features.WaterReturn.Queries.Contract
         Task<IEnumerable<RepairGetDto>> Get(string billId);
         Task<int> GetRepairCount(ZoneIdAndCustomerNumberOutputDto input, int jalaseNumber);
         Task<RepairedOutputDto?> GetRepairDateValidate(RepairDateValidateDto input);
+        Task<RepairGetDto> Get(RepairByMainInfoGetDto input);
     }
 }

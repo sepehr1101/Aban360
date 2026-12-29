@@ -391,6 +391,7 @@
             $"مجموع اقساط ({installmentTotal:N0} ریال) با مبلغ نهایی پرونده ({payableTotal:N0} ریال) برابر نیست. لطفاً پرونده را مجدداً محاسبه و قسط‌بندی کنید.";
         public static string NotFountBillInstallmentId => "شناسه تقسیط آب‌بها یافت نشد.";
         public static string WithoutBroker => "درخواست جاری، کارگزار ندارد.";
+        public static string InvalidZeroKitCode => "کد کیت را وارد کنید.";
 
 
         //Tanker
