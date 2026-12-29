@@ -12,11 +12,11 @@ namespace Aban360.ClaimPool.Application.Features.Request.Validations
         {
             RuleFor(f => f.FirstName)
                .NotNull().WithMessage(string.Join(" , ", ExceptionLiterals.NotNull, ExceptionLiterals.FirstName))
-               .Length(3, 15).WithMessage(string.Join(" , ", ExceptionLiterals.Between3And15, ExceptionLiterals.FirstName));
+               .Length(2, 15).WithMessage(string.Join(" , ", ExceptionLiterals.Between3And15, ExceptionLiterals.FirstName));
 
             RuleFor(f => f.Surname)
                 .NotNull().WithMessage(string.Join(" , ", ExceptionLiterals.NotNull, ExceptionLiterals.Surname))
-                .Length(5, 25).WithMessage(string.Join(" , ", ExceptionLiterals.Between5And25, ExceptionLiterals.Surname));
+                .Length(2, 25).WithMessage(string.Join(" , ", ExceptionLiterals.Between5And25, ExceptionLiterals.Surname));
 
             RuleFor(f => f.PhoneNumber)
                 .Must(IsValidPhoneNumber).WithMessage(ExceptionLiterals.PhoneNumberFormat);
