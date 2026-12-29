@@ -19,6 +19,10 @@ public sealed class BankReceiptBankFormatsTests
     [InlineData("SDT14051003WA001.061", "19", "SDT", "061", 46)]
     [InlineData("KSH14051003WA001.090", "16", "KSH", "090", 46)]
     [InlineData("TEJ14051003WA001.163", "18", "TEJ", "163", 46)]
+    [InlineData("QMB14051003057WA282.057", "60", "QMB", "057", 46)]
+    [InlineData("QMB14051003057WA282.057", "60", "", "057", 46)]
+    [InlineData("QMB14051003WA282.057", "60", "QMB", "057", 46)]
+    [InlineData("QMB14051003061WA282.061", "60", "QMB", "061", 46)]
     public void SupportedFormatsPreservePaymentFields(string filename, string bank, string prefix, string subsidiary, int headerLength)
     {
         BankReceiptImport import = Parse(filename, bank, prefix, CreateFile(bank, subsidiary, headerLength));
@@ -46,6 +50,12 @@ public sealed class BankReceiptBankFormatsTests
     [InlineData("MLI051003WA999.090", "17", "MLI", "090", 30, "Header")]
     [InlineData("MLI14051003WA218_26.163", "17", "MLI", "163", 46, "FileName")]
     [InlineData("CTY14051003WA257.057", "61", "WRG", "057", 46, "BankIdentifier")]
+    [InlineData("QMB14051003058WA282.057", "60", "QMB", "057", 46, "SubUtilityCode")]
+    [InlineData("QMB14051003057WA282.058", "60", "QMB", "057", 46, "SubUtilityCode")]
+    [InlineData("QMB14051003057WA282.057", "60", "QMB", "058", 46, "SubUtilityCode")]
+    [InlineData("QMB14051004057WA282.057", "60", "QMB", "057", 46, "FileSendDate")]
+    [InlineData("EQN14051003057WA282.057", "55", "EQN", "057", 46, "FileName")]
+    [InlineData("QMB14051003057WA282.057", "60", "WRG", "057", 46, "BankIdentifier")]
     public void ExceptionsCannotBeUsedForOtherBanksOrCodes(string filename, string bank, string prefix, string subsidiary, int headerLength, string issue)
     {
         BankReceiptImport import = Parse(filename, bank, prefix, CreateFile(bank, subsidiary, headerLength));

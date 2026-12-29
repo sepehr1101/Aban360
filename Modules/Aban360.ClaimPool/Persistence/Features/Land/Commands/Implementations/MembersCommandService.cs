@@ -127,6 +127,10 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
             {
                 throw new InvalidCustomerCommandException("تاریخ واگذاری فاضلاب نباید بعد از تاریخ نصب فاضلاب باشد.");
             }
+            catch (SqlException exception) when (exception.Number == 51034)
+            {
+                throw new InvalidCustomerCommandException("ثبت یا نگهداری تاریخ نصب فاضلاب بدون تاریخ واگذاری فاضلاب مجاز نیست.");
+            }
             if (recordCount <= 0)
             {
                 throw new InvalidCustomerCommandException(ClaimLiteral.ExceptionLiterals.InvalidUpdateMoshtrakin);
@@ -468,6 +472,12 @@ namespace Aban360.ClaimPool.Persistence.Features.Land.Commands.Implementations
                         AND TRIM(@effectiveWaterInstallation) <> '1330/01/01'
                         AND TRIM(@effectiveWaterRequest) > TRIM(@effectiveWaterInstallation)
                          THROW 51032, 'Water request date is after installation date.', 1;
+
+                     IF (@SiphonRequestDateJalali IS NOT NULL OR @SiphonInstallationDateJalali IS NOT NULL)
+                        AND NULLIF(TRIM(@effectiveSewageInstallation), '') IS NOT NULL
+                        AND TRIM(@effectiveSewageInstallation) <> '1330/01/01'
+                        AND NULLIF(TRIM(@effectiveSewageRequest), '') IS NULL
+                         THROW 51034, 'Sewage installation requires a request date.', 1;
 
                      IF (@SiphonRequestDateJalali IS NOT NULL OR @SiphonInstallationDateJalali IS NOT NULL)
                         AND NULLIF(TRIM(@effectiveSewageInstallation), '') IS NOT NULL

@@ -85,7 +85,9 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
             if (IsHandoverDiscount(customerInfo.BranchType) &&
                 IsDomesticCategory(customerInfo.UsageId))
             {
-                return new TariffItemResult(boodjeAmounts.Allowed);
+                return IsUnderSocialService(customerInfo.BranchType)
+                    ? DiscountLimit.Create(boodjeAmounts.Summation, boodjeAmounts.Allowed)
+                    : new TariffItemResult(boodjeAmounts.Allowed);
             }
             if (IsReligiousWithCharity(customerInfo.UsageId))
             {

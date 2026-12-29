@@ -5,14 +5,24 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
 {
     internal static class BankReceiptDateRange
     {
+        private static readonly TimeZoneInfo UploadTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dubai");
+
+        internal static string FormatUploadDateTime(DateTime uploadedAt)
+        {
+            // SQL datetime2 has no time zone; receipt upload timestamps are stored in UTC.
+            DateTime utc = DateTime.SpecifyKind(uploadedAt, DateTimeKind.Utc);
+            DateTime local = TimeZoneInfo.ConvertTimeFromUtc(utc, UploadTimeZone);
+            PersianCalendar calendar = new();
+            return FormattableString.Invariant($"{calendar.GetYear(local):D4}/{calendar.GetMonth(local):D2}/{calendar.GetDayOfMonth(local):D2} {local:HH:mm:ss}");
+        }
+
         public static (DateTime FromUtc, DateTime ToUtcExclusive) Get(string fromDate, string toDate)
         {
             DateTime from = ParseDate(fromDate), to = ParseDate(toDate);
             if (from > to) throw new BaseException("از تاریخ نباید بعد از تا تاریخ باشد.");
-            var timezone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dubai");
             try
             {
-                return (TimeZoneInfo.ConvertTimeToUtc(from, timezone), TimeZoneInfo.ConvertTimeToUtc(to.AddDays(1), timezone));
+                return (TimeZoneInfo.ConvertTimeToUtc(from, UploadTimeZone), TimeZoneInfo.ConvertTimeToUtc(to.AddDays(1), UploadTimeZone));
             }
             catch (ArgumentException) { throw new BaseException("بازه تاریخ خارج از محدوده قابل پشتیبانی است."); }
         }

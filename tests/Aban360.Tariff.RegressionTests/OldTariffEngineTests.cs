@@ -379,6 +379,39 @@ public sealed class OldTariffEngineTests
         Assert.Empty(fixture.RateRequests);
     }
 
+    // Synthetic tariff periods with an allowed amount higher than the actual charge in one period.
+    [Theory]
+    [InlineData(6, false)]
+    [InlineData(6, true)]
+    [InlineData(7, false)]
+    [InlineData(7, true)]
+    public async Task WelfareOverdiscountIsCappedBeforeAccumulatingMultipleRates(int branch, bool firstPeriodExceedsCharge)
+    {
+        const string previousDate = "1405/07/01", splitDate = "1405/08/01", currentDate = "1405/09/01";
+        Fixture fixture = new();
+        fixture.Customer.BranchType = branch;
+        fixture.Customer.HouseholdNumber = 1;
+        fixture.Customer.SewageCalcState = 0;
+        fixture.Rates =
+        [
+            new() { Date1 = previousDate, Date2 = splitDate, AllowedFormula = "100000.0",
+                DisallowedFormula = firstPeriodExceedsCharge ? "-50000.0" : "0.0" },
+            new() { Date1 = splitDate, Date2 = currentDate, AllowedFormula = "100000.0",
+                DisallowedFormula = firstPeriodExceedsCharge ? "0.0" : "-50000.0" }
+        ];
+
+        AbBahaCalculationDetails bill = await fixture.Engine.Handle(
+            Reading(100, 160) with { PreviousDateJalali = previousDate, CurrentDateJalali = currentDate }, CancellationToken.None);
+
+        Assert.Equal(150000d, bill.AbBahaDiscount);
+        Assert.Equal(0d, bill.AbBahaAmount);
+        Assert.True(bill.DiscountSum <= bill.SumItemsBeforeDiscount);
+        double netItems = bill.AbBahaAmount + bill.FazelabAmount + bill.HotSeasonAbBahaAmount
+            + bill.HotSeasonFazelabAmount + bill.AbonmanAbAmount + bill.AbonmanFazelabAmount
+            + bill.SumBoodje + bill.AvarezAmount + bill.JavaniAmount + bill.MaliatAmount;
+        Assert.Equal(netItems, bill.SumItems, 6);
+    }
+
     private static MeterInfoByPreviousDataInputDto Reading(int previous, int current) => new()
     {
         BillId = BillId,
