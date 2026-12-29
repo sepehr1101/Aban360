@@ -26,7 +26,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
             string normalizedBankCode = bankCode.Trim().PadLeft(2, '0');
             // These codes were missing from the original bank seed data.
             if (string.IsNullOrWhiteSpace(bankIdentifier))
-                bankIdentifier = normalizedBankCode switch { "61" => "CTY", "66" => "DAY", _ => bankIdentifier };
+                bankIdentifier = normalizedBankCode switch { "60" => "QMB", "61" => "CTY", "66" => "DAY", _ => bankIdentifier };
             bool isMellat = normalizedBankCode == "12";
             using StringReader reader = new(Encoding.ASCII.GetString(import.Content));
             string? header = reader.ReadLine();
@@ -45,9 +45,10 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 suffixPattern = @"\.(?<subsidiary>[0-9]{3}|t037)";
             string datePattern = legacy ? (normalizedBankCode == "19" ? "[0-9]{5,6}" : "[0-9]{6}") : "[0-9]{8}";
             string copySuffix = normalizedBankCode == "14" ? "(?:_[0-9]+)?" : string.Empty;
+            string embeddedSubsidiary = normalizedBankCode == "60" ? "(?<embeddedSubsidiary>[0-9]{3})?" : string.Empty;
             string namePattern = tejaratTotal
                 ? @"\A(?<prefix>TEJ)\.TOTAL\.(?<date>[0-9]{8})\.txt\z"
-                : $@"\A(?<prefix>[A-Z]{{3}})(?<date>{datePattern})(?<utility>[A-Z]{{2}})[0-9]{{3}}{copySuffix}{suffixPattern}\z";
+                : $@"\A(?<prefix>[A-Z]{{3}})(?<date>{datePattern}){embeddedSubsidiary}(?<utility>[A-Z]{{2}})[0-9]{{3}}{copySuffix}{suffixPattern}\z";
             Match name = Regex.Match(import.FileName,
                 namePattern,
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -109,7 +110,10 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                     {
                         string suffix = name.Groups["subsidiary"].Value;
                         string fileSubUtilityCode = isMellat ? suffix[^3..] : suffix;
-                        if (!SubsidiaryMatches(normalizedBankCode, fileSubUtilityCode, import.Header.SubUtilityCode, legacy))
+                        Group embeddedCode = name.Groups["embeddedSubsidiary"];
+                        if (embeddedCode.Success && (embeddedCode.Value != fileSubUtilityCode || embeddedCode.Value != import.Header.SubUtilityCode))
+                            import.Issues.Add(new("SubUtilityCode", $"کد شرکت تابعه در نام فایل «{import.FileName}» بعد از تاریخ {embeddedCode.Value}، در پسوند {fileSubUtilityCode} و در سربرگ {import.Header.SubUtilityCode} است. هر سه کد باید یکسان باشند.", 1));
+                        else if (!SubsidiaryMatches(normalizedBankCode, fileSubUtilityCode, import.Header.SubUtilityCode, legacy))
                             import.Issues.Add(new("SubUtilityCode", $"کد شرکت تابعه در نام فایل «{import.FileName}» برابر {fileSubUtilityCode} است، اما در سربرگ (کاراکترهای ۲ تا ۴) برابر {import.Header.SubUtilityCode} است. لطفاً صحت کد شرکت تابعه را با بانک بررسی کنید.", 1));
                     }
                 }
@@ -192,6 +196,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations
                 expected += " برای سامان پسوند t037 نیز مجاز است.";
             if (bankCode == "14")
                 expected += " برای مسکن شماره نسخه مانند _26 قبل از نقطه نیز مجاز است.";
+            if (bankCode == "60")
+                expected += " برای مهر قالب QMB14050101057WA001.057 نیز مجاز است و کد تابعه بعد از تاریخ، در پسوند و سربرگ باید یکسان باشد.";
             if (isMellat)
                 expected += $" برای بانک ملت پسوند ۴ رقمی با صفر اولیه و قالب تجمیعی مانند {bankIdentifier}14050101WA001CMP.1336 نیز مجاز است.";
 

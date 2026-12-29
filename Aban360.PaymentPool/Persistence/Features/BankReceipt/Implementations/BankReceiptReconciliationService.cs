@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Aban360.Common.Db.Dapper;
 using Aban360.PaymentPool.Application.Features.BankReceipt.Contracts;
+using Aban360.PaymentPool.Application.Features.BankReceipt.Implementations;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -51,15 +52,18 @@ internal sealed class BankReceiptReconciliationService(IConfiguration configurat
         await using SqlConnection connection = _sqlReportConnection;
         SqlConnectionStringBuilder builder = new(connection.ConnectionString) { InitialCatalog = "CustomerWarehouse" };
         connection.ConnectionString = builder.ConnectionString;
-        await connection.OpenAsync(cancellationToken);
+        await BankReceiptTimeout.RunAsync("CustomerWarehouse / برقراری اتصال", () => connection.OpenAsync(cancellationToken));
+        int batchNumber = 0;
         foreach (BankReceiptRow[] batch in rows.Chunk(1000))
         {
+            batchNumber++;
             Stopwatch timer = Stopwatch.StartNew();
             try
             {
                 string payload = JsonSerializer.Serialize(batch.Select(row => new { row.LineNumber, row.BillId }));
-                IEnumerable<int> found = await connection.QueryAsync<int>(
-                    new CommandDefinition(CheckSubscribers, new { payments = payload }, commandTimeout: 30, cancellationToken: cancellationToken));
+                IEnumerable<int> found = await BankReceiptTimeout.RunAsync(
+                    $"CustomerWarehouse.dbo.Clients / شناسایی مشترک فعال (بسته {batchNumber}، {batch.Length} رکورد)",
+                    () => connection.QueryAsync<int>(new CommandDefinition(CheckSubscribers, new { payments = payload }, commandTimeout: 30, cancellationToken: cancellationToken)));
                 HashSet<int> knownLines = found.ToHashSet();
                 BankReceiptRow[] missing = batch.Where(row => !knownLines.Contains(row.LineNumber)).ToArray();
                 // The current warehouse row is authoritative. Consult T52 only to classify missing IDs.
@@ -68,8 +72,10 @@ internal sealed class BankReceiptReconciliationService(IConfiguration configurat
                 HashSet<int> localCities = new();
                 if (cityCodes.Length > 0)
                 {
-                    IEnumerable<int> cities = await connection.QueryAsync<int>(new CommandDefinition(CheckCities,
-                        new { cityCodes }, commandTimeout: 30, cancellationToken: cancellationToken));
+                    IEnumerable<int> cities = await BankReceiptTimeout.RunAsync(
+                        $"Db70.dbo.T52 / تشخیص شهر شناسه‌های یافت‌نشده (بسته {batchNumber}، {cityCodes.Length} کد شهر)",
+                        () => connection.QueryAsync<int>(new CommandDefinition(CheckCities,
+                            new { cityCodes }, commandTimeout: 30, cancellationToken: cancellationToken)));
                     localCities.UnionWith(cities);
                 }
                 foreach (BankReceiptRow row in batch)

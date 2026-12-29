@@ -56,18 +56,34 @@ public sealed class InstallationDateUpdateTests
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("1405/01/01", true)]
-    [InlineData("1405/07/31", false)]
-    [InlineData("1405/1/01", false)]
-    [InlineData("", false)]
-    [InlineData("   ", false)]
-    public void RequestDatesAreOptionalButCannotBeDeletedOrMalformed(string? date, bool isValid)
+    [InlineData(null, true, true)]
+    [InlineData("1405/01/01", true, true)]
+    [InlineData("1405/07/31", false, false)]
+    [InlineData("1405/1/01", false, false)]
+    [InlineData("", false, true)]
+    [InlineData("   ", false, false)]
+    public void OnlySewageRequestDateSupportsExplicitDeletion(string? date, bool waterValid, bool sewageValid)
     {
         MeterInstallationUpdateInputDto input = new() { Id = 1, ZoneId = 131420, CustomerNumber = 2, BillId = "123" };
         MeterInstallationDateUpdateValidator validator = new();
-        Assert.Equal(isValid, validator.Validate(input with { MeterRequestDateJalali = date }).IsValid);
-        Assert.Equal(isValid, validator.Validate(input with { SiphonRequestDateJalali = date }).IsValid);
+        Assert.Equal(waterValid, validator.Validate(input with { MeterRequestDateJalali = date }).IsValid);
+        Assert.Equal(sewageValid, validator.Validate(input with { SiphonRequestDateJalali = date }).IsValid);
+    }
+
+    [Theory]
+    [InlineData("1405/01/01", false)]
+    [InlineData("", true)]
+    [InlineData("   ", true)]
+    [InlineData(null, true)] // The existing installation date must be checked in SQL.
+    [InlineData("1330/01/01", true)]
+    public void DeletingSewageRequestCannotKeepAnExplicitInstallationDate(string? installation, bool isValid)
+    {
+        MeterInstallationUpdateInputDto input = new()
+        {
+            Id = 1, ZoneId = 131420, CustomerNumber = 2, BillId = "123",
+            SiphonRequestDateJalali = "", SiphonInstallationDateJalali = installation
+        };
+        Assert.Equal(isValid, new MeterInstallationDateUpdateValidator().Validate(input).IsValid);
     }
 
     [Theory]
@@ -105,6 +121,8 @@ public sealed class InstallationDateUpdateTests
         Assert.Contains("WITH (UPDLOCK, HOLDLOCK)", memberSql);
         Assert.Contains("THROW 51032", memberSql);
         Assert.Contains("THROW 51033", memberSql);
+        Assert.Contains("AND NULLIF(TRIM(@effectiveSewageRequest), '') IS NULL", memberSql);
+        Assert.Contains("THROW 51034", memberSql);
         string archiveSql = ReadQuery<ArchMemCommandService>("GetInsertMeterInstallationDateQuery", "TestRegion");
         Assert.Contains("currentMember.ask_ab AS WaterRequest, currentMember.ask_fas AS SewageRequest", archiveSql);
         Assert.Contains("installation.WaterRequest, installation.WaterPhysical, installation.SewageRequest, installation.SewagePhysical", archiveSql);
@@ -167,7 +185,8 @@ public sealed class InstallationDateUpdateTests
                 INSERT [{database}].dbo.Hbedbes VALUES (131420, 2, '  '), (131421, 2, '123');
                 """);
 
-            await Update("1404/01/01", "1404/02/01", "1405/01/01");
+            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update("1404/01/01", "1404/02/01", "1405/01/01"));
+            await Update("1404/01/01", "1404/02/01", "1405/01/01", null, "1403/12/01");
             Assert.Equal(("1404/01/01", "1405/01/01", "1404/02/01", "1405/01/01"), await Read());
 
             await Update(null, null, "1405/01/01", "1403/11/01", "1403/12/01");
@@ -182,6 +201,11 @@ public sealed class InstallationDateUpdateTests
             await Update(null, null, "1405/01/01", null, "1404/02/01");
             Assert.Equal(("1404/01/01", "1404/02/01"), await ReadRequestDates());
             Assert.Equal(await ReadRequestDates(), await ReadArchivedRequestDates());
+            Assert.Equal(("1404/01/01", "1405/01/01", "1404/02/01", "1405/01/01"), await Read());
+
+            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update(null, null, "1405/01/01", null, ""));
+            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update(null, "1404/03/01", "1405/01/01", null, ""));
+            Assert.Equal(("1404/01/01", "1404/02/01"), await ReadRequestDates());
             Assert.Equal(("1404/01/01", "1405/01/01", "1404/02/01", "1405/01/01"), await Read());
 
             await Update("", null, "1405/01/02");
@@ -207,6 +231,18 @@ public sealed class InstallationDateUpdateTests
             await Update("1404/03/01", "", "1405/01/03");
             Assert.Equal(("1404/03/01", "1405/01/03", "", ""), await Read());
             Assert.Equal(await ReadRequestDates(), await ReadArchivedRequestDates());
+
+            // Removing installation alone is allowed; removing both dates is also allowed.
+            await Update(null, "1404/02/01", "1405/01/04");
+            await Update(null, "", "1405/01/04", null, "");
+            Assert.Equal(("1404/03/01", "1405/01/03", "", ""), await Read());
+            Assert.Equal(("1404/02/01", ""), await ReadRequestDates());
+            Assert.Equal(await ReadRequestDates(), await ReadArchivedRequestDates());
+            Assert.Equal(("", "", ""), await connection.QuerySingleAsync<(string, string, string)>(
+                $"SELECT TOP 1 TRIM(ask_fas), TRIM(inst_fas), TRIM(G_inst_fas) FROM [{database}].dbo.arch_mem ORDER BY date_roz DESC, id DESC;"));
+            await Assert.ThrowsAsync<InvalidCustomerCommandException>(() => Update(null, "1404/02/01", "1405/01/04"));
+            await Update(null, "1404/02/01", "1405/01/04", null, "1404/01/01");
+            Assert.Equal(("1404/02/01", "1404/01/01"), await ReadRequestDates());
         }
         finally
         {

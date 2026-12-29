@@ -1,4 +1,5 @@
 using Aban360.Common.Exceptions;
+using Aban360.PaymentPool.Application.Features.BankReceipt.Implementations;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Dto;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
 using Aban360.PaymentPool.Persistence.Features.BankReceipt.Contracts;
@@ -80,18 +81,20 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
         public async Task Save(BankReceiptImport import, int expectedVersion, CancellationToken cancellationToken)
         {
             using var connection = CreateAtlasConnection();
-            await connection.OpenAsync(cancellationToken);
+            await BankReceiptTimeout.RunAsync("Atlas / برقراری اتصال برای ذخیره مغایرت‌ها", () => connection.OpenAsync(cancellationToken));
             using var transaction = connection.BeginTransaction();
             import.Version = expectedVersion + 1;
-            int count = await connection.ExecuteAsync(new CommandDefinition(@"
+            int count = await BankReceiptTimeout.RunAsync($"Atlas.BankReceiptImport / ذخیره Payload فایل ({import.Rows.Count} رکورد)",
+                () => connection.ExecuteAsync(new CommandDefinition(@"
                 UPDATE [PaymentPool].[BankReceiptImport] SET Payload=@Payload, Version=@Version, Status=@Status
                 WHERE Id=@Id AND UserId=@UserId AND Version=@expectedVersion AND Status IN (0, 1, 2) AND IsDeleted=0",
                 new { import.Id, import.UserId, import.Version, Status = (int)import.Status, Payload = JsonSerializer.Serialize(import), expectedVersion },
-                transaction, cancellationToken: cancellationToken));
+                transaction, cancellationToken: cancellationToken)));
             if (count != 1) throw new BaseException("وضعیت فایل تغییر کرده است. اطلاعات را دوباره دریافت کنید.");
-            await connection.ExecuteAsync(new CommandDefinition(@"
+            await BankReceiptTimeout.RunAsync("Atlas.BankReceiptDiscrepancy / غیرفعال‌سازی مغایرت‌های قبلی همین فایل",
+                () => connection.ExecuteAsync(new CommandDefinition(@"
                 UPDATE [PaymentPool].[BankReceiptDiscrepancy] SET IsActive=0 WHERE ImportId=@Id",
-                new { import.Id }, transaction, cancellationToken: cancellationToken));
+                new { import.Id }, transaction, cancellationToken: cancellationToken)));
             BankReceiptDiscrepancy[] discrepancies = import.Rows.Where(row => row.IsExcluded).Select(row =>
                 new BankReceiptDiscrepancy
                 {
@@ -102,7 +105,8 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 }).ToArray();
             if (discrepancies.Length != 0)
             {
-                await connection.ExecuteAsync(new CommandDefinition("""
+                await BankReceiptTimeout.RunAsync($"Atlas.BankReceiptDiscrepancy / درج و به‌روزرسانی مغایرت‌ها ({discrepancies.Length} رکورد)",
+                    () => connection.ExecuteAsync(new CommandDefinition("""
                     SELECT rowInfo.LineNumber, source.value AS Snapshot
                     INTO #ReceiptDiscrepancies
                     FROM OPENJSON(@snapshots) source
@@ -125,9 +129,9 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 {
                     import.Id, import.UserId, import.CreatedAt,
                     snapshots = JsonSerializer.Serialize(discrepancies)
-                }, transaction, cancellationToken: cancellationToken));
+                }, transaction, cancellationToken: cancellationToken)));
             }
-            transaction.Commit();
+            BankReceiptTimeout.Run("Atlas / Commit ذخیره نتیجه مغایرت‌گیری", transaction.Commit);
         }
 
         public async Task<IReadOnlySet<string>> FindCommittedPayments(IEnumerable<BankReceiptRow> rows, CancellationToken cancellationToken)
@@ -138,7 +142,7 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
             try
             {
                 using SqlConnection connection = CreateAtlasConnection();
-                await connection.OpenAsync(cancellationToken);
+                await BankReceiptTimeout.RunAsync("Atlas / برقراری اتصال برای کنترل تکراری‌ها", () => connection.OpenAsync(cancellationToken));
                 return await FindCommittedPayments(connection, null, candidates, cancellationToken);
             }
             finally
@@ -151,13 +155,17 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
             SqlTransaction? transaction, IEnumerable<BankReceiptRow> rows, CancellationToken cancellationToken)
         {
             HashSet<string> found = new();
+            int batchNumber = 0;
             foreach (BankReceiptRow[] batch in rows.Chunk(1000))
             {
+                batchNumber++;
                 // Exact event hashes use the primary key; no historical bill/payment pair scan.
-                IEnumerable<string> exact = await connection.QueryAsync<string>(new CommandDefinition("""
+                IEnumerable<string> exact = await BankReceiptTimeout.RunAsync(
+                    $"Atlas.BankReceiptPaymentKey / کنترل هش پرداخت تکراری (بسته {batchNumber}، {batch.Length} رکورد)",
+                    () => connection.QueryAsync<string>(new CommandDefinition("""
                     SELECT Hash FROM [PaymentPool].[BankReceiptPaymentKey] WHERE Hash IN @hashes
                     """, new { hashes = batch.Select(r => r.Hash).Distinct().Select(hash => new DbString { Value = hash, IsAnsi = true, Length = 64 }).ToArray() }, transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken: cancellationToken)));
                 found.UnionWith(exact);
 
                 // TEMPORARILY DISABLED: isolate the legacy Credit lookup while diagnosing timeouts.
