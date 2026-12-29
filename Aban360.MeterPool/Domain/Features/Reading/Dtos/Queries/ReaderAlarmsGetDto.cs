@@ -2,13 +2,13 @@
 {
     public record ReaderAlarmsGetDto
     {
-        public bool IsNormalDeletionState{ get; set; }
+        public bool IsNotNormalDeletionState{ get; set; }
         public bool IsMalfunctionCounterState { get; set; }
         public bool IsCloseCounterState { get; set; }
         public bool IsConstructionBranchType { get; set; }
-        public ReaderAlarmsGetDto(bool isNormalDeletionState, bool isMalfunctionCounterState, bool isCloseCounterState, bool isConstructionBranchType)
+        public ReaderAlarmsGetDto(bool isNotNormalDeletionState, bool isMalfunctionCounterState, bool isCloseCounterState, bool isConstructionBranchType)
         {                      
-            IsNormalDeletionState = isNormalDeletionState;
+            IsNotNormalDeletionState = isNotNormalDeletionState;
             IsMalfunctionCounterState = isMalfunctionCounterState;
             IsCloseCounterState = isCloseCounterState;
             IsConstructionBranchType = isConstructionBranchType;    

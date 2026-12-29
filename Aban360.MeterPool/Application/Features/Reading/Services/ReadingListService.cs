@@ -255,7 +255,7 @@ internal sealed class ReadingListService : AbstractBaseConnection, IReadingListS
             ExcludeCauseTitle = d.ExcludeCauseTitle
             ,
             Alarms = new ReaderAlarmsGetDto(
-                isNormalDeletionState: d.DeletionStateId == (int)DeletionStateEnum.EnshabBargharar,
+                isNotNormalDeletionState: d.DeletionStateId != (int)DeletionStateEnum.EnshabBargharar,
                 isMalfunctionCounterState: d.PreCounterStateCode == (int)CounterStateCodeEnum.Malfunction,
                 isCloseCounterState: d.PreCounterStateCode == (int)CounterStateCodeEnum.Close,
                 isConstructionBranchType: d.DeletionStateId == (int)BranchTypeEnum.SakhtOSaz)
