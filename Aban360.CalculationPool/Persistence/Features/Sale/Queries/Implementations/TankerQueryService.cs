@@ -67,7 +67,7 @@ namespace Aban360.CalculationPool.Persistence.Features.Sale.Queries.Implementati
                     From [{dbName}].dbo.tanker t
 					Left Join [{dbName}].dbo.vosolab a
 						ON 
-                            t.radif=a.radif AND t.town=a.town AND t.date=a.date_bank AND
+                            t.radif=a.radif AND t.town=a.town AND t.date<=a.date_bank AND
                             EXISTS (
                                 SELECT 1 FROM [{dbName}].dbo.bed_bes b
                                 WHERE b.radif=t.radif AND b.town=t.town AND b.barge=t.barge

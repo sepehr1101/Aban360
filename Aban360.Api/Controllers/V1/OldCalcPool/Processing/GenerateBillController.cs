@@ -93,6 +93,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
                     (int)NowGenerateBillErrorCodeEnum.PreNumberEqualTodayNumber => HttpStatusCode.RequestedRangeNotSatisfiable,
                     (int)NowGenerateBillErrorCodeEnum.NotAvailableNow => HttpStatusCode.RequestedRangeNotSatisfiable,
                     (int)NowGenerateBillErrorCodeEnum.InvalidDeletionState => HttpStatusCode.RequestedRangeNotSatisfiable,
+                    (int)NowGenerateBillErrorCodeEnum.MeterMalfunction => HttpStatusCode.BadRequest,
                     (int)NowGenerateBillErrorCodeEnum.BadRequest => HttpStatusCode.BadRequest,
                     (int)NowGenerateBillErrorCodeEnum.MobileDailyLimitReached => HttpStatusCode.TooManyRequests,
                     (int)NowGenerateBillErrorCodeEnum.BillDailyLimitReached => HttpStatusCode.TooManyRequests,
@@ -106,9 +107,12 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
                 }
                 else
                 {
-                    EnqueueFailureSms(inputDto, handleResult);
+                    string smsStatus = EnqueueFailureSms(inputDto, handleResult);
                     failureSmsHandled = true;
-                    await InsertOpLog(OpLogLiterals.NowGenerateBillRequestFailedOpLog, inputDto.BillId, inputDto.CurrentMeterNumber, inputDto.MobileNumber, appUser);
+                    string failure = OpLogLiterals.NowGenerateBillRequestFailedOpLog;
+                    if (handleResult.ErrorCode == (int)NowGenerateBillErrorCodeEnum.MeterMalfunction)
+                        failure += $" | کنتور خراب | ErrorCode={handleResult.ErrorCode} | {smsStatus}";
+                    await InsertOpLog(failure, inputDto.BillId, inputDto.CurrentMeterNumber, inputDto.MobileNumber, appUser);
                 }
 
                 if (statusResult == HttpStatusCode.TooManyRequests)
@@ -140,23 +144,27 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
             }
         }
 
-        private void EnqueueFailureSms(NowGenerateBillInputDto inputDto, NowGenerateBillOutputDto result)
+        private string EnqueueFailureSms(NowGenerateBillInputDto inputDto, NowGenerateBillOutputDto result)
         {
             string? mobileNumber = inputDto.MobileNumber;
             if (string.IsNullOrEmpty(mobileNumber) || mobileNumber.Length != 11 || !mobileNumber.StartsWith("09", StringComparison.Ordinal) || !mobileNumber.All(char.IsAsciiDigit))
             {
-                return;
+                return "پیامک در صف قرار نگرفت، موبایل درخواست خالی یا نامعتبر است";
             }
 
             string text = string.Format(SmsTemplates.NowGenerateBillFailed, inputDto.BillId, GetFailureSmsReason(result));
             Guid trackingId = Guid.NewGuid();
             try
             {
-                _backgroundJobClient.Enqueue<ISmsOldHandler>(sender => sender.SendNew(mobileNumber, text, trackingId));
+                string jobId = _backgroundJobClient.Enqueue<ISmsOldHandler>(sender => sender.SendNew(mobileNumber, text, trackingId));
+                return string.IsNullOrWhiteSpace(jobId)
+                    ? $"صف پیامک شناسه برنگرداند | TrackingId={trackingId}"
+                    : $"پیامک در صف | JobId={jobId} | TrackingId={trackingId}";
             }
             catch (Exception exception)
             {
-                Serilog.Log.Error(exception, "Could not enqueue bill failure SMS for bill {BillId}", inputDto.BillId);
+                Serilog.Log.Error(exception, "Could not enqueue bill failure SMS for bill {BillId}, tracking {TrackingId}", inputDto.BillId, trackingId);
+                return $"خطای ثبت در صف پیامک | TrackingId={trackingId}";
             }
         }
 
@@ -165,6 +173,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
             var category = result.SmsCategory ?? ((NowGenerateBillErrorCodeEnum)result.ErrorCode switch
             {
                 NowGenerateBillErrorCodeEnum.MobileDailyLimitReached or NowGenerateBillErrorCodeEnum.BillDailyLimitReached => NowGenerateBillSmsCategoryEnum.DailyLimit,
+                NowGenerateBillErrorCodeEnum.MeterMalfunction => NowGenerateBillSmsCategoryEnum.MeterMalfunction,
                 NowGenerateBillErrorCodeEnum.BadRequest or NowGenerateBillErrorCodeEnum.InvalidDeletionState => NowGenerateBillSmsCategoryEnum.Subscription,
                 NowGenerateBillErrorCodeEnum.Low or NowGenerateBillErrorCodeEnum.High or NowGenerateBillErrorCodeEnum.PreNumberHigherThanTodayNumber or NowGenerateBillErrorCodeEnum.PreNumberEqualTodayNumber => NowGenerateBillSmsCategoryEnum.ReadingReview,
                 _ => NowGenerateBillSmsCategoryEnum.System
@@ -175,6 +184,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.Processing
                 NowGenerateBillSmsCategoryEnum.Subscription => SmsTemplates.NowGenerateBillSubscriptionReason,
                 NowGenerateBillSmsCategoryEnum.ReadingReview => SmsTemplates.NowGenerateBillReadingReviewReason,
                 NowGenerateBillSmsCategoryEnum.RecentBill => SmsTemplates.NowGenerateBillRecentBillReason,
+                NowGenerateBillSmsCategoryEnum.MeterMalfunction => SmsTemplates.NowGenerateBillMeterMalfunctionReason,
                 _ => SmsTemplates.NowGenerateBillSystemReason
             };
         }

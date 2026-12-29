@@ -89,6 +89,7 @@ sealed record CapturedRequest(string Client, HttpMethod Method, Uri Uri, string?
 sealed class RecordingClientFactory : IHttpClientFactory
 {
     public List<CapturedRequest> Requests { get; } = new();
+    public string Body { get; set; } = "{}";
     public HttpStatusCode ResponseStatus { get; set; } = HttpStatusCode.OK;
 
     public HttpClient CreateClient(string name) => new(new Recorder(this, name))
@@ -103,7 +104,7 @@ sealed class RecordingClientFactory : IHttpClientFactory
             string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             string? apiKey = request.Headers.TryGetValues("X-Api-Key", out IEnumerable<string>? values) ? values.Single() : null;
             factory.Requests.Add(new CapturedRequest(name, request.Method, request.RequestUri!, apiKey, body));
-            return new HttpResponseMessage(factory.ResponseStatus) { Content = new StringContent("{}") };
+            return new HttpResponseMessage(factory.ResponseStatus) { Content = new StringContent(factory.Body) };
         }
     }
 }

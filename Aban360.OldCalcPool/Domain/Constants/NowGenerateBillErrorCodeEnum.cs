@@ -11,6 +11,7 @@
         InvalidDeletionState = 9,
         MobileDailyLimitReached = 10,
         BillDailyLimitReached = 11,
+        MeterMalfunction = 12,
         BadRequest = 400,
     }
 }

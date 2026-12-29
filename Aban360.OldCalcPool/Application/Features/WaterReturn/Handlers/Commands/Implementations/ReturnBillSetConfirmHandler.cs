@@ -168,13 +168,18 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Commands
                     await autoBackCommandService.UpdateIsConfirmed((int)repairCreateDto.JalaseNo, atlasDbName);
                     await autoBackCommandService.Create(autoBacksCreateDto, zoneDbName, false);
                     int repairId = await repairCommandService.Insert(repairCreateDto, zoneDbName);
-                    await waterDebtCommandService.UpdateAmount(memberInfo.BillId, (long)repairCreateDto.Baha * -1);
-                    await membersCommandService.UpdateBedbes(new ZoneIdAndCustomerNumber(memberInfo.ZoneId, memberInfo.CustomerNumber), (long)repairCreateDto.Baha * -1, zoneDbName);
+                    WaterReturnDebt debt = new(repairCreateDto.Type, repairCreateDto.Elat, repairCreateDto.Baha);
+                    long debtChange = debt.OnConfirmation;
+                    await waterDebtCommandService.UpdateAmount(memberInfo.BillId, debtChange);
+                    await membersCommandService.UpdateBedbes(new ZoneIdAndCustomerNumber(memberInfo.ZoneId, memberInfo.CustomerNumber), debtChange, zoneDbName);
                     AutoBackCreateDto returnInfo = autoBacksCreateDto.First();
                     await billCommandService.InsertReturnByRepair(repairId, zoneDbName, returnInfo.TransactionKind,
                         returnInfo.ModifyCauseId, returnInfo.ModifyCauseTitle);
-                    await billCommandService.UpdateOldDbDel(billsIdToReturn);
-                    await bedBesCommandService.UpdateDel(bedBesUpdateDelDto, zoneDbName);
+                    if (!debt.IsPositiveModification)
+                    {
+                        await billCommandService.UpdateOldDbDel(billsIdToReturn);
+                        await bedBesCommandService.UpdateDel(bedBesUpdateDelDto, zoneDbName);
+                    }
                     await opLogCommandService.Insert(logText, appUser);
 
                     transaction.Commit();

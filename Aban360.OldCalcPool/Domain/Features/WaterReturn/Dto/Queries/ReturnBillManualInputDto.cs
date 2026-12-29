@@ -12,16 +12,16 @@ namespace Aban360.OldCalcPool.Domain.Features.WaterReturn.Dto.Queries
         public ReturnBillManualTypeEnum ReturnType { get; set; }
         public bool IsConfirm { get; set; }
         public string? Description { get; set; }
-        public int Item1 { get; set; }
-        public int Item2 { get; set; }
-        public int Item3 { get; set; }
-        public int Item4 { get; set; }
-        public int Item5 { get; set; }
-        public int Item6 { get; set; }
-        public int Item10 { get; set; }
-        public int Item11 { get; set; }
-        public int Item13 { get; set; }
-        public int Item14 { get; set; }
-        public int Item16 { get; set; }
+        public long Item1 { get; set; }
+        public long Item2 { get; set; }
+        public long Item3 { get; set; }
+        public long Item4 { get; set; }
+        public long Item5 { get; set; }
+        public long Item6 { get; set; }
+        public long Item10 { get; set; }
+        public long Item11 { get; set; }
+        public long Item13 { get; set; }
+        public long Item14 { get; set; }
+        public long Item16 { get; set; }
     }
 }

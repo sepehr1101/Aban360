@@ -6,6 +6,7 @@ namespace Aban360.OldCalcPool.Domain.Constants
         DailyLimit = 1,
         Subscription = 2,
         ReadingReview = 3,
-        RecentBill = 4
+        RecentBill = 4,
+        MeterMalfunction = 5
     }
 }
