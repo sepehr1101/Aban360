@@ -71,11 +71,54 @@ public sealed class BankReceiptMigrationSqlTests
             SqlException duplicate = await Assert.ThrowsAsync<SqlException>(() => db.ExecuteAsync(upload));
             Assert.Equal(2601, duplicate.Number);
             Assert.Equal(2, await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM PaymentPool.BankReceiptImport WHERE FileHash = 'same-hash';"));
+
+            // A real rejected file is present before upgrading the index.
+            await db.ExecuteAsync("UPDATE PaymentPool.BankReceiptImport SET Status=4 WHERE FileHash='same-hash' AND IsDeleted=0;");
+            if (useAtlasScript)
+            {
+                string path = Path.Combine(AppContext.BaseDirectory, "Atlas", "006_BankReceipt_RejectedRetry.sql");
+                string script = (await File.ReadAllTextAsync(path)).Replace("IF DB_NAME() <> N'Atlas'", $"IF DB_NAME() <> N'{database}'", StringComparison.Ordinal);
+                await db.ExecuteAsync(script);
+                await db.ExecuteAsync(script);
+            }
+            else
+            {
+                runner.MigrateUp(1405080203);
+            }
+
+            await AssertRejectedRetryRules(db);
         }
         finally
         {
             await master.ExecuteAsync($"DROP DATABASE [{database}];");
         }
+    }
+
+    private static async Task AssertRejectedRetryRules(SqlConnection db)
+    {
+        const string upload = """
+            INSERT PaymentPool.BankReceiptImport (Id, UserId, FileHash, Status, Version, Payload, BankId, UploadedAt)
+            VALUES (NEWID(), NEWID(), 'same-hash', 0, 0, N'{}', 7, SYSUTCDATETIME());
+            """;
+        Assert.Equal(1, await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM PaymentPool.BankReceiptImport WHERE FileHash='same-hash' AND Status=4 AND IsDeleted=0;"));
+        await db.ExecuteAsync(upload);
+        foreach (int status in new[] { 0, 1, 2, 3 })
+        {
+            await db.ExecuteAsync("UPDATE PaymentPool.BankReceiptImport SET Status=@status WHERE FileHash='same-hash' AND IsDeleted=0 AND Status<>4;", new { status });
+            SqlException duplicate = await Assert.ThrowsAsync<SqlException>(() => db.ExecuteAsync(upload));
+            Assert.Equal(2601, duplicate.Number);
+        }
+
+        // The rejected history is not deleted or overwritten, and a second rejected attempt can be retried.
+        await db.ExecuteAsync("UPDATE PaymentPool.BankReceiptImport SET IsDeleted=1 WHERE FileHash='same-hash' AND IsDeleted=0 AND Status=3;");
+        await db.ExecuteAsync(upload);
+        await db.ExecuteAsync("UPDATE PaymentPool.BankReceiptImport SET Status=4 WHERE FileHash='same-hash' AND IsDeleted=0 AND Status=0;");
+        await db.ExecuteAsync(upload);
+        Assert.Equal(2, await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM PaymentPool.BankReceiptImport WHERE FileHash='same-hash' AND Status=4 AND IsDeleted=0;"));
+        Assert.Equal(1, await db.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM PaymentPool.BankReceiptImport WHERE FileHash='same-hash' AND Status=0 AND IsDeleted=0;"));
+
+        SqlException duplicateAfterRetry = await Assert.ThrowsAsync<SqlException>(() => db.ExecuteAsync(upload));
+        Assert.Equal(2601, duplicateAfterRetry.Number);
     }
 }
 

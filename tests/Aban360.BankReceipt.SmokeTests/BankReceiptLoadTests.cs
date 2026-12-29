@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using Aban360.Common.Extensions;
 using Aban360.PaymentPool.Application.Features.BankReceipt.Contracts;
 using Aban360.PaymentPool.Application.Features.BankReceipt.Implementations;
@@ -14,6 +15,7 @@ public sealed class BankReceiptLoadTests
     [Theory]
     [InlineData(156)]
     [InlineData(945)]
+    [InlineData(4832)]
     [InlineData(10000)]
     public async Task ReconcileLargeFileWithoutInvoiceLookup(int count)
     {
@@ -50,6 +52,10 @@ public sealed class BankReceiptLoadTests
         Assert.Equal(result.EligibleCount,result.WaterCount+result.ServiceLinkCount);
         Assert.All(result.Rows,row => Assert.Null(row.InvoiceId));
         Console.WriteLine($"PASS in-memory reconciliation {count} rows: {watch.Elapsed.TotalMilliseconds:F0} ms (no database).");
+        BankReceiptImport saved = await repo.Get(id, user, default);
+        int payloadBytes = Encoding.Unicode.GetByteCount(JsonSerializer.Serialize(saved));
+        int responseBytes = JsonSerializer.SerializeToUtf8Bytes(result).Length;
+        Console.WriteLine($"Reconciliation payload sizes for {count} rows: original file {saved.Content.Length:N0} bytes, NVARCHAR payload {payloadBytes:N0} bytes, UTF-8 response {responseBytes:N0} bytes (before HTTP envelope/compression).");
     }
 
     private sealed class CountingMatcher : IBankReceiptReconciliationService

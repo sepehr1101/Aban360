@@ -220,6 +220,101 @@ public sealed class ItemCalculatorTests
         Assert.Equal(excess, result.Disallowed);
     }
 
+    [Theory]
+    [InlineData(6, 100000, -40000, 60000)]
+    [InlineData(7, 100000, -40000, 60000)]
+    [InlineData(6, 100000, 20000, 100000)]
+    [InlineData(7, 100000, 0, 100000)]
+    [InlineData(7, 100000, -100000, 0)]
+    [InlineData(1, 100000, -40000, 0)]
+    [InlineData(6, 100000, -120000, 100000)]
+    public void WaterDiscountIsCappedAtThePeriodChargeWithoutChangingSignedCharges(
+        int branch, double allowed, double excess, double expected)
+    {
+        CustomerInfoOutputDto customer = Customer(branch: branch);
+        customer.HouseholdNumber = 1;
+        Assert.Equal(expected, Invoke("AbBahaCalculator", "CalculateDiscount", Period(), new ZaribGetDto(), false,
+            30d, customer, new NerkhGetDto { Date2 = End }, 20, new TariffItemResult(allowed, excess), 1).Summation);
+    }
+
+    [Theory]
+    [InlineData("FazelabCalculator", 1, 100000, 60000, 0, 100000)]
+    [InlineData("FazelabCalculator", 1, 40000, 60000, 0, 40000)]
+    [InlineData("FazelabCalculator", 6, 100000, 100000, -40000, 60000)]
+    [InlineData("AbonmanFazelabCalculator", 1, 100000, 60000, 0, 100000)]
+    [InlineData("AbonmanFazelabCalculator", 7, 100000, 100000, -40000, 60000)]
+    [InlineData("FazelabCalculator", 6, 100000, 100000, -100000, 0)]
+    public void SewageDiscountIsCappedOnlyInWelfareBranch(
+        string calculator, int branch, double waterDiscount, double allowed, double excess, double expected)
+    {
+        CustomerInfoOutputDto customer = Customer(branch: branch);
+        customer.HouseholdNumber = 1;
+        TariffItemResult charge = new(allowed, excess);
+        Assert.Equal(expected, Invoke(calculator, "CalculateDiscount", new NerkhGetDto { Date2 = End },
+            charge, waterDiscount, charge.Summation, customer, Period()).Summation);
+    }
+
+    [Theory]
+    [InlineData(6, 100000, -40000, 60000)]
+    [InlineData(7, 100000, 20000, 100000)]
+    [InlineData(6, 100000, -100000, 0)]
+    [InlineData(3, 100000, -40000, 100000)]
+    [InlineData(1, 100000, -40000, 100000)]
+    [InlineData(7, 100000, -40000, 60000)]
+    public void BudgetDiscountIsCappedOnlyForWelfare(int branch, double allowed, double excess, double expected)
+    {
+        Assert.Equal(expected, Invoke("BudgetCalculator", "CalculateDiscount", Period(), Customer(branch: branch),
+            100000d, new TariffItemResult(allowed, excess)).Summation);
+    }
+
+    [Theory]
+    [InlineData(100000, -40000, 100000)]
+    [InlineData(100000, 20000, 100000)]
+    [InlineData(100000, -100000, 100000)]
+    public void SeasonalDiscountForOtherCustomersRetainsLegacyBehavior(double allowed, double excess, double expected)
+    {
+        Assert.Equal(expected, Invoke("HotSeasonCalculator", "CalculateDiscount", 10000d,
+            new TariffItemResult(allowed, excess, 10), Customer(usage: 12), new TariffItemResult(100000), Period()).Summation);
+    }
+
+    [Theory]
+    [InlineData(0, 100000)]
+    [InlineData(-40000, 140000)]
+    [InlineData(40000, 60000)]
+    public void SubscriptionDiscountForOtherCustomersRetainsLegacyBehavior(double before1404, double expected)
+    {
+        const string start = "1403/12/15", end = "1404/01/15";
+        CustomerInfoOutputDto customer = Customer(usage: 10);
+        customer.ContractualCapacity = 100;
+        ConsumptionInfo consumption = new(start, end, 30, 30, 1, 1);
+        Assert.Equal(expected, Invoke("AbonmanCalculator", "CalculateDiscount", 10, 1, 100000d, 100000d,
+            false, consumption, customer, Period(start, end), 100000d, new TariffItemResult(100000), 0d, before1404).Summation);
+    }
+
+    [Theory]
+    [InlineData("1405/03/15", 6, 1, 60000)]
+    [InlineData("1405/03/15", 7, 1, 60000)]
+    [InlineData("1405/03/15", 1, 12, 100000)]
+    [InlineData("1405/04/31", 1, 12, 100000)]
+    public void WaterDiscountOnlyChangesExistingSocialServiceRules(string end, int branch, int usage, double expected)
+    {
+        CustomerInfoOutputDto customer = Customer(usage: usage, branch: branch);
+        customer.HouseholdNumber = 1;
+        string start = end == End ? Start : "1405/02/16";
+        Assert.Equal(expected, Invoke("AbBahaCalculator", "CalculateDiscount", Period(start, end), new ZaribGetDto(), false,
+            30d, customer, new NerkhGetDto { Date2 = end }, 20, new TariffItemResult(100000, -40000), 1).Summation);
+    }
+
+    [Theory]
+    [InlineData("FazelabCalculator", 1)]
+    [InlineData("AbonmanFazelabCalculator", 1)]
+    public void ReligiousSewageDiscountIsUnchanged(string calculator, int branch)
+    {
+        TariffItemResult charge = new(100000, -40000);
+        Assert.Equal(100000d, Invoke(calculator, "CalculateDiscount", new NerkhGetDto { Date2 = End },
+            charge, 100000d, charge.Summation, Customer(usage: 12, branch: branch), Period()).Summation);
+    }
+
     private static CustomerInfoOutputDto Customer(int usage = 1, int branch = 1) =>
         new() { ZoneId = 131420, UsageId = usage, BranchType = branch, DomesticUnit = 1 };
 

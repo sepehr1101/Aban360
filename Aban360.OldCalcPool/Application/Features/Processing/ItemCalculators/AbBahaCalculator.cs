@@ -319,7 +319,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
                     double discountVillageMultiplier = isVillageCalculation ? _villageAllowedMultiplier : 1;
                     double villageMultiplier = GetVillageMultiplier(nerkh, customerInfo, consumptionPartialInfo, monthlyConsumption, olgoo);
                     double allowedDiscount = calculateAbBahaOutputDto.Allowed / villageMultiplier * discountVillageMultiplier; /* * villageMultiplier.Item1*/ ;
-                    return new TariffItemResult(allowedDiscount);
+                    return DiscountLimit.Create(calculateAbBahaOutputDto.Summation, allowedDiscount);
                 }
                 if (IsMullah(customerInfo.BranchType) && isVillageCalculation && customerInfo.UnitAll == 1)
                 {
@@ -354,7 +354,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
                     IsDomesticWithoutUnspecified(customerInfo.UsageId) &&
                     customerInfo.HouseholdNumber < 2)
                 {
-                    return new TariffItemResult(calculateAbBahaOutputDto.Allowed);
+                    return DiscountLimit.Create(calculateAbBahaOutputDto.Summation, calculateAbBahaOutputDto.Allowed);
                 }
                 if (IsMullah(customerInfo.BranchType) && isVillageCalculation && customerInfo.UnitAll == 1)
                 {

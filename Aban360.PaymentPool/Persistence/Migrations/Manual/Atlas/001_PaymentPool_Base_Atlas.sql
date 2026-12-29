@@ -89,7 +89,7 @@ INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [D
 WHERE NOT EXISTS (SELECT 1 FROM PaymentPool.Bank WHERE CentralBankCode=N'58');
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) SELECT N'بانک سینا', N'', N'ibl32 ibl-sina', N'59', N''
 WHERE NOT EXISTS (SELECT 1 FROM PaymentPool.Bank WHERE CentralBankCode=N'59');
-INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) SELECT N'قرض الحسنه مهر', N'', N'ibl32 ibl-miran', N'60', N''
+INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) SELECT N'قرض الحسنه مهر', N'QMB', N'ibl32 ibl-miran', N'60', N''
 WHERE NOT EXISTS (SELECT 1 FROM PaymentPool.Bank WHERE CentralBankCode=N'60');
 INSERT [PaymentPool].[Bank] ([BankName], [_3Char], [Icon], [CentralBankCode], [Description]) SELECT N'بانک شهر', N'CTY', N'ibl32 ibl-shahr', N'61', N''
 WHERE NOT EXISTS (SELECT 1 FROM PaymentPool.Bank WHERE CentralBankCode=N'61');
