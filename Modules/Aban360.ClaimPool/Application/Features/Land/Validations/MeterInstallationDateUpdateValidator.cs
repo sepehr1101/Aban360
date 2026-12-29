@@ -38,7 +38,11 @@ namespace Aban360.ClaimPool.Application.Features.Land.Validations
                 .WithMessage("تاریخ واگذاری آب نباید بعد از تاریخ نصب آب باشد.");
 
             RuleFor(f => f.SiphonRequestDateJalali)
-                .Must(IsValidRequestDate).WithMessage(ExceptionLiterals.InvalidDate)
+                .Must(value => value == string.Empty || IsValidRequestDate(value)).WithMessage(ExceptionLiterals.InvalidDate)
+                .Must((input, requestDate) => requestDate != string.Empty ||
+                    string.IsNullOrWhiteSpace(input.SiphonInstallationDateJalali) ||
+                    input.SiphonInstallationDateJalali == "1330/01/01")
+                .WithMessage("ثبت یا نگهداری تاریخ نصب فاضلاب بدون تاریخ واگذاری فاضلاب مجاز نیست.")
                 .Must((input, requestDate) => IsRequestNotAfterInstallation(requestDate, input.SiphonInstallationDateJalali))
                 .WithMessage("تاریخ واگذاری فاضلاب نباید بعد از تاریخ نصب فاضلاب باشد.");
         }

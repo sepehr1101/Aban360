@@ -89,11 +89,14 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             return import.Id;
         }
 
-        public Task<IReadOnlyList<BankReceiptFileListItemDto>> BankReceiptFlowListAsync(Guid userId, int page, int pageSize, CancellationToken cancellationToken)
+        public async Task<IReadOnlyList<BankReceiptFileListItemDto>> BankReceiptFlowListAsync(Guid userId, int page, int pageSize, CancellationToken cancellationToken)
         {
             if (page < 1 || pageSize is < 1 or > 200)
                 throw new BaseException("شماره صفحه باید مثبت و اندازه صفحه بین ۱ و ۲۰۰ باشد.");
-            return _bankReceiptBankReceiptFlowrepository.List(userId, page, pageSize, cancellationToken);
+            IReadOnlyList<BankReceiptFileListItemDto> files = await _bankReceiptBankReceiptFlowrepository.List(userId, page, pageSize, cancellationToken);
+            foreach (BankReceiptFileListItemDto file in files)
+                file.UploadedAtJalali = BankReceiptDateRange.FormatUploadDateTime(file.UploadedAt);
+            return files;
         }
 
         public async Task<BankReceiptDisplayDto> BankReceiptFlowValidateAsync(Guid id, Guid userId, CancellationToken cancellationToken)
