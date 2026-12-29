@@ -15,4 +15,9 @@ namespace Aban360.PaymentPool.Domain.Features.BankReceipt.Dto
     public sealed record BankReceiptDiscrepancyReportDto(int TotalCount, int PageNumber, int PageSize,
         IReadOnlyCollection<BankReceiptDiscrepancy> Items);
     public sealed record BankReceiptDiscrepancyDescriptionDto(string Description);
+    public sealed record BankReceiptDiscrepancyAttachment(string ImageBase64, string ContentType)
+    {
+        public const int MaxBytes = 5 * 1024 * 1024;
+        public const int MaxBase64Chars = ((MaxBytes + 2) / 3) * 4;
+    }
 }

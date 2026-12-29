@@ -17,6 +17,9 @@
         public string? Description { get; set; }
         public Guid? DescribedBy { get; set; }
         public DateTime? DescribedAt { get; set; }
+        public string? AttachmentContentType { get; set; }
+        public bool HasAttachment => AttachmentContentType != null;
+        public bool IsResolved => Description != null;
         public bool CanDescribe => IsActive && Description == null;
     }
 }

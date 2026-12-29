@@ -1,4 +1,5 @@
 using Aban360.Common.Exceptions;
+using Aban360.PaymentPool.Application.Features.BankReceipt.Implementations;
 using Aban360.PaymentPool.Domain.Features.Remuneration.Entities;
 using Aban360.PaymentPool.Persistence.Features.BankReceipt.Contracts;
 using Dapper;
@@ -15,7 +16,7 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
         public async Task<Bank> Get(short id)
         {
             using var connection = CreateAtlasConnection();
-            return await connection.QuerySingleOrDefaultAsync<Bank>(SelectBanks + " WHERE Id=@id", new { id })
+            return await connection.QuerySingleOrDefaultAsync<Bank>(SelectBanks + " WHERE Id=@id", new { id }, commandTimeout: BankReceiptTimeout.CommandTimeoutSeconds)
                 ?? throw new BaseException("بانک یافت نشد.");
         }
 

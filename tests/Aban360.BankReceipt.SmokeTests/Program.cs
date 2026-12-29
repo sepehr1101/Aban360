@@ -239,6 +239,7 @@ sealed class MemoryRepository : IBankReceiptImportRepository
 {
     readonly Dictionary<Guid, string> _items = new();
     public HashSet<string> Duplicates { get; } = new();
+    public string[] LastDuplicateLookupHashes { get; private set; } = [];
     public int Commits { get; private set; }
     public int LastPostedCount { get; private set; }
     public int CreatedCount => _items.Count;
@@ -258,7 +259,10 @@ sealed class MemoryRepository : IBankReceiptImportRepository
         import.Version = expectedVersion + 1; _items[import.Id] = JsonSerializer.Serialize(import);
     }
     public Task<IReadOnlySet<string>> FindCommittedPayments(IEnumerable<BankReceiptRow> rows, CancellationToken cancellationToken)
-        => Task.FromResult<IReadOnlySet<string>>(Duplicates);
+    {
+        LastDuplicateLookupHashes = rows.Select(row => row.Hash).ToArray();
+        return Task.FromResult<IReadOnlySet<string>>(LastDuplicateLookupHashes.Where(Duplicates.Contains).ToHashSet());
+    }
     public async Task<int> Commit(BankReceiptImport import, int expectedVersion, CancellationToken cancellationToken)
     {
         LastPostedCount = import.Rows.Count(r => r.CanPost);

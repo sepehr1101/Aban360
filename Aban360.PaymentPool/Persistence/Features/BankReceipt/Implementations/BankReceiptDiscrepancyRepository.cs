@@ -20,7 +20,7 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 WHERE UserId=@userId AND UploadedAt>=@fromUtc AND UploadedAt<@toUtcExclusive
                     AND (@hasDescription IS NULL OR CASE WHEN Description IS NULL THEN 0 ELSE 1 END=@hasDescription)
                     AND (@isActive IS NULL OR IsActive=@isActive);
-                SELECT Snapshot, IsActive, Description, DescribedBy, DescribedAt
+                SELECT Snapshot, IsActive, Description, DescribedBy, DescribedAt, AttachmentContentType
                 FROM [PaymentPool].[BankReceiptDiscrepancy]
                 WHERE UserId=@userId AND UploadedAt>=@fromUtc AND UploadedAt<@toUtcExclusive
                     AND (@hasDescription IS NULL OR CASE WHEN Description IS NULL THEN 0 ELSE 1 END=@hasDescription)
@@ -38,21 +38,37 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
                 item.Description = record.Description;
                 item.DescribedBy = record.DescribedBy;
                 item.DescribedAt = record.DescribedAt;
+                item.AttachmentContentType = record.AttachmentContentType;
                 return item;
             }).ToArray();
             return new(total, pageNumber, pageSize, items);
         }
-        public async Task Describe(Guid importId, int lineNumber, string description, Guid userId, CancellationToken cancellationToken)
+        public Task Describe(Guid importId, int lineNumber, string description, Guid userId, CancellationToken cancellationToken)
+            => Resolve(importId, lineNumber, description, null, userId, cancellationToken);
+
+        public async Task Resolve(Guid importId, int lineNumber, string description, BankReceiptDiscrepancyAttachment? attachment, Guid userId, CancellationToken cancellationToken)
         {
-            using var connection = CreateAtlasConnection();
+            using Microsoft.Data.SqlClient.SqlConnection connection = CreateAtlasConnection();
             int changed = await connection.ExecuteAsync(new CommandDefinition(@"
                 UPDATE [PaymentPool].[BankReceiptDiscrepancy]
-                SET Description=@description, DescribedBy=@userId, DescribedAt=@now
+                SET Description=@description, DescribedBy=@userId, DescribedAt=@now,
+                    AttachmentBase64=@content, AttachmentContentType=@contentType
                 WHERE ImportId=@importId AND LineNumber=@lineNumber AND UserId=@userId
                     AND IsActive=1 AND Description IS NULL;",
-                new { importId, lineNumber, description, userId, now = DateTime.UtcNow }, cancellationToken: cancellationToken));
+                new { importId, lineNumber, description, userId, now = DateTime.UtcNow,
+                    content = new DbString { Value = attachment?.ImageBase64, IsAnsi = true, Length = -1 }, contentType = attachment?.ContentType }, cancellationToken: cancellationToken));
             if (changed != 1)
                 throw new BaseException("مغایرت فعال یافت نشد، دسترسی ندارید یا شرح آن قبلاً ثبت شده است؛ شرح قابل تغییر نیست.");
+        }
+        public async Task<BankReceiptDiscrepancyAttachment?> GetAttachment(Guid importId, int lineNumber, Guid userId, CancellationToken cancellationToken)
+        {
+            using Microsoft.Data.SqlClient.SqlConnection connection = CreateAtlasConnection();
+            return await connection.QuerySingleOrDefaultAsync<BankReceiptDiscrepancyAttachment>(new CommandDefinition(@"
+                SELECT AttachmentBase64 AS ImageBase64, AttachmentContentType AS ContentType
+                FROM [PaymentPool].[BankReceiptDiscrepancy]
+                WHERE ImportId=@importId AND LineNumber=@lineNumber AND UserId=@userId
+                  AND Description IS NOT NULL AND AttachmentBase64 IS NOT NULL;",
+                new { importId, lineNumber, userId }, cancellationToken: cancellationToken));
         }
         private sealed class DiscrepancyRecord
         {
@@ -61,6 +77,7 @@ namespace Aban360.PaymentPool.Persistence.Features.BankReceipt.Implementations
             public string? Description { get; set; }
             public Guid? DescribedBy { get; set; }
             public DateTime? DescribedAt { get; set; }
+            public string? AttachmentContentType { get; set; }
         }
     }
 }

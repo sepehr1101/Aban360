@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Aban360.Common.Extensions;
+using Aban360.PaymentPool.Application.Features.BankReceipt.Contracts;
 using Aban360.PaymentPool.Application.Features.BankReceipt.Services;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Dto;
 using Aban360.PaymentPool.Domain.Features.BankReceipt.Entities;
@@ -25,9 +26,18 @@ internal static class BankReceiptPerformanceDockerSqlTests
         {
             await connection.ExecuteAsync("""
                 CREATE TABLE Db70.dbo.T52 (C1 int, C3 int, C9 bigint, C10 bigint);
-                INSERT Db70.dbo.T52 VALUES (139999, 91, 1, 999999);
+                INSERT Db70.dbo.T52 VALUES (139999, 91, 1, 999999), (139011, 173, 1, 999999), (131112, 174, 1, 999999);
+                """);
+            // Deliberately run before Clients exists: a valid tanker receipt must not query it.
+            IBankReceiptReconciliationService matcher = services.GetRequiredService<IBankReceiptReconciliationService>();
+            BankReceiptRow[] tankerRows = [TankerRow(2, "9901157617311"), TankerRow(3, "9901157717316"), TankerRow(4, "9901157817310")];
+            IReadOnlyDictionary<int, BankReceiptMatch> tankerMatches = await matcher.Reconcile(tankerRows, default);
+            Assert.Equal(3, tankerMatches.Count);
+            Assert.All(tankerMatches.Values, match => Assert.Empty(match.Issues));
+
+            await connection.ExecuteAsync("""
                 CREATE TABLE CustomerWarehouse.dbo.Clients (
-                    BillId varchar(13) COLLATE Persian_100_CI_AI NOT NULL,
+                    BillId varchar(50) COLLATE Arabic_CI_AS NOT NULL,
                     ZoneId int NOT NULL, CustomerNumber bigint NOT NULL, ToDayJalali varchar(10) NULL);
                 WITH numbers AS (
                     SELECT TOP (500000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) n
@@ -35,7 +45,6 @@ internal static class BankReceiptPerformanceDockerSqlTests
                 )
                 INSERT CustomerWarehouse.dbo.Clients (BillId, ZoneId, CustomerNumber)
                 SELECT '8' + RIGHT(REPLICATE('0',12)+CONVERT(varchar(12),n),12), 139999, n FROM numbers;
-                CREATE INDEX IX_Test_Clients_BillId ON CustomerWarehouse.dbo.Clients(BillId) INCLUDE(ToDayJalali) WHERE ToDayJalali IS NULL;
                 """, commandTimeout: 120);
             using DataTable customers = new();
             customers.Columns.Add("BillId", typeof(string));
@@ -57,8 +66,21 @@ internal static class BankReceiptPerformanceDockerSqlTests
             // A historical-only BillId must be rejected; an active BillId with old snapshots must still pass.
             await connection.ExecuteAsync("""
                 INSERT CustomerWarehouse.dbo.Clients(BillId,ZoneId,CustomerNumber,ToDayJalali)
-                VALUES(@historical,139999,999990,'1405/08/30'),(@active,139999,123457,'1405/08/30');
-                """, new { historical = Bill(999990), active = Bill(123457).PadLeft(13,'0') });
+                VALUES(@historical,139999,999990,'1405/08/30'),(@active,139999,123457,'1405/08/30'),
+                      (@alsoPadded,139999,123456,NULL);
+                """, new { historical = Bill(999990), active = Bill(123457).PadLeft(13,'0'), alsoPadded = Bill(123456).PadLeft(13,'0') });
+            // Exercise the same idempotent index script that will be installed in production.
+            string indexSql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "CustomerWarehouse", "002_BankReceiptActiveSubscriberIndex.sql"));
+            await using (SqlConnection indexConnection = new(database))
+            {
+                await indexConnection.ExecuteAsync(indexSql, commandTimeout: 180);
+                await indexConnection.ExecuteAsync(indexSql, commandTimeout: 180);
+            }
+            BankReceiptRow[] mixedRows = [tankerRows[0], TankerRow(5, TransactionIdGenerator.GenerateBillId("99011576", "174")), TankerRow(6, Bill(123456))];
+            IReadOnlyDictionary<int, BankReceiptMatch> mixedMatches = await matcher.Reconcile(mixedRows, default);
+            Assert.Empty(mixedMatches[2].Issues);
+            Assert.Contains(mixedMatches[5].Issues, issue => issue.Code == "UnknownBillId");
+            Assert.Empty(mixedMatches[6].Issues);
             short bankId = await connection.QuerySingleAsync<short>("SELECT Id FROM Atlas.PaymentPool.Bank WHERE CentralBankCode='14'");
             int uploaderId = await connection.QuerySingleAsync<int>("""
                 INSERT Atlas.PaymentPool.Uploader(UserId,Username,BankId,InsertDateTime,InsertRecordCount,Amount)
@@ -104,7 +126,7 @@ internal static class BankReceiptPerformanceDockerSqlTests
                 INSERT Atlas.PaymentPool.BankReceiptPaymentKey(Hash,ImportId,LineNumber)
                 VALUES(@exactHash,@importId,2);
                 """, new { exactHash, importId = committedImport.Id });
-            Assert.Equal(510002, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM CustomerWarehouse.dbo.Clients"));
+            Assert.Equal(510003, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM CustomerWarehouse.dbo.Clients"));
             IBankReceiptService service = services.GetRequiredService<IBankReceiptService>();
             foreach (int count in new[] { 156, 582, 945, 10000 })
             {
@@ -139,7 +161,22 @@ internal static class BankReceiptPerformanceDockerSqlTests
                 Assert.Contains(result.Rows[^1].Issues, issue => issue.Code == "UnknownBillId"); // historical-only subscriber
                 Assert.True(result.WaterCount > 0 && result.ServiceLinkCount > 0);
                 Assert.True(result.CanConfirm);
-                Console.WriteLine($"PASS: bank-receipt reconciliation {count} rows, {watch.Elapsed.TotalSeconds:F2}s (budget {seconds}s), 510002 subscriber snapshots and 500000+ historical credits.");
+                Console.WriteLine($"PASS: bank-receipt reconciliation {count} rows, {watch.Elapsed.TotalSeconds:F2}s (budget {seconds}s), 510003 subscriber snapshots and 500000+ historical credits.");
+                if (count == 156)
+                {
+                    int resolvedLine = result.Rows[^1].LineNumber;
+                    await connection.ExecuteAsync("""
+                        UPDATE Atlas.PaymentPool.BankReceiptDiscrepancy
+                        SET Description=N'preserve', DescribedBy=@userId, DescribedAt=SYSUTCDATETIME()
+                        WHERE ImportId=@id AND LineNumber=@resolvedLine;
+                        UPDATE CustomerWarehouse.dbo.Clients SET ToDayJalali=NULL WHERE BillId=@historical;
+                        """, new { id, userId, resolvedLine, historical = Bill(999990) });
+                    BankReceiptReconcileDto refreshed = await service.BankReceiptFlowReconcileAsync(id, userId, default);
+                    Assert.Equal(1, refreshed.ExcludedRecordCount);
+                    Assert.Equal(1, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Atlas.PaymentPool.BankReceiptDiscrepancy WHERE ImportId=@id AND IsActive=1", new { id }));
+                    Assert.Equal(1, await connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Atlas.PaymentPool.BankReceiptDiscrepancy WHERE ImportId=@id AND LineNumber=@resolvedLine AND IsActive=0 AND Description=N'preserve'", new { id, resolvedLine }));
+                    await connection.ExecuteAsync("UPDATE CustomerWarehouse.dbo.Clients SET ToDayJalali='1405/08/30' WHERE BillId=@historical", new { historical = Bill(999990) });
+                }
             }
         }
         finally
@@ -150,5 +187,9 @@ internal static class BankReceiptPerformanceDockerSqlTests
     }
 
     private static string Bill(int number) => TransactionIdGenerator.GenerateBillId(number.ToString(CultureInfo.InvariantCulture), "091");
+    private static BankReceiptRow TankerRow(int lineNumber, string billId) => new()
+    {
+        LineNumber = lineNumber, BillId = billId, PaymentId = TransactionIdGenerator.GeneratePaymentId(123000, billId, "100")
+    };
     private static string Pay(string bill, int index) => TransactionIdGenerator.GeneratePaymentId(123000,bill,index % 2 == 0 ? "100" : "000");
 }

@@ -17,7 +17,7 @@ BEGIN TRY
                WHEN t.text LIKE '%BankReceiptDiscrepancy%' THEN 'Discrepancies'
                WHEN t.text LIKE '%BankReceiptPaymentKey%' THEN 'Duplicate lookup'
                WHEN t.text LIKE '%#ReceiptInput%' THEN 'Clients lookup'
-               WHEN t.text LIKE '%T52%' AND t.text LIKE '%cityCodes%' THEN 'T52 lookup'
+               WHEN t.text LIKE '%T52%' AND (t.text LIKE '%cityCodes%' OR t.text LIKE '%TRY_CONVERT(int, C3)%') THEN 'T52 lookup'
                WHEN t.text LIKE '%BankReceiptImport%' THEN 'Import read/save/list'
                WHEN t.text LIKE '%PaymentPool%Bank%' THEN 'Bank lookup'
                WHEN DB_NAME(r.database_id) = 'Aban360' AND t.text LIKE '%UserPool%User%' THEN 'Possible authentication/user lookup'
@@ -137,7 +137,7 @@ BEGIN TRY
         WHEN st.StatementText LIKE '%BankReceiptDiscrepancy%' THEN 'Discrepancies'
         WHEN st.StatementText LIKE '%BankReceiptPaymentKey%' THEN 'Duplicate lookup'
         WHEN st.StatementText LIKE '%#ReceiptInput%' THEN 'Clients lookup / temp input'
-        WHEN st.StatementText LIKE '%T52%' AND st.StatementText LIKE '%cityCodes%' THEN 'T52 lookup'
+        WHEN st.StatementText LIKE '%T52%' AND (st.StatementText LIKE '%cityCodes%' OR st.StatementText LIKE '%TRY_CONVERT(int, C3)%') THEN 'T52 lookup'
         WHEN st.StatementText LIKE '%BankReceiptImport%' THEN 'Import read/save/list'
         END AS Operation) q
     WHERE qs.last_execution_time >= DATEADD(hour,-24,GETDATE()) AND q.Operation IS NOT NULL

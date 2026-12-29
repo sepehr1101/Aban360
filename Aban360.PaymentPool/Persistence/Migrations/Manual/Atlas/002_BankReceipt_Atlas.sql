@@ -1,4 +1,4 @@
-﻿-- Connect to the intended SQL Server and SELECT Atlas as the current database before running.
+-- Connect to the intended SQL Server and SELECT Atlas as the current database before running.
 -- This script never creates a database, switches to Aban360, or deletes application data.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -118,6 +118,7 @@ BEGIN TRY
                      FOR JSON PATH) AS Reasons) reasons
                 WHERE r.LineNumber >= 2 AND reasons.Reasons <> '[]' AND NOT EXISTS (SELECT 1 FROM PaymentPool.BankReceiptDiscrepancy d WHERE d.ImportId=i.Id AND d.LineNumber=r.LineNumber);
 
+    IF COL_LENGTH(N'PaymentPool.BankReceiptDiscrepancy', N'AttachmentBase64') IS NULL
     EXEC(N'CREATE OR ALTER TRIGGER [PaymentPool].[TR_BankReceiptDiscrepancy_ImmutableDescription]
                 ON [PaymentPool].[BankReceiptDiscrepancy] AFTER UPDATE, DELETE AS
                 BEGIN

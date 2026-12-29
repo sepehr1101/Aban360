@@ -30,7 +30,16 @@ internal sealed class BankReceiptReconciliationService(IConfiguration configurat
         FROM #ReceiptInput i
         WHERE EXISTS (
             SELECT 1 FROM dbo.Clients c
-            WHERE c.BillId IN (i.BillId, i.PaddedBillId)
+            WHERE c.BillId = i.BillId
+              AND c.ToDayJalali IS NULL
+        )
+        UNION
+        SELECT i.LineNumber
+        FROM #ReceiptInput i
+        WHERE i.BillId <> i.PaddedBillId
+          AND EXISTS (
+            SELECT 1 FROM dbo.Clients c
+            WHERE c.BillId = i.PaddedBillId
               AND c.ToDayJalali IS NULL
         )
         OPTION (RECOMPILE);
@@ -38,9 +47,9 @@ internal sealed class BankReceiptReconciliationService(IConfiguration configurat
         """;
 
     private const string CheckCities = """
-        SELECT DISTINCT TRY_CONVERT(int, C3)
+        SELECT DISTINCT TRY_CONVERT(int, C1) AS ZoneId, TRY_CONVERT(int, C3) AS CityCode
         FROM [Db70].dbo.T52
-        WHERE TRY_CONVERT(int, C3) IN @cityCodes;
+        WHERE TRY_CONVERT(int, C3) IS NOT NULL;
         """;
 
     public async Task<IReadOnlyDictionary<int, BankReceiptMatch>> Reconcile(
@@ -54,34 +63,41 @@ internal sealed class BankReceiptReconciliationService(IConfiguration configurat
         connection.ConnectionString = builder.ConnectionString;
         await BankReceiptTimeout.RunAsync("CustomerWarehouse / برقراری اتصال", () => connection.OpenAsync(cancellationToken));
         int batchNumber = 0;
+        ZoneCityLookup? zoneCities = null;
         foreach (BankReceiptRow[] batch in rows.Chunk(1000))
         {
             batchNumber++;
             Stopwatch timer = Stopwatch.StartNew();
             try
             {
-                string payload = JsonSerializer.Serialize(batch.Select(row => new { row.LineNumber, row.BillId }));
-                IEnumerable<int> found = await BankReceiptTimeout.RunAsync(
-                    $"CustomerWarehouse.dbo.Clients / شناسایی مشترک فعال (بسته {batchNumber}، {batch.Length} رکورد)",
-                    () => connection.QueryAsync<int>(new CommandDefinition(CheckSubscribers, new { payments = payload }, commandTimeout: 30, cancellationToken: cancellationToken)));
-                HashSet<int> knownLines = found.ToHashSet();
-                BankReceiptRow[] missing = batch.Where(row => !knownLines.Contains(row.LineNumber)).ToArray();
-                // The current warehouse row is authoritative. Consult T52 only to classify missing IDs.
-                Dictionary<int, int?> missingCities = missing.ToDictionary(row => row.LineNumber, row => GetCityCode(row.BillId));
-                int[] cityCodes = missingCities.Values.Where(code => code.HasValue).Select(code => code!.Value).Distinct().ToArray();
-                HashSet<int> localCities = new();
-                if (cityCodes.Length > 0)
-                {
-                    IEnumerable<int> cities = await BankReceiptTimeout.RunAsync(
-                        $"Db70.dbo.T52 / تشخیص شهر شناسه‌های یافت‌نشده (بسته {batchNumber}، {cityCodes.Length} کد شهر)",
-                        () => connection.QueryAsync<int>(new CommandDefinition(CheckCities,
-                            new { cityCodes }, commandTimeout: 30, cancellationToken: cancellationToken)));
-                    localCities.UnionWith(cities);
-                }
+                // Only a structurally valid tanker water payment with a matching zone/city pair bypasses Clients.
+                if (zoneCities == null && batch.Any(row => row.TransactionTypeCode == 1 && BankReceiptTankerBillId.TryGetRoute(row.BillId, out _)))
+                    zoneCities = await ReadZoneCities(connection, batchNumber, cancellationToken);
+
+                List<BankReceiptRow> subscribers = new(batch.Length);
                 foreach (BankReceiptRow row in batch)
                 {
+                    if (zoneCities != null && BankReceiptTankerBillId.IsValid(row, zoneCities.TankerRoutes))
+                        matches.Add(row.LineNumber, Match(true, true));
+                    else
+                        subscribers.Add(row);
+                }
+                if (subscribers.Count == 0) continue;
+
+                string payload = JsonSerializer.Serialize(subscribers.Select(row => new { row.LineNumber, row.BillId }));
+                IEnumerable<int> found = await BankReceiptTimeout.RunAsync(
+                    $"CustomerWarehouse.dbo.Clients / شناسایی مشترک فعال (بسته {batchNumber}، {subscribers.Count} رکورد)",
+                    () => connection.QueryAsync<int>(new CommandDefinition(CheckSubscribers, new { payments = payload }, commandTimeout: BankReceiptTimeout.CommandTimeoutSeconds, cancellationToken: cancellationToken)));
+                HashSet<int> knownLines = found.ToHashSet();
+                BankReceiptRow[] missing = subscribers.Where(row => !knownLines.Contains(row.LineNumber)).ToArray();
+                // The current warehouse row is authoritative. Consult T52 only to classify missing IDs.
+                Dictionary<int, int?> missingCities = missing.ToDictionary(row => row.LineNumber, row => GetCityCode(row.BillId));
+                if (zoneCities == null && missingCities.Values.Any(code => code.HasValue))
+                    zoneCities = await ReadZoneCities(connection, batchNumber, cancellationToken);
+                foreach (BankReceiptRow row in subscribers)
+                {
                     bool known = knownLines.Contains(row.LineNumber);
-                    bool local = !known && missingCities[row.LineNumber] is int cityCode && localCities.Contains(cityCode);
+                    bool local = !known && missingCities[row.LineNumber] is int cityCode && zoneCities?.Cities.Contains(cityCode) == true;
                     matches.Add(row.LineNumber, Match(local, known));
                 }
             }
@@ -91,6 +107,34 @@ internal sealed class BankReceiptReconciliationService(IConfiguration configurat
             }
         }
         return matches;
+    }
+
+    private static async Task<ZoneCityLookup> ReadZoneCities(SqlConnection connection, int batchNumber, CancellationToken cancellationToken)
+    {
+        IEnumerable<ZoneCity> mappings = await BankReceiptTimeout.RunAsync(
+            $"Db70.dbo.T52 / خواندن یک‌باره کد ناحیه و شهر (بسته {batchNumber})",
+            () => connection.QueryAsync<ZoneCity>(new CommandDefinition(CheckCities,
+                commandTimeout: BankReceiptTimeout.CommandTimeoutSeconds, cancellationToken: cancellationToken)));
+        ZoneCityLookup lookup = new();
+        foreach (ZoneCity mapping in mappings)
+        {
+            lookup.Cities.Add(mapping.CityCode);
+            if (mapping.ZoneId is >= 100000 and <= 999999 && mapping.CityCode is > 0 and <= 999)
+                lookup.TankerRoutes.Add((mapping.ZoneId.Value % 10000, mapping.CityCode));
+        }
+        return lookup;
+    }
+
+    private sealed class ZoneCity
+    {
+        public int? ZoneId { get; set; }
+        public int CityCode { get; set; }
+    }
+
+    private sealed class ZoneCityLookup
+    {
+        public HashSet<int> Cities { get; } = new();
+        public HashSet<(int ZoneSuffix, int CityCode)> TankerRoutes { get; } = new();
     }
 
     private static int? GetCityCode(string billId) => billId.Length >= 5 && int.TryParse(billId.AsSpan(billId.Length - 5, 3), out int code)

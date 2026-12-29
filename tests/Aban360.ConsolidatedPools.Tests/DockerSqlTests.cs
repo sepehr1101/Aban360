@@ -127,6 +127,8 @@ internal static class DockerSqlTests
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "002_BankReceipt_Atlas.sql"));
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "003_BankReceipt_IndependentPayments.sql"));
         await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "006_BankReceipt_RejectedRetry.sql"));
+        await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "007_BankReceipt_DiscrepancyResolution.sql"));
+        await RunSqlScriptAsync(atlas, Path.Combine(AppContext.BaseDirectory, "Atlas", "007_BankReceipt_DiscrepancyResolution.sql"));
         await using PaymentPoolContext atlasContext = new(new DbContextOptionsBuilder<PaymentPoolContext>().UseSqlServer(atlas).Options);
         Bank bank = new() { BankName = "Test bank", CentralBankCode = "999" };
         atlasContext.Banks.Add(bank);
@@ -161,6 +163,7 @@ internal static class DockerSqlTests
         retry.Id = Guid.NewGuid();
         await Xunit.Assert.ThrowsAsync<Aban360.Common.Exceptions.BaseException>(() => receipts.Create(retry, CancellationToken.None));
 
+        await BankReceiptResolutionDockerSqlTests.RunAsync(atlas, scoped, userId, bank.Id);
         await BankReceiptDistributionDockerSqlTests.RunAsync(database, scoped, userId);
         await BankReceiptPerformanceDockerSqlTests.RunAsync(database, scoped, userId);
         if (bankReceiptOnly) return;

@@ -600,7 +600,8 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Services
             };
         }
 
-        private decimal FreeGenerateBillGetSewageConsumption(int usageId, double consumption) => FreeGenerateBillIsDomestic(usageId) ? (decimal)(consumption * _FreeGenerateBilldomesticMaltiplier) : (decimal)consumption;
+        private decimal FreeGenerateBillGetSewageConsumption(int usageId, double consumption) =>
+            FreeGenerateBillIsDomestic(usageId) ? (decimal)(consumption * _FreeGenerateBilldomesticMaltiplier) : (decimal)consumption;
         private KasrHaDto FreeGenerateBillGerKasrHa(CustomerLastInfoGetDto customerInfo, AbBahaCalculationDetails abBahaCalc, FreeGenerateBillInputDto generateBillInfo, BedBesCreateDto bedBes)
         {
             return new KasrHaDto()

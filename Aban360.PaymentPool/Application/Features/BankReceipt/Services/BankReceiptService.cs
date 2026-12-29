@@ -19,6 +19,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
         Task<int?> BankReceiptFlowConfirmAsync(Guid id, Guid userId, BankReceiptConfirmDto input, CancellationToken cancellationToken);
         Task<BankReceiptDiscrepancyReportDto> BankReceiptDiscrepancyReportAsync(BankReceiptDiscrepancyReportInputDto input, Guid userId, CancellationToken cancellationToken);
         Task BankReceiptDiscrepancyDescribeAsync(Guid importId, int lineNumber, BankReceiptDiscrepancyDescriptionDto input, Guid userId, CancellationToken cancellationToken);
+        Task BankReceiptDiscrepancyResolveAsync(Guid importId, int lineNumber, string description, Stream? image, Guid userId, CancellationToken cancellationToken);
+        Task<BankReceiptDiscrepancyAttachment?> BankReceiptDiscrepancyGetAttachmentAsync(Guid importId, int lineNumber, Guid userId, CancellationToken cancellationToken);
         Task<IReadOnlyCollection<BankReceiptBankDto>> BankReceiptBankGetAllAsync(CancellationToken cancellationToken);
     }
 
@@ -121,7 +123,6 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
                 throw new BaseException("ابتدا صحت‌سنجی فایل را اجرا کنید.");
             int version = import.Version;
             await BankReceiptFlowParse(import);
-            await BankReceiptFlowMarkDuplicates(import, cancellationToken);
             var candidates = import.Rows.Where(r => r.Issues.Count == 0).ToArray();
             IReadOnlyDictionary<int, BankReceiptMatch> matches = await ReconcileRows(candidates, cancellationToken);
             foreach (var row in candidates)
@@ -135,6 +136,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
                 }
             }
 
+            await BankReceiptFlowMarkDuplicates(candidates, cancellationToken);
             import.Status = BankReceiptImportStatus.Reconciled;
             BankReceiptFlowSetExclusionReasons(import);
             await BankReceiptTimeout.RunAsync("Atlas / ذخیره نتیجه مغایرت‌گیری",
@@ -169,10 +171,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             if (!BankReceiptFlowReady(import))
                 throw new BaseException("ردیف قابل ثبت وجود ندارد، فایل خطای ساختاری دارد یا باید تطبیق وصولی‌ها مجدداً انجام شود.");
             BankReceiptRow[] eligible = import.Rows.Where(row => row.CanPost).ToArray();
-            await BankReceiptFlowMarkDuplicates(import, cancellationToken);
-            BankReceiptRow[] remaining = eligible.Where(row => row.CanPost).ToArray();
-            IReadOnlyDictionary<int, BankReceiptMatch> matches = await ReconcileRows(remaining, cancellationToken);
-            foreach (BankReceiptRow row in remaining)
+            IReadOnlyDictionary<int, BankReceiptMatch> matches = await ReconcileRows(eligible, cancellationToken);
+            foreach (BankReceiptRow row in eligible)
             {
                 if (!matches.TryGetValue(row.LineNumber, out BankReceiptMatch? match))
                     row.Issues.Add(new("ReconciliationPending", "نتیجه مغایرت‌گیری در دسترس نیست.", row.LineNumber));
@@ -181,6 +181,7 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
 
             }
 
+            await BankReceiptFlowMarkDuplicates(eligible, cancellationToken);
             BankReceiptFlowSetExclusionReasons(import);
             if (eligible.Any(row => !row.CanPost))
             {
@@ -226,13 +227,17 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
             throw new BaseException(issue?.Message ?? "فایل وصول بانکی فاقد سربرگ معتبر یا سطر پرداخت است.");
         }
 
-        private async Task BankReceiptFlowMarkDuplicates(BankReceiptImport import, CancellationToken cancellationToken)
+        private async Task BankReceiptFlowMarkDuplicates(IEnumerable<BankReceiptRow> rows, CancellationToken cancellationToken)
         {
-            IEnumerable<BankReceiptRow> candidates = import.Rows.Where(r => r.Hash.Length != 0 && r.Issues.Count == 0 && !r.IsExcluded);
+            BankReceiptRow[] candidates = rows.Where(r => r.Hash.Length != 0 && r.CanPost).ToArray();
+            if (candidates.Length == 0) return;
             IReadOnlySet<string> hashes = await BankReceiptTimeout.RunAsync("Atlas / کنترل پرداخت تکراری",
                 () => _bankReceiptBankReceiptFlowrepository.FindCommittedPayments(candidates, cancellationToken));
-            foreach (var row in import.Rows.Where(r => hashes.Contains(r.Hash) && r.Issues.All(i => i.Code != "AlreadyPaid")))
+            foreach (BankReceiptRow row in candidates.Where(r => hashes.Contains(r.Hash)))
+            {
                 row.Issues.Add(new("AlreadyPaid", "این پرداخت قبلاً در سامانه ثبت شده است.", row.LineNumber));
+                row.IsMatched = false;
+            }
         }
 
         private static void BankReceiptFlowSetExclusionReasons(BankReceiptImport import)
@@ -294,12 +299,28 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Services
 
         public Task BankReceiptDiscrepancyDescribeAsync(Guid importId, int lineNumber, BankReceiptDiscrepancyDescriptionDto input, Guid userId, CancellationToken cancellationToken)
         {
+            string description = ValidateDiscrepancyDescription(lineNumber, input.Description);
+            return _bankReceiptBankReceiptDiscrepancyrepository.Describe(importId, lineNumber, description, userId, cancellationToken);
+        }
+
+        public async Task BankReceiptDiscrepancyResolveAsync(Guid importId, int lineNumber, string description, Stream? image, Guid userId, CancellationToken cancellationToken)
+        {
+            string text = ValidateDiscrepancyDescription(lineNumber, description);
+            BankReceiptDiscrepancyAttachment? attachment = image == null ? null : await BankReceiptDiscrepancyImage.Read(image, cancellationToken);
+            await _bankReceiptBankReceiptDiscrepancyrepository.Resolve(importId, lineNumber, text, attachment, userId, cancellationToken);
+        }
+
+        public Task<BankReceiptDiscrepancyAttachment?> BankReceiptDiscrepancyGetAttachmentAsync(Guid importId, int lineNumber, Guid userId, CancellationToken cancellationToken)
+            => _bankReceiptBankReceiptDiscrepancyrepository.GetAttachment(importId, lineNumber, userId, cancellationToken);
+
+        private static string ValidateDiscrepancyDescription(int lineNumber, string? value)
+        {
             if (lineNumber < 2)
                 throw new BaseException("شماره سطر وصولی معتبر نیست.");
-            var description = input.Description?.Trim();
+            string? description = value?.Trim();
             if (string.IsNullOrEmpty(description) || description.Length > 2000)
                 throw new BaseException("شرح الزامی است و باید حداکثر ۲۰۰۰ کاراکتر باشد.");
-            return _bankReceiptBankReceiptDiscrepancyrepository.Describe(importId, lineNumber, description, userId, cancellationToken);
+            return description;
         }
 
         public async Task<IReadOnlyCollection<BankReceiptBankDto>> BankReceiptBankGetAllAsync(CancellationToken cancellationToken)

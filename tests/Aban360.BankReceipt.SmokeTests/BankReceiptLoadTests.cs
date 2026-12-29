@@ -13,11 +13,12 @@ using Xunit;
 public sealed class BankReceiptLoadTests
 {
     [Theory]
-    [InlineData(156)]
-    [InlineData(945)]
-    [InlineData(4832)]
-    [InlineData(10000)]
-    public async Task ReconcileLargeFileWithoutInvoiceLookup(int count)
+    [InlineData(156, false)]
+    [InlineData(945, false)]
+    [InlineData(4832, false)]
+    [InlineData(10000, false)]
+    [InlineData(156, true)]
+    public async Task ReconcileLargeFileWithoutInvoiceLookup(int count, bool missingLastSubscriber)
     {
         StringBuilder text = new();
         text.Append("10911814050901").Append((123L*count).ToString("D20", CultureInfo.InvariantCulture))
@@ -31,7 +32,7 @@ public sealed class BankReceiptLoadTests
         }
         Guid user = Guid.NewGuid();
         MemoryRepository repo = new();
-        CountingMatcher matcher = new();
+        CountingMatcher matcher = new(missingLastSubscriber);
         BankReceiptService service = new(null!, new Banks(), repo, new BankReceiptParser(), [matcher], null!);
         using MemoryStream stream = new(Encoding.ASCII.GetBytes(text.ToString()));
         Guid id = await service.BankReceiptFlowUploadAsync(stream, "TEJ14050901WA001.091", 1, user, "load-test", default);
@@ -39,16 +40,27 @@ public sealed class BankReceiptLoadTests
         Assert.Equal(count, preview.ActualRecordCount);
         Assert.Equal(0, matcher.Calls);
         repo.Duplicates.Add(preview.SampleRows[0].Hash);
+        BankReceiptImport parsed = await repo.Get(id, user, default);
+        string lastHash = parsed.Rows[^1].Hash;
+        if (missingLastSubscriber) repo.Duplicates.Add(lastHash);
         using CancellationTokenSource deadline = new(TimeSpan.FromSeconds(15));
         Stopwatch watch = Stopwatch.StartNew();
         BankReceiptReconcileDto result = await service.BankReceiptFlowReconcileAsync(id,user,deadline.Token);
         watch.Stop();
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15));
         Assert.Equal(1, matcher.Calls);
-        Assert.Equal(count-1, matcher.Rows);
-        Assert.Equal(count-1, result.EligibleCount);
+        Assert.Equal(count, matcher.Rows);
+        int missingCount = missingLastSubscriber ? 1 : 0;
+        Assert.Equal(count-1-missingCount, result.EligibleCount);
         Assert.Equal(1, result.DuplicateCount);
-        Assert.Equal(123000L*(count-1),result.EligibleAmount);
+        Assert.Equal(count-missingCount, repo.LastDuplicateLookupHashes.Length);
+        if (missingLastSubscriber)
+        {
+            Assert.DoesNotContain(lastHash, repo.LastDuplicateLookupHashes);
+            Assert.Contains(result.Rows[^1].Issues, issue => issue.Code == "UnknownBillId");
+            Assert.DoesNotContain(result.Rows[^1].Issues, issue => issue.Code == "AlreadyPaid");
+        }
+        Assert.Equal(123000L*(count-1-missingCount),result.EligibleAmount);
         Assert.Equal(result.EligibleCount,result.WaterCount+result.ServiceLinkCount);
         Assert.All(result.Rows,row => Assert.Null(row.InvoiceId));
         Console.WriteLine($"PASS in-memory reconciliation {count} rows: {watch.Elapsed.TotalMilliseconds:F0} ms (no database).");
@@ -58,7 +70,7 @@ public sealed class BankReceiptLoadTests
         Console.WriteLine($"Reconciliation payload sizes for {count} rows: original file {saved.Content.Length:N0} bytes, NVARCHAR payload {payloadBytes:N0} bytes, UTF-8 response {responseBytes:N0} bytes (before HTTP envelope/compression).");
     }
 
-    private sealed class CountingMatcher : IBankReceiptReconciliationService
+    private sealed class CountingMatcher(bool missingLastSubscriber) : IBankReceiptReconciliationService
     {
         public int Calls { get; private set; }
         public int Rows { get; private set; }
@@ -68,6 +80,8 @@ public sealed class BankReceiptLoadTests
             Calls++;
             Rows += rows.Count;
             IReadOnlyDictionary<int,BankReceiptMatch> matches = rows.ToDictionary(row=>row.LineNumber,_=>new BankReceiptMatch(null,null,[]));
+            if (missingLastSubscriber && matches is Dictionary<int, BankReceiptMatch> result)
+                result[rows.Max(row => row.LineNumber)] = new BankReceiptMatch(null, null, [new BankReceiptIssue("UnknownBillId", "Missing")]);
             return Task.FromResult(matches);
         }
     }

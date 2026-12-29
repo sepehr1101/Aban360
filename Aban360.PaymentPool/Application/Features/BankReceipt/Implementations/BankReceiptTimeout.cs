@@ -5,6 +5,8 @@ namespace Aban360.PaymentPool.Application.Features.BankReceipt.Implementations;
 
 internal static class BankReceiptTimeout
 {
+    internal const int CommandTimeoutSeconds = 180;
+
     internal static async Task<T> RunAsync<T>(string operation, Func<Task<T>> action)
     {
         Stopwatch timer = Stopwatch.StartNew();

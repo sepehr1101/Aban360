@@ -81,14 +81,21 @@ internal static class DiscrepancyChecks
                 found.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToArray()));
         }
         public Task Describe(Guid id, int lineNumber, string description, Guid userId, CancellationToken cancellationToken)
+            => Resolve(id, lineNumber, description, null, userId, cancellationToken);
+        private BankReceiptDiscrepancyAttachment? _attachment;
+        public Task Resolve(Guid id, int lineNumber, string description, BankReceiptDiscrepancyAttachment? attachment, Guid userId, CancellationToken cancellationToken)
         {
             lock (Item)
             {
                 if (id != Item.ImportId || lineNumber != Item.LineNumber || userId != owner || !Item.CanDescribe)
                     throw new BaseException("immutable or inaccessible");
                 Item.Description = description; Item.DescribedBy = userId; Item.DescribedAt = DateTime.UtcNow;
+                _attachment = attachment;
+                Item.AttachmentContentType = attachment?.ContentType;
             }
             return Task.CompletedTask;
         }
+        public Task<BankReceiptDiscrepancyAttachment?> GetAttachment(Guid id, int lineNumber, Guid userId, CancellationToken cancellationToken)
+            => Task.FromResult(id == Item.ImportId && lineNumber == Item.LineNumber && userId == owner ? _attachment : null);
     }
 }
