@@ -18,13 +18,13 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.WaterReturn.Commands
         private readonly IReturnBillPartialHandler _billPartialHandler;
         private readonly IReturnBillFullHandler _billFullHandler;
         private readonly IReturnBillHandler _billHandler;
-        private readonly IReturnBillByConfirmedNumberGetHandler _billByConfirmedNumberGetHandler;
+        private readonly IReturnBillGetHandler _billByConfirmedNumberGetHandler;
         private readonly IReportGenerator _reportGenerator;
         public ReturnBillController(
             IReturnBillPartialHandler billPartialHandler,
             IReturnBillFullHandler billFullHandler,
             IReturnBillHandler billHandler,
-            IReturnBillByConfirmedNumberGetHandler billByConfirmedNumberGetHandler,
+            IReturnBillGetHandler billByConfirmedNumberGetHandler,
             IReportGenerator reportGenerator)
         {
             _billPartialHandler = billPartialHandler;
@@ -52,7 +52,7 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.WaterReturn.Commands
             FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billHandler.Handle(input, CurrentUser, cancellationToken);
             return Ok(result);
         }
-     
+
         [HttpPost]
         [Route("both-sti")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<JsonReportId>), StatusCodes.Status200OK)]
@@ -116,7 +116,19 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.WaterReturn.Commands
         public async Task<IActionResult> GetStiReport(ReturnBillStiInputDto input, CancellationToken cancellationToken)
         {
             int reportCode = (int)StiReportCodeLiterals.ReturnBill;
-            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billByConfirmedNumberGetHandler.Handle(input.ConfirmedNumber, cancellationToken);
+            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billByConfirmedNumberGetHandler.GetByConfirmedNumberAsync(input.ConfirmedNumber, cancellationToken);
+            JsonReportId reportId = await JsonOperation.ExportToJsonFlat(result, cancellationToken, reportCode, true);
+            return Ok(reportId);
+        }
+
+        [HttpPost]
+        [Route("sti/{billId}")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<JsonReportId>), StatusCodes.Status200OK)]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetStiReportByBillId(int billId, CancellationToken cancellationToken)
+        {
+            int reportCode = (int)StiReportCodeLiterals.ReturnBill;
+            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billByConfirmedNumberGetHandler.GetByBillIdAsync(billId, cancellationToken);
             JsonReportId reportId = await JsonOperation.ExportToJsonFlat(result, cancellationToken, reportCode, true);
             return Ok(reportId);
         }

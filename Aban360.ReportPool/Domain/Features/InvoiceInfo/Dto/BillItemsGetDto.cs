@@ -16,6 +16,8 @@
         public int Consumption { get; set; }
         public float ConsumptionAverage { get; set; }
 
+        public int PreviousNumber { get; set; }
+        public int CurrentNumber { get; set; }
         public string PreviousDateJalali { get; set; }
         public string CurrentDateJalali { get; set; }
         public int Duration { get; set; }

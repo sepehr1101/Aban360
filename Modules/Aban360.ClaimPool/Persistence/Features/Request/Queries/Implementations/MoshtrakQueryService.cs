@@ -153,7 +153,7 @@ namespace Aban360.ClaimPool.Persistence.Features.Request.Queries.Implementations
 						m.sif_2 Siphon125,
 						m.sif_3 Siphon150,
 						m.sif_4 Siphon200,
-						m.master_sif MainSiphon,
+						IIF(m.master_sif=0,IIF(m.sif_1=0,IIF(m.sif_2=0,m.sif_3,m.sif_2),m.sif_1),m.master_sif) MainSiphon,
 						m.sif_mosh_1 CommonSiphon,
 						m.enshab MeterDiameterId ,
 						t5.C2 MeterDiameterTitle ,

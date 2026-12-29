@@ -10,22 +10,30 @@ using Aban360.OldCalcPool.Persistence.Features.Db70.Queries.Contracts;
 using Aban360.OldCalcPool.Persistence.Features.Processing.Queries.Contracts;
 using Aban360.OldCalcPool.Persistence.Features.WaterReturn.Queries.Contracts;
 using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Commands;
+using Aban360.OldCalcPools.Domain.Features.WaterReturn.Dto.Queries;
+using Aban360.OldCalcPools.Persistence.Features.WaterReturn.Queries.Contracts;
+using Aban360.ReportPool.Domain.Features.InvoiceInfo.Dto;
+using Aban360.ReportPool.Persistence.Features.WaterInvoice.Contracts;
 
 namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Queries.Implementations
 {
-    internal sealed class ReturnBillByConfirmedNumberGetHandler : IReturnBillByConfirmedNumberGetHandler
+    internal sealed class ReturnBillGetHandler : IReturnBillGetHandler
     {
         private readonly IAutoBackQueryService _autoBackQueryService;
         private readonly ICommonMemberQueryService _commonMemberQueryService;
         private readonly IBillReturnCauseQueryService _billReturnCauseQueryService;
         private readonly IHBedBesQueryService _hBedBesQueryService;
+        private readonly IBillQueryService _billQueryService;
+        private readonly IRepairQueryService _repairQueryService;
         private static string _title = "برگشتی";
 
-        public ReturnBillByConfirmedNumberGetHandler(
+        public ReturnBillGetHandler(
             IAutoBackQueryService autoBackQueryService,
             ICommonMemberQueryService commonMemberQueryService,
             IBillReturnCauseQueryService billReturnCauseQueryService,
-            IHBedBesQueryService hBedBesQueryService)
+            IHBedBesQueryService hBedBesQueryService,
+            IBillQueryService billQueryService,
+            IRepairQueryService repairQueryService)
         {
             _autoBackQueryService = autoBackQueryService;
             _autoBackQueryService.NotNull(nameof(autoBackQueryService));
@@ -38,9 +46,15 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Queries.
 
             _hBedBesQueryService = hBedBesQueryService;
             _hBedBesQueryService.NotNull(nameof(hBedBesQueryService));
+
+            _billQueryService = billQueryService;
+            _billQueryService.NotNull(nameof(billQueryService));
+
+            _repairQueryService = repairQueryService;
+            _repairQueryService.NotNull(nameof(repairQueryService));
         }
 
-        public async Task<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>> Handle(int confirmedNumber, CancellationToken cancellationToken)
+        public async Task<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>> GetByConfirmedNumberAsync(int confirmedNumber, CancellationToken cancellationToken)
         {
             IEnumerable<AutoBackGetByBargeDto> autoBackInfo = await _autoBackQueryService.GetByConfirmNumber(confirmedNumber);
             ZoneIdAndCustomerNumber zoneIdAndCustomerNumber = new((int)(autoBackInfo?.FirstOrDefault()?.Town ?? 0), (int)(autoBackInfo?.FirstOrDefault()?.Radif ?? 0));
@@ -213,6 +227,23 @@ namespace Aban360.OldCalcPool.Application.Features.WaterReturn.Handlers.Queries.
         {
             BillReturnCauseGetDto returnCause = await _billReturnCauseQueryService.Get(new SearchShortInputDto { Id = (short)bedBesValue.Elat });
             return string.Format(Literals.WaterReturnDescription, customerInfo.BillId, customerInfo.ReadingNumber, customerInfo.FullName, customerInfo.UsageTitle, returnCause.Title, bedBesValue.TedGhabs, bedBesValue.PriDate, bedBesValue.TodayDate, bedBesValue.Modat);
+        }
+        public async Task<FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto>> GetByBillIdAsync(int billId, CancellationToken cancellationToken)
+        {
+            BillItemsGetDto billItemsInfo = await _billQueryService.Get(billId);
+            RepairByMainInfoGetDto repairByMainInfoDto = new()
+            {
+                ZoneId = billItemsInfo.ZoneId,
+                CustomerNumber = billItemsInfo.CustomerNumber,
+                PreviousNumber = billItemsInfo.PreviousNumber,
+                CurrentNumber = billItemsInfo.CurrentNumber,
+                PreviousDateJalali = billItemsInfo.PreviousDateJalali,
+                CurrentDateJalali = billItemsInfo.CurrentDateJalali,
+                Duration = billItemsInfo.Duration,
+            };
+            RepairGetDto repairInfo = await _repairQueryService.Get(repairByMainInfoDto);
+
+            return await GetByConfirmedNumberAsync((int)repairInfo.JalaseNo, cancellationToken);
         }
     }
 }
