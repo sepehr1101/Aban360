@@ -105,7 +105,7 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
         SewageStateEnum sewageState = await _zoneQueryService.GetSewageState(moshtrakInfo.ZoneId, true);
         if (requestTypeId == _saleServiceId && sewageState == SewageStateEnum.Must && !moshtrakInfo.HasEnsheabFazelab)
         {
-            throw new AfterSaleException(ExceptionLiterals.MustSelectSewageOffering);
+            //throw new AfterSaleException(ExceptionLiterals.MustSelectSewageOffering);
         }
         if (sewageState == SewageStateEnum.None && moshtrakInfo.HasEnsheabFazelab)
         {
@@ -145,10 +145,10 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             DomesticUnit = moshtrakInfo.DomesticUnit,
             CommertialUnit = moshtrakInfo.CommercialUnit,
             OtherUnit = moshtrakInfo.OtherUnit,
-            SewageContractualCapacity = moshtrakInfo.SewageContractualCapacity,
-            SewageDomesticUnit = moshtrakInfo.SewageDomesticUnit,
-            SewageCommertialUnit = moshtrakInfo.SewageCommercialUnit,
-            SewageOtherUnit = moshtrakInfo.SewageOtherUnit,
+            SewageContractualCapacity = (moshtrakInfo.ContractualCapacity - moshtrakInfo.SewageContractualCapacity),
+            SewageDomesticUnit = (moshtrakInfo.DomesticUnit - moshtrakInfo.SewageDomesticUnit),
+            SewageCommertialUnit = (moshtrakInfo.CommercialUnit - moshtrakInfo.SewageCommercialUnit),
+            SewageOtherUnit = (moshtrakInfo.OtherUnit - moshtrakInfo.SewageOtherUnit),
             DiscountCount = moshtrakInfo.DiscountCount,
             DiscountTypeId = moshtrakInfo.DiscountTypeId,
             // s34/s35 mean exclusion from discount, not eligibility for discount.
@@ -179,11 +179,11 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
         bool domesticArticle11 = SaleRuleChecker.IsDomesticOrResidence(request.UsageId);
         if ((domestic || (hasArticle11 && domesticArticle11)) && request.SewageDomesticUnit == 0)
         {
-            throw new SaleException(ExceptionLiterals.InvalidSewageDomesticUnit);
+            //throw new SaleException(ExceptionLiterals.InvalidSewageDomesticUnit);
         }
         if (hasArticle11 && (mixed || !domesticArticle11) && request.SewageContractualCapacity == 0)
         {
-            throw new SaleException(ExceptionLiterals.InvalidSewageContractualCapacity);
+            //throw new SaleException(ExceptionLiterals.InvalidSewageContractualCapacity);
         }
 
         // Non-domestic subscription uses capacity and commercial units; commercial usage also uses domestic units.
@@ -193,7 +193,7 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
                 (SaleRuleChecker.IsCommercial(request.UsageId) && request.SewageDomesticUnit > 0);
         if (!hasSubscriptionBase)
         {
-            throw new SaleException(ExceptionLiterals.InvalidSewageCalculationData);
+            //throw new SaleException(ExceptionLiterals.InvalidSewageCalculationData);
         }
     }
 
@@ -217,10 +217,10 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             DomesticUnit = moshtrakInfo.DomesticUnit,
             CommertialUnit = moshtrakInfo.CommercialUnit,
             OtherUnit = moshtrakInfo.OtherUnit,
-            SewageContractualCapacity = moshtrakInfo.SewageContractualCapacity,
-            SewageDomesticUnit = moshtrakInfo.SewageDomesticUnit,
-            SewageCommertialUnit = moshtrakInfo.SewageCommercialUnit,
-            SewageOtherUnit = moshtrakInfo.SewageOtherUnit,
+            SewageContractualCapacity = (moshtrakInfo.ContractualCapacity - moshtrakInfo.SewageContractualCapacity),
+            SewageDomesticUnit = (moshtrakInfo.DomesticUnit - moshtrakInfo.SewageDomesticUnit),
+            SewageCommertialUnit = (moshtrakInfo.CommercialUnit - moshtrakInfo.SewageCommercialUnit),
+            SewageOtherUnit = (moshtrakInfo.OtherUnit - moshtrakInfo.SewageOtherUnit),
             IsSewageDiscount = !moshtrakInfo.HasAdamTakhfifFazelab,
             IsWaterDiscount = !moshtrakInfo.HasAdamTakhfifAb,
             DiscountCount = moshtrakInfo.DiscountCount,
@@ -262,10 +262,10 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             DomesticUnit = member.DomesticUnit,
             CommertialUnit = member.CommercialUnit,
             OtherUnit = member.OtherUnit,
-            SewageContractualCapacity = hasHistoricalSewage ? previousRequest!.SewageContractualCapacity : 0,
-            SewageDomesticUnit = hasHistoricalSewage ? previousRequest!.SewageDomesticUnit : 0,
-            SewageCommertialUnit = hasHistoricalSewage ? previousRequest!.SewageCommercialUnit : 0,
-            SewageOtherUnit = hasHistoricalSewage ? previousRequest!.SewageOtherUnit : 0,
+            SewageContractualCapacity = hasHistoricalSewage ? (previousRequest.ContractualCapacity - previousRequest!.SewageContractualCapacity) : 0,
+            SewageDomesticUnit = hasHistoricalSewage ? (previousRequest.DomesticUnit - previousRequest!.SewageDomesticUnit) : 0,
+            SewageCommertialUnit = hasHistoricalSewage ? (previousRequest.ContractualCapacity - previousRequest!.SewageCommercialUnit) : 0,
+            SewageOtherUnit = hasHistoricalSewage ? (previousRequest.OtherUnit - previousRequest!.SewageOtherUnit) : 0,
             IsSewageDiscount = previousRequest is not null && !previousRequest.HasAdamTakhfifFazelab,
             IsWaterDiscount = previousRequest is not null && !previousRequest.HasAdamTakhfifAb,
             DiscountCount = previousRequest?.DiscountCount ?? 0,
@@ -277,10 +277,10 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             (previous.SewageDomesticUnit == 0 && previous.SewageCommertialUnit == 0 &&
              previous.SewageOtherUnit == 0 && previous.SewageContractualCapacity == 0)))
         {
-            previous.SewageDomesticUnit = member.DomesticUnit;
-            previous.SewageCommertialUnit = member.CommercialUnit;
-            previous.SewageOtherUnit = member.OtherUnit;
-            previous.SewageContractualCapacity = member.ContractualCapacity;
+            previous.SewageDomesticUnit = 0;// member.DomesticUnit;
+            previous.SewageCommertialUnit = 0; //member.CommercialUnit;
+            previous.SewageOtherUnit = 0; //member.OtherUnit;
+            previous.SewageContractualCapacity = 0; //member.ContractualCapacity;
         }
         return previous;
     }
@@ -376,7 +376,7 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             FinalAmount = s.FinalAmount,
             Amount = s.Amount,
             DiscountAmount = s.Discount ?? 0,
-            PardN = 0, 
+            PardN = 0,
             PardG = 0,
             Sum = s.FinalAmount,
             AmountItemId = s.Id, //todo: check has same id
