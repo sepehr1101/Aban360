@@ -38,6 +38,7 @@ namespace Aban360.ClaimPool.Persistence.DbSeeder.Implementations
                 new Handover(){Id=6,Title="بهزیستی"},
                 new Handover(){Id=7,Title="کمیته امداد"},
                 new Handover(){Id=8,Title="صنعتی خاص"},
+                new Handover(){Id=9,Title="شمارشگر موقت"},
             };
            _useState.AddRange(handover);
             _uow.SaveChanges();

@@ -99,6 +99,8 @@ namespace Aban360.ReportPool.Persistence.Features.WaterInvoice.Implementations
 						BranchType BranchTypeTitle,
 						PreviousDay PreviousDateJalali,
 						NextDay CurrentDateJalali,
+						PreviousNumber PreviousNumber,
+						NextNumber CurrentNumber,
 						Duration,
 						Consumption	,
 						ConsumptionAverage,
