@@ -156,7 +156,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
                 if (IsUnderSocialService(customerInfo.BranchType) &&
                    IsDomesticWithoutUnspecified(customerInfo.UsageId))
                 {
-                    return new TariffItemResult(fazelabCalculationResult.Allowed);
+                    return DiscountLimit.Create(fazelabAmount, fazelabCalculationResult.Allowed);
                 }
                 if (IsMullah(customerInfo.BranchType) && customerInfo.UnitAll == 1)
                 {

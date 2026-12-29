@@ -22,11 +22,13 @@ using Aban360.UserPool.Persistence.Constants.Enums;
 using Aban360.UserPool.Persistence.Features.Auth.Queries.Contracts;
 using DNTPersianUtils.Core;
 using FluentValidation;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging;
 
 namespace Aban360.ClaimPool.Application.Features.Request.Services
 {
     public record BrokerSmsDateInput(string ReferralDateJalali);
-    public record BrokerSmsItem(int TrackNumber, string Outcome);
+    public record BrokerSmsItem(int TrackNumber, string Outcome, string? ErrorMessage = null);
     public record BrokerSmsBatchResult(int Total, int Accepted, List<BrokerSmsItem> Items);
 
     public interface IRequestDisplayService
@@ -68,7 +70,8 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         private static string _KartableRequestGetAlltitle = "کارتابل درخواست‌ها";
         private const string BrokerTestMobile = "09135742556";
         private readonly IBrokerSmsBatchStore _batchStore;
-        public RequestDisplayService(IBrokerSmsBatchStore batchStore, IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler, IEquipmentBrokerQueryService equipmentBrokerQueryService, IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler, IOpLogCommandService opLogCommandService)
+        private readonly ILogger<RequestDisplayService> _logger;
+        public RequestDisplayService(IBrokerSmsBatchStore batchStore, IMoshtrakQueryService moshtrakQueryService, ITrackingQueryService trackingQueryService, IMoshtrakService moshtrakService, IValidator<ZoneIdAndTrackNumber> validator, ICommonZoneService commonZoneService, IUserClaimQueryService userClaimQueryService, ICommonMemberQueryService commonMemberQueryService, IExaminationQueryService assessmentQueryService, IMotherChildRequestService motherChildRequestService, IUserRoleQueryService userRoleQueryService, IAssessmentByZoneService assessmentGetByZoneIdHandler, IEquipmentBrokerQueryService equipmentBrokerQueryService, IEquipmentBrokerZoneQueryService equipmentBrokerZoneQueryService, ISmsOldHandler smsOldHandler, IOpLogCommandService opLogCommandService, ILogger<RequestDisplayService> logger)
         {
             _moshtrakQueryService = moshtrakQueryService;
             _moshtrakQueryService.NotNull(nameof(moshtrakQueryService));
@@ -79,6 +82,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             _validator = validator;
             _validator.NotNull(nameof(validator));
             _batchStore = batchStore;
+            _logger = logger;
             _commonZoneService = commonZoneService;
             _commonZoneService.NotNull(nameof(commonZoneService));
             _userClaimQueryService = userClaimQueryService;
@@ -579,9 +583,12 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         private async Task<string> BuildBrokerSms(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
         {
             EquipmentBrokerZone? equipmentBrokerZoneInfo = await GetBrokerInfo(moshtrakInfo.BrokerId, trackingInfo.ZoneId);
+            string? apiUrl = equipmentBrokerZoneInfo.EquipmentBroker?.ApiUrl;
+            if (string.IsNullOrWhiteSpace(apiUrl))
+                throw new InvalidTrackingException("آدرس خرید تجهیزات کارگزار تعریف نشده است.");
 
             string packId = GetPackId(moshtrakInfo.MeterDiameterId, moshtrakInfo.CounterType);
-            string link = equipmentBrokerZoneInfo.EquipmentBroker.ApiUrl
+            string link = apiUrl
                 .Replace("your-packId", packId)
                 .Replace("your-trackNumber", trackingInfo.TrackNumber.ToString())
                 .Replace("your-kit-code", moshtrakInfo.KitId.ToString());
@@ -608,39 +615,61 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             foreach (int number in numbers.Distinct())
             {
                 token.ThrowIfCancellationRequested();
-                string outcome;
                 try
                 {
                     TrackingOutputDto latest = await _trackingQueryService.GetLatest(number);
-                    if (latest.StatusId != status || latest.InsertDateJalali != date || !zones.Contains(latest.ZoneId))
-                        outcome = "NoLongerEligible";
+                    if (!zones.Contains(latest.ZoneId))
+                        items.Add(new(number, "NoLongerEligible", "ناحیه آخرین مرحله درخواست خارج از نواحی مجاز کاربر است."));
+                    else if (latest.StatusId != status)
+                        items.Add(new(number, "NoLongerEligible", $"آخرین وضعیت درخواست {latest.StatusId} ({latest.StatusTitle}) است؛ وضعیت مورد انتظار {status} است."));
+                    else if (latest.InsertDateJalali != date)
+                        items.Add(new(number, "NoLongerEligible", $"تاریخ آخرین مرحله {latest.InsertDateJalali} است و با تاریخ انتخابی {date} مطابقت ندارد."));
                     else
-                        outcome = await ResendReferral(latest, user, token);
+                        items.Add(await ResendReferral(latest, user, token));
                 }
-                catch (Exception) when (!token.IsCancellationRequested)
+                catch (Exception exception) when (!token.IsCancellationRequested)
                 {
-                    outcome = "PreparationFailed";
+                    items.Add(new(number, "PreparationFailed", DescribeBrokerSmsFailure(number, "دریافت آخرین مرحله درخواست", exception)));
                 }
-                items.Add(new(number, outcome));
             }
             return new(items.Count, items.Count(item => item.Outcome is "Accepted" or "AcceptedLogFailed" or "AcceptedAuditFailed"), items);
         }
 
-        private async Task<string> ResendReferral(TrackingOutputDto tracking, IAppUser user, CancellationToken token)
+        private async Task<BrokerSmsItem> ResendReferral(TrackingOutputDto tracking, IAppUser user, CancellationToken token)
         {
-            MoshtrakGetDto search = new(tracking.ZoneId, null, null, tracking.TrackNumber);
-            MoshtrakOutputDto? request = (await _moshtrakQueryService.Get(search, MoshtrakSearchTypeEnum.ByTrackNumber, true)).SingleOrDefault();
-            if (request is null || !request.HasBroker || request.KitId <= 0)
-                return "InvalidBrokerData";
-
+            int number = tracking.TrackNumber;
             const string mobile = BrokerTestMobile;
-            string sms = await BuildBrokerSms(tracking, request);
-            token.ThrowIfCancellationRequested();
-            if (!await _batchStore.Reserve(tracking.InsertDateJalali, tracking.TrackNumber, tracking.TrackId,
-                tracking.StatusId, user.UserId, token))
-                return "AlreadyReservedOrInactive";
+            string sms;
+            string stage = "دریافت اطلاعات درخواست از moshtrak";
+            try
+            {
+                MoshtrakGetDto search = new(tracking.ZoneId, null, null, number);
+                MoshtrakOutputDto[] requests = (await _moshtrakQueryService.Get(search, MoshtrakSearchTypeEnum.ByTrackNumber, true)).ToArray();
+                if (requests.Length > 1)
+                    throw new InvalidTrackingException($"برای این شماره پیگیری {requests.Length} رکورد یافت شد؛ انتظار یک رکورد وجود دارد.");
+                MoshtrakOutputDto? request = requests.SingleOrDefault();
+                if (request is null)
+                    return new(number, "InvalidBrokerData", "اطلاعات درخواست در moshtrak یافت نشد.");
+                if (!request.HasBroker)
+                    return new(number, "InvalidBrokerData", $"کارگزار درخواست مشخص نشده است (BrokerId={request.BrokerId}).");
+                if (request.KitId <= 0)
+                    return new(number, "InvalidBrokerData", $"کد کیت تجهیزات نامعتبر است (KitId={request.KitId}).");
+
+                stage = "تهیه متن و لینک خرید تجهیزات پیامک کارگزار";
+                sms = await BuildBrokerSms(tracking, request);
+                token.ThrowIfCancellationRequested();
+                stage = "ثبت رزرو ارسال در dbo.BrokerSmsResend";
+                if (!await _batchStore.Reserve(tracking.InsertDateJalali, number, tracking.TrackId,
+                    tracking.StatusId, user.UserId, token))
+                    return new(number, "AlreadyReservedOrInactive", "ارسال برای این درخواست و تاریخ قبلاً ثبت شده یا مرحله درخواست دیگر فعال نیست.");
+            }
+            catch (Exception exception) when (!token.IsCancellationRequested)
+            {
+                return new(number, "PreparationFailed", DescribeBrokerSmsFailure(number, stage, exception));
+            }
 
             string outcome = "SendUnknown";
+            string? errorMessage = null;
             try
             {
                 await _smsOldHandler.Send(mobile, sms, tracking.TrackId);
@@ -649,19 +678,52 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
                     tracking.TrackNumber, tracking.BillId, mobile), user);
                 outcome = "Accepted";
             }
-            catch (Exception)
+            catch (Exception exception)
             {
                 // Preserve the last confirmed stage. Never repeat an external send on a logging failure.
+                stage = outcome == "SendUnknown" ? "ارسال پیامک به سرویس پیامک" : "ثبت OpLog پس از پذیرش پیامک";
+                errorMessage = DescribeBrokerSmsFailure(number, stage, exception);
             }
             try
             {
                 await _batchStore.Complete(tracking.TrackId, outcome);
-                return outcome;
+                return new(number, outcome, errorMessage);
             }
-            catch (Exception)
+            catch (Exception exception)
             {
-                return outcome == "Accepted" ? "AcceptedAuditFailed" : outcome;
+                string auditError = DescribeBrokerSmsFailure(number, "ثبت نتیجه ارسال در dbo.BrokerSmsResend", exception);
+                return new(number, outcome == "Accepted" ? "AcceptedAuditFailed" : outcome,
+                    errorMessage is null ? auditError : $"{errorMessage} | {auditError}");
             }
+        }
+
+        private string DescribeBrokerSmsFailure(int trackNumber, string stage, Exception exception)
+        {
+            // Do not expose connection strings, URLs containing credentials or provider responses in the API.
+            if (exception is HttpRequestException)
+                _logger.LogError("Broker SMS failed for request {TrackNumber} at {Stage}: {ExceptionType}, HTTP {StatusCode}.",
+                    trackNumber, stage, exception.GetType().Name, ((HttpRequestException)exception).StatusCode);
+            else
+                _logger.LogError(exception, "Broker SMS failed for request {TrackNumber} at {Stage}.", trackNumber, stage);
+
+            string detail = exception switch
+            {
+                BaseException businessException => businessException.Message,
+                SqlException sqlException => sqlException.Number switch
+                {
+                    208 => "SQL Server 208: جدول یا شیء مورد نیاز در دیتابیس وجود ندارد یا قابل مشاهده نیست.",
+                    229 => "SQL Server 229: دسترسی لازم به جدول یا عملیات وجود ندارد.",
+                    -2 => "SQL Server -2: مهلت اجرای دستور دیتابیس به پایان رسید.",
+                    1205 => "SQL Server 1205: تراکنش به علت بن‌بست دیتابیس متوقف شد.",
+                    2601 or 2627 => $"SQL Server {sqlException.Number}: نقض محدودیت یکتایی رکورد.",
+                    _ => $"خطای SQL Server با کد {sqlException.Number}؛ جزئیات در لاگ سرور ثبت شد."
+                },
+                HttpRequestException httpException when httpException.StatusCode.HasValue => $"سرویس پیامک پاسخ HTTP {(int)httpException.StatusCode.Value} ({httpException.StatusCode.Value}) داد.",
+                HttpRequestException => "ارتباط با سرویس پیامک ناموفق بود؛ نتیجه پذیرش پیامک مشخص نیست.",
+                TimeoutException or TaskCanceledException => "مهلت اجرای عملیات به پایان رسید یا عملیات لغو شد.",
+                _ => $"{exception.GetType().Name}؛ جزئیات خطا در لاگ سرور ثبت شد."
+            };
+            return $"{stage}: {detail}";
         }
 
         private static bool ValidReferralDate(string date)

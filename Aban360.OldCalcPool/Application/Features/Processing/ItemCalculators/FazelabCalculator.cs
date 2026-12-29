@@ -219,7 +219,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.ItemCalculators
                    IsDomesticWithoutUnspecified(customerInfo.UsageId) &&
                    customerInfo.HouseholdNumber < 2)
                 {
-                    return new TariffItemResult(fazelabCalculationResult.Allowed);
+                    return DiscountLimit.Create(fazelabAmount, fazelabCalculationResult.Allowed);
                 }
                 if (IsMullah(customerInfo.BranchType) && customerInfo.UnitAll == 1)
                 {
