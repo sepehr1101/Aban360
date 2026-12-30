@@ -17,6 +17,7 @@ using Aban360.Common.Db.Services;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
+using Aban360.OldCalcPool.Application.Features.Processing.Helpers;
 using Aban360.ReportPool.Domain.Base;
 using DNTPersianUtils.Core;
 using Microsoft.Extensions.Configuration;
@@ -133,6 +134,7 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
     private static SaleInputDto CreateNewSaleInput(MoshtrakOutputDto moshtrakInfo)
     {
         ValidateNewSaleSewageData(moshtrakInfo);
+        bool hasArticle11 = HasArticle11(moshtrakInfo);
         return new SaleInputDto()
         {
             WaterDiameterId = (short)moshtrakInfo.MeterDiameterId,
@@ -154,9 +156,21 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
             // s34/s35 mean exclusion from discount, not eligibility for discount.
             IsSewageDiscount = !moshtrakInfo.HasAdamTakhfifFazelab,
             IsWaterDiscount = !moshtrakInfo.HasAdamTakhfifAb,
-            HasWaterArticle11 = true,
-            HasSewageArticle11 = moshtrakInfo.MainSiphon > 0,
+            HasWaterArticle11 = hasArticle11,
+            HasSewageArticle11 = moshtrakInfo.MainSiphon > 0 ? hasArticle11 : false,
         };
+    }
+    private static bool HasArticle11(MoshtrakOutputDto moshtrakInfo)
+    {
+        bool isVillage = moshtrakInfo.ZoneId > 140000;
+        if (isVillage)
+        {
+            return TariffRuleChecker.RuralButIsMetro(moshtrakInfo.ZoneId, moshtrakInfo.ReadingNumber);
+        }
+        else
+        {
+            return !TariffRuleChecker.IsDolatabadOrHabibabadWithConditionEshtrak(moshtrakInfo.ZoneId, moshtrakInfo.ReadingNumber);
+        }
     }
 
     private static void ValidateNewSaleSewageData(MoshtrakOutputDto request)
@@ -206,6 +220,7 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
         MoshtrakOutputDto? previousRequest = await _moshtrakQueryService.GetPreviousFinalizedCalculationAsync(moshtrakInfo.ZoneId, moshtrakInfo.CustomerNumber, moshtrakInfo.TrackNumber);
         ICollection<int> selectedServices = await _moshtrakService.GetServicesSelected(moshtrakServiceSelected, _afterSaleServiceId);
         bool priceSewage = AfterSaleServiceRules.RequiresSewagePricing(selectedServices);
+        bool hasArticle11 = HasArticle11(moshtrakInfo);
         AfterSaleItemsInputDto previousInfo = CreatePreviousSaleInput(previousMoshtrakInfo, previousRequest, moshtrakInfo.HasBroker, priceSewage);
         AfterSaleItemsInputDto currentInfo = new()
         {
@@ -235,8 +250,8 @@ internal sealed class CalculationRequestPricingService : AbstractBaseConnection,
         {
             ZoneId = moshtrakInfo.ZoneId,
             Block = moshtrakInfo.BlockId,
-            HasWaterArticle11 = false, //todo
-            HasSewageArticle11 = false, //todo
+            HasWaterArticle11 = hasArticle11,
+            HasSewageArticle11 = moshtrakInfo.MainSiphon > 0 ? hasArticle11 : false,
             CompanyServiceIds = selectedServices,
             PreviousData = previousInfo,
             CurrentData = currentInfo,
