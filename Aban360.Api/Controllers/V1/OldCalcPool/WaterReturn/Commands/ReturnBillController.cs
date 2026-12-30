@@ -122,13 +122,13 @@ namespace Aban360.Api.Controllers.V1.OldCalcPool.WaterReturn.Commands
         }
 
         [HttpPost]
-        [Route("sti/{billId}")]
+        [Route("sti/{id}")]
         [ProducesResponseType(typeof(ApiResponseEnvelope<JsonReportId>), StatusCodes.Status200OK)]
         [AllowAnonymous]
-        public async Task<IActionResult> GetStiReportByBillId(int billId, CancellationToken cancellationToken)
+        public async Task<IActionResult> GetStiReportByBillId(int id, CancellationToken cancellationToken)
         {
             int reportCode = (int)StiReportCodeLiterals.ReturnBill;
-            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billByConfirmedNumberGetHandler.GetByBillIdAsync(billId, cancellationToken);
+            FlatReportOutput<ReturnBillHeaderOutputDto, ReturnBillOutputDto> result = await _billByConfirmedNumberGetHandler.GetByBillIdAsync(id, cancellationToken);
             JsonReportId reportId = await JsonOperation.ExportToJsonFlat(result, cancellationToken, reportCode, true);
             return Ok(reportId);
         }
