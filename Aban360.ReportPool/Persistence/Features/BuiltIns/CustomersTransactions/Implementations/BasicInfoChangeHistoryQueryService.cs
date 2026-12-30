@@ -127,6 +127,9 @@ namespace Aban360.ReportPool.Persistence.Features.BuiltIns.CustomersTransactions
                 CustomerBasicPropertyEnum.Surname => ("نام خانوادگی", "SureName"),
                 CustomerBasicPropertyEnum.MobileNumber => ("موبایل", "MobileNo"),
                 CustomerBasicPropertyEnum.TotalUnit => ("آحاد کل", "(DomesticCount+CommercialCount+OtherCount)"),
+                CustomerBasicPropertyEnum.WaterRequestDateJalali => ("تاریخ واگذاری آب", "WaterRequestDate"),
+                CustomerBasicPropertyEnum.SewageRequestDateJalali => ("تاریخ واگذاری فاضلاب", "SewageRequestDate"),
+                CustomerBasicPropertyEnum.CommonSiphon => ("سیفون مشترک", "HasCommonSiphon"),
                 _ => ("کاربری", "UsageTitle")
             };
         }

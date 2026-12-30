@@ -14,6 +14,9 @@
         FirstName = 10,
         Surname = 11,
         MobileNumber = 12,
-        TotalUnit=13,
+        TotalUnit = 13,
+        WaterRequestDateJalali = 14,
+        SewageRequestDateJalali = 15,
+        CommonSiphon = 16
     }
 }
