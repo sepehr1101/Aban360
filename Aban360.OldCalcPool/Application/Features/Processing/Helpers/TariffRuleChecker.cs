@@ -3,7 +3,7 @@ using static Aban360.OldCalcPool.Application.Features.Processing.Helpers.TariffS
 
 namespace Aban360.OldCalcPool.Application.Features.Processing.Helpers
 {
-    internal static class TariffRuleChecker
+    public static class TariffRuleChecker
     {
         private static bool CheckConditions(int id, int[] values)
         {
@@ -130,7 +130,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Helpers
         /// <param name="zoneId"></param>
         /// <param name="villageCode"></param>
         /// <returns></returns>
-        internal static bool RuralButIsMetro(int zoneId, int villageCode)
+        public static bool RuralButIsMetro(int zoneId, int villageCode)
         {
             int[] village142618 = [1037, 1038, 1039];
             int[] village144311 = [1090, 1093];
@@ -151,7 +151,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Helpers
                 (zoneId == 141914 && village141914.Contains(villageCode)) ||
                 (zoneId == 141611 && village141611.Contains(villageCode));
         }
-        internal static bool RuralButIsMetro(int zoneId, string readingNumber)
+        public static bool RuralButIsMetro(int zoneId, string readingNumber)
         {
             return
                 IsBetween(141911, zoneId, readingNumber, "10340005001", "10340908000") ||
@@ -180,7 +180,7 @@ namespace Aban360.OldCalcPool.Application.Features.Processing.Helpers
 
         }
 
-        internal static bool IsDolatabadOrHabibabadWithConditionEshtrak(int zoneId, string readingNumber)
+        public static bool IsDolatabadOrHabibabadWithConditionEshtrak(int zoneId, string readingNumber)
         {
             return
                 (zoneId == 134013 && IsBetween(readingNumber, "57000000", "57999999")) ||
