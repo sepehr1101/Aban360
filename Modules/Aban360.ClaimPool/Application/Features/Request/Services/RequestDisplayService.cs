@@ -27,6 +27,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Aban360.ClaimPool.Application.Features.Request.Services
 {
+    public record BrokerSmsInput(Guid Input, string MobileNumber);
     public record BrokerSmsDateInput(string ReferralDateJalali);
     public record BrokerSmsItem(int TrackNumber, string Outcome, string? ErrorMessage = null);
     public record BrokerSmsBatchResult(int Total, int Accepted, List<BrokerSmsItem> Items);
@@ -45,7 +46,7 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
         Task<ToSetReAssessmentTimeGetDto> ToSetReAssessmentTimeGetByTrackIdAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
         Task<BrokerInfoGetDto> DisplayBrokerInfoAsync(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
         Task<BrokerSmsBatchResult> SendBrokerSmsByDate(string date, IAppUser user, CancellationToken token);
-        Task SendBrokerSms(Guid trackId, IAppUser appUser, CancellationToken cancellationToken);
+        Task SendBrokerSms(Guid trackId, string? mobileNumber, IAppUser appUser, CancellationToken cancellationToken);
     }
 
     internal sealed class RequestDisplayService : IRequestDisplayService
@@ -347,9 +348,11 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             };
         }
 
-        public ICollection<NumericDictionary> KitCodeDictionaryGetAsync(CancellationToken cancellationToken)
+        public ICollection<NumericDictionary> KitCodeDictionaryGetAsync(CancellationToken cancellationToken) => GetKitCodeDictionary();
+
+        internal static ICollection<NumericDictionary> GetKitCodeDictionary()
         {
-            var kitCodeDictionary = new List<NumericDictionary>()
+            List<NumericDictionary> kitCodeDictionary = new()
             {
                 new NumericDictionary(0, "ندارد"),
                 new NumericDictionary(1, "بسته لوازم انشعاب قطر 1/2 اینچ دارای کنتور مولتی جت خشک (محفظه زمینی)"),
@@ -561,25 +564,22 @@ namespace Aban360.ClaimPool.Application.Features.Request.Services
             return result;
         }
 
-        public async Task SendBrokerSms(Guid trackId, IAppUser appUser, CancellationToken cancellationToken)
+        public async Task SendBrokerSms(Guid trackId, string? mobileNumber, IAppUser appUser, CancellationToken cancellationToken)
         {
-            var (trackingInfo, moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
+            string mobile = SmsRecipient.Normalize(mobileNumber)
+                ?? throw new InvalidTrackingException("شماره همراه گیرنده پیامک ارجاع به کارگزار نامعتبر است.");
+
+            (TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo) = await GetTrackingMoshtrakInfo(trackId, appUser);
             if (trackingInfo.StatusId != (int)RequestStatusEnum.RefferedToEquipment)
             {
                 throw new InvalidTrackingException(ExceptionLiterals.InvalidStatusId);
             }
 
             string sms = await BuildBrokerSms(trackingInfo, moshtrakInfo);
-            string mobile = GetBrokerMobile(moshtrakInfo)
-                ?? throw new InvalidTrackingException("شماره همراه گیرنده پیامک ارجاع به کارگزار نامعتبر است.");
             await _smsOldHandler.Send(mobile, sms, trackId);
             string opLogText = string.Format(OpLogLiterals.RequestBrokerResendSms, trackingInfo.TrackNumber, trackingInfo.BillId, SmsRecipient.Mask(mobile));
             await _opLogCommandService.Insert(opLogText, appUser);
         }
-        private static string? GetBrokerMobile(MoshtrakOutputDto request) =>
-            SmsRecipient.Normalize(string.IsNullOrWhiteSpace(request.NotificationMobile)
-                ? request.MobileNumber : request.NotificationMobile);
-
         private async Task<string> BuildBrokerSms(TrackingOutputDto trackingInfo, MoshtrakOutputDto moshtrakInfo)
         {
             EquipmentBrokerZone? equipmentBrokerZoneInfo = await GetBrokerInfo(moshtrakInfo.BrokerId, trackingInfo.ZoneId);

@@ -1,5 +1,7 @@
+using Aban360.Common.Caching;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Literals;
+using Aban360.Common.Reporting;
 using Aban360.Common.Timing;
 using Aban360.SystemPool.Application.Features.Logging.Handlers.Queries.Conracts;
 using Aban360.SystemPool.Domain.Features.Logging.Dto.Input;
@@ -15,7 +17,11 @@ public interface IHttpLogQueriesService
     Task<IEnumerable<HttpRequestReportOutput>> HttpRequestReportAsync(HttpRequestReportInput input, HttpRequestReportKind kind, CancellationToken cancellationToken);
 }
 
-internal sealed class HttpLogQueriesService(IHttpErrorLogQueryService query, IHttpRequestReportQueryService httpRequestReportquery) : IHttpLogQueriesService
+[ReportCategory(ReportCategory.Operational, CacheMinutes = 1)]
+internal sealed class HttpLogQueriesService(
+    IHttpErrorLogQueryService query,
+    IHttpRequestReportQueryService httpRequestReportquery,
+    ReportQueryCache cache) : IHttpLogQueriesService
 {
     public Task<HttpErrorLogDetailOutput?> HttpErrorLogGetDetail(long id, CancellationToken cancellationToken) => query.GetDetail(id, cancellationToken);
     public Task<IEnumerable<HttpErrorLogOutput>> HttpErrorLogAsync(HttpErrorLogInput input, CancellationToken cancellationToken)
@@ -41,10 +47,10 @@ internal sealed class HttpLogQueriesService(IHttpErrorLogQueryService query, IHt
         return query.Get(from, to.AddMinutes(1), statusCodeFrom, statusCodeFrom + 100, input.Page, input.PageSize, cancellationToken);
     }
 
-    public Task<IEnumerable<HttpRequestReportOutput>> HttpRequestReportAsync(HttpRequestReportInput input, HttpRequestReportKind kind, CancellationToken cancellationToken)
+    public async Task<IEnumerable<HttpRequestReportOutput>> HttpRequestReportAsync(HttpRequestReportInput input, HttpRequestReportKind kind, CancellationToken cancellationToken)
     {
-        var from = HttpRequestReportParse(input.FromDate, input.FromTime);
-        var to = HttpRequestReportParse(input.ToDate, input.ToTime);
+        DateTime from = HttpRequestReportParse(input.FromDate, input.FromTime);
+        DateTime to = HttpRequestReportParse(input.ToDate, input.ToTime);
         if (from >= to || to - from > TimeSpan.FromDays(31) || input.Page < 1 || input.PageSize is < 1 or > 200 || !Enum.IsDefined(kind))
             throw new InvalidDateException(ExceptionLiterals.InvalidDate);
         // Summary always returns its single aggregate, independently of paging.
@@ -56,7 +62,15 @@ internal sealed class HttpLogQueriesService(IHttpErrorLogQueryService query, IHt
                 Page = 1,
                 PageSize = 1
             };
-        return httpRequestReportquery.Get(from, to, input, kind, cancellationToken);
+        if (kind is not (HttpRequestReportKind.Summary or HttpRequestReportKind.TopUsers or HttpRequestReportKind.SlowRoutes or HttpRequestReportKind.ErrorRates))
+            return await httpRequestReportquery.Get(from, to, input, kind, cancellationToken);
+
+        var cacheInput = new { From = from, To = to, Kind = kind, input.UserId, input.RouteTemplate, input.Page, input.PageSize };
+        HttpRequestReportOutput[] rows = await cache.GetOrCreateAsync(
+            typeof(HttpLogQueriesService), cacheInput,
+            async (key, token) => (await httpRequestReportquery.Get(key.From, key.To, input, key.Kind, token)).ToArray(),
+            cancellationToken);
+        return rows.Select(row => row.Copy()).ToArray();
     }
 
     private static DateTime HttpRequestReportParse(string date, string time)

@@ -24,7 +24,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Newtonsoft.Json;
 
-public sealed class ExistingScenariosTests
+public sealed partial class ExistingScenariosTests
 {
     [Xunit.Fact]
     public Task ExistingScenarios() => Main([]);
@@ -320,9 +320,9 @@ sealed class Pipeline : IDisposable
     public TaskCompletionSource? SaveGate;
     public TaskCompletionSource SaveEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public Pipeline()
+    public Pipeline(IServiceCollection? services = null)
     {
-        _provider = new ServiceCollection().AddSingleton<IFakeReportHandler>(Handler).BuildServiceProvider();
+        _provider = (services ?? new ServiceCollection()).AddSingleton<IFakeReportHandler>(Handler).BuildServiceProvider();
         var reports = Proxy.For<IServerReportsService>((method, args) =>
         {
             if (method.Name == "CreateAsync")
@@ -371,6 +371,7 @@ sealed class Pipeline : IDisposable
         : Generator.FireAndInform(input, token, Handler.Handle, new AppUserManual(), "گزارش تست", "old-connection", excludedProperties: new[] { "Hidden" });
     public Task Execute(string? method = null) => Generator.DoFireAndInform((ServerReportsCreateDto)LastJob!.Args[0],
         method ?? (string)LastJob.Args[1], (string[]?)LastJob.Args[2]);
+    public IServiceScope CreateScope() => _provider.CreateScope();
     private async Task Save(ServerReportsUpdateDto input)
     {
         SaveEntered.TrySetResult();

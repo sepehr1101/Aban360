@@ -25,4 +25,6 @@ public sealed class HttpRequestReportOutput
     public double AverageSeconds => AverageMilliseconds / 1000;
     public double MaximumMilliseconds { get; set; }
     public double TotalMilliseconds { get; set; }
+
+    internal HttpRequestReportOutput Copy() => (HttpRequestReportOutput)MemberwiseClone();
 }

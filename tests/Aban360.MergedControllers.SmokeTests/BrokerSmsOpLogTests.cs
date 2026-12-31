@@ -128,14 +128,21 @@ public sealed class BrokerSmsOpLogTests
     [Theory]
     [InlineData("success")]
     [InlineData("sms-failure")]
-    [InlineData("fallback")]
+    [InlineData("persian-digits")]
     [InlineData("missing")]
     [InlineData("invalid-mobile")]
     [InlineData("invalid-status")]
     public async Task ResendLogsOnlyAcceptedSmsWithActualRecipientAndUser(string scenario)
     {
-        string recipient = scenario == "fallback" ? "09350000000" : "09000000000";
-        string masked = scenario == "fallback" ? "093******00" : "090******00";
+        const string recipient = "09000000000";
+        const string masked = "090******00";
+        string? mobileNumber = scenario switch
+        {
+            "persian-digits" => "۹۰۰۰۰۰۰۰۰۰",
+            "missing" => null,
+            "invalid-mobile" => "bad",
+            _ => recipient,
+        };
         TrackingOutputDto tracking = new()
         {
             TrackId = Guid.NewGuid(), TrackNumber = 8123, ZoneId = 131420,
@@ -145,8 +152,8 @@ public sealed class BrokerSmsOpLogTests
         MoshtrakOutputDto request = new()
         {
             ZoneTitle = "test-zone", FullName = "test-customer", MeterDiameterId = 1,
-            CounterType = 1, BrokerId = 1, KitId = 5, NotificationMobile = scenario switch { "missing" or "fallback" => " ", "invalid-mobile" => "bad", _ => "۹۰۰۰۰۰۰۰۰۰" },
-            MobileNumber = scenario == "missing" ? "" : "09350000000",
+            CounterType = 1, BrokerId = 1, KitId = 5, NotificationMobile = "09120000000",
+            MobileNumber = "09350000000",
         };
         IAppUser user = new AppUserManual();
         List<string> calls = [];
@@ -191,17 +198,17 @@ public sealed class BrokerSmsOpLogTests
 
         if (scenario is "invalid-status" or "missing" or "invalid-mobile")
         {
-            await Assert.ThrowsAsync<InvalidTrackingException>(() => service.SendBrokerSms(tracking.TrackId, user, CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidTrackingException>(() => service.SendBrokerSms(tracking.TrackId, mobileNumber, user, CancellationToken.None));
             Assert.Empty(calls);
         }
         else if (scenario == "sms-failure")
         {
-            await Assert.ThrowsAsync<HttpRequestException>(() => service.SendBrokerSms(tracking.TrackId, user, CancellationToken.None));
+            await Assert.ThrowsAsync<HttpRequestException>(() => service.SendBrokerSms(tracking.TrackId, mobileNumber, user, CancellationToken.None));
             Assert.Equal(new[] { "sms" }, calls);
         }
         else
         {
-            await service.SendBrokerSms(tracking.TrackId, user, CancellationToken.None);
+            await service.SendBrokerSms(tracking.TrackId, mobileNumber, user, CancellationToken.None);
             Assert.Equal(new[] { "sms", "log" }, calls);
         }
     }

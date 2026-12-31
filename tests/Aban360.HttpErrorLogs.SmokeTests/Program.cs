@@ -24,7 +24,7 @@ public sealed class ExistingScenariosTests
             FromTime = "08:30", ToTime = "23:59"
         };
         var query = new CaptureQuery();
-        var handler = (IHttpLogQueriesService)Activator.CreateInstance(typeof(IHttpLogQueriesService).Assembly.GetType("Aban360.SystemPool.Application.Features.Logging.Services.HttpLogQueriesService", true)!, new object?[] { query, null })!;
+        var handler = (IHttpLogQueriesService)Activator.CreateInstance(typeof(IHttpLogQueriesService).Assembly.GetType("Aban360.SystemPool.Application.Features.Logging.Services.HttpLogQueriesService", true)!, new object?[] { query, null, null })!;
         using var cancellation = new CancellationTokenSource();
         var result = await handler.HttpErrorLogAsync(Valid(), cancellation.Token);
         Check(ReferenceEquals(result, query.Rows), "Error details returned unchanged");

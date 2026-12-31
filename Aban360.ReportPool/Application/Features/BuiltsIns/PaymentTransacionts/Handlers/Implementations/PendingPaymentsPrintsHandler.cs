@@ -1,9 +1,10 @@
 ﻿using Aban360.Common.BaseEntities;
+using Aban360.Common.Caching;
 using Aban360.Common.Exceptions;
 using Aban360.Common.Extensions;
 using Aban360.Common.Literals;
+using Aban360.Common.Reporting;
 using Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.Handlers.Contracts;
-using Aban360.ReportPool.Application.Features.Geo.Contracts;
 using Aban360.ReportPool.Domain.Base;
 using Aban360.ReportPool.Domain.Features.BuiltIns.PaymentsTransactions.Inputs;
 using Aban360.ReportPool.Domain.Features.BuiltIns.PaymentsTransactions.Outputs;
@@ -13,30 +14,40 @@ using FluentValidation;
 
 namespace Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.Handlers.Implementations
 {
+    [ReportCategory(ReportCategory.Financial, CacheMinutes = 10)]
     internal sealed class PendingPaymentsPrintsHandler : IPendingPaymentsPrintsHandler
     {
         private readonly IPendingPaymentsQueryService _pendingPaymentsQueryService;
-        private readonly ILocationInfoGetHandler _locationInfoService;
         private readonly IValidator<PendingPaymentsInputDto> _validator;
+        private readonly ReportQueryCache _cache;
         public PendingPaymentsPrintsHandler(
             IPendingPaymentsQueryService pendingPaymentsQueryService,
-            ILocationInfoGetHandler locationInfoService,
-            IValidator<PendingPaymentsInputDto> validator)
+            IValidator<PendingPaymentsInputDto> validator,
+            ReportQueryCache cache)
         {
             _pendingPaymentsQueryService = pendingPaymentsQueryService;
             _pendingPaymentsQueryService.NotNull(nameof(pendingPaymentsQueryService));
 
-            _locationInfoService = locationInfoService;
-            _locationInfoService.NotNull(nameof(locationInfoService));
-
             _validator = validator;
             _validator.NotNull(nameof(validator));
+            _cache = cache;
         }
 
         public async Task<ReportOutput<PendingPaymentsPrintstHeaderOutputDto, PendingPaymentPrintsDataOutputDto>> Handle(PendingPaymentsInputDto input, CancellationToken cancellationToken)
         {
             await InputValidate(input, cancellationToken);
 
+            ReportOutput<PendingPaymentsPrintstHeaderOutputDto, PendingPaymentPrintsDataOutputDto> result = await _cache.GetOrCreateAsync(
+                typeof(PendingPaymentsPrintsHandler), input, CalculateAsync, cancellationToken);
+            return new(result.Title,
+                result.ReportHeader with { ReportDateJalali = DateTime.Now.ToShortPersianDateString() },
+                result.ReportData.Select(row => row with { }).ToArray());
+        }
+
+        private async Task<ReportOutput<PendingPaymentsPrintstHeaderOutputDto, PendingPaymentPrintsDataOutputDto>> CalculateAsync(
+            PendingPaymentsInputDto input, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             ReportOutput<PendingPaymentsHeaderOutputDto, PendingPaymentsDataOutputDto> pendingPayments = await _pendingPaymentsQueryService.GetInfo(input);
             if (!pendingPayments.ReportData.Any())
             {
@@ -56,7 +67,7 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.
         }
         private ReportOutput<PendingPaymentsPrintstHeaderOutputDto, PendingPaymentPrintsDataOutputDto> GetResult(ReportOutput<PendingPaymentsHeaderOutputDto, PendingPaymentsDataOutputDto> pendingPayments, PendingPaymentsInputDto input)
         {
-            IEnumerable<PendingPaymentPrintsDataOutputDto> data = pendingPayments
+            PendingPaymentPrintsDataOutputDto[] data = pendingPayments
                  .ReportData
                  .Where(p => p.EndingDebt >= 0)
                  .Select(p => new PendingPaymentPrintsDataOutputDto()
@@ -86,7 +97,8 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.
                      DueDateJalali = string.Empty,//todo
                      BillId = p.BillId,
                      PayId = TransactionIdGenerator.GeneratePaymentId(p.EndingDebt, p.BillId, $"{CommonLiterals.WaterPayIdUniqueCode}00"),
-                 });
+                 })
+                 .ToArray();
             PendingPaymentsPrintstHeaderOutputDto header = new()
             {
                 FromReadingNumber = input.FromReadingNumber,
@@ -98,9 +110,8 @@ namespace Aban360.ReportPool.Application.Features.BuiltsIns.PaymentTransacionts.
                 FromDebtPeriodCount = input.FromDebtPeriodCount,
                 ToDebtPeriodCount = input.ToDebtPeriodCount,
                 ZoneCount = input.ZoneIds.Count(),
-                RecordCount = (data is not null && data.Any()) ? data.Count() : 0,
+                RecordCount = data.Length,
                 TotalDebtPeriodCount = data.Sum(payment => payment.DebtPeriodCount),
-                ReportDateJalali = DateTime.Now.ToShortPersianDateString(),
                 Title = ReportLiterals.PendingPaymentsDetail
             };
             return new ReportOutput<PendingPaymentsPrintstHeaderOutputDto, PendingPaymentPrintsDataOutputDto>(pendingPayments.Title, header, data);

@@ -1,8 +1,11 @@
+using Aban360.Common.Caching;
 using Aban360.Common.Exceptions;
+using Aban360.ReportPool.Application.Extensions;
 using Aban360.SystemPool.Domain.Features.Logging.Dto.Input;
 using Aban360.SystemPool.Domain.Features.Logging.Dto.Output;
 using Aban360.SystemPool.Persistence.Features.Logging.Queries.Contracts;
 using Aban360.SystemPool.Application.Features.Logging.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 public sealed class ExistingScenariosTests
 {
@@ -13,7 +16,11 @@ public sealed class ExistingScenariosTests
     {
 
         var query = new CaptureQuery();
-        var handler = (IHttpLogQueriesService)Activator.CreateInstance(typeof(IHttpLogQueriesService).Assembly.GetType("Aban360.SystemPool.Application.Features.Logging.Services.HttpLogQueriesService", true)!, new object?[] { null, query })!;
+        ServiceCollection services = new();
+        services.AddReportPoolApplicationInjections();
+        using ServiceProvider provider = services.BuildServiceProvider();
+        ReportQueryCache cache = provider.GetRequiredService<ReportQueryCache>();
+        var handler = (IHttpLogQueriesService)Activator.CreateInstance(typeof(IHttpLogQueriesService).Assembly.GetType("Aban360.SystemPool.Application.Features.Logging.Services.HttpLogQueriesService", true)!, new object?[] { null, query, cache })!;
         HttpRequestReportInput Valid() => new() { FromDate = "1405/01/01", ToDate = "1405/01/02" };
         void Assert(bool value) { if (!value) throw new Exception("Assertion failed"); }
         await handler.HttpRequestReportAsync(Valid(), HttpRequestReportKind.Summary, default);
@@ -38,14 +45,40 @@ public sealed class ExistingScenariosTests
         using var source = new CancellationTokenSource();
         await handler.HttpRequestReportAsync(filtered, HttpRequestReportKind.Requests, source.Token);
         Assert(query.Input == filtered && query.Kind == HttpRequestReportKind.Requests && query.Token == source.Token);
+        int requestCalls = query.Calls;
+        await handler.HttpRequestReportAsync(filtered, HttpRequestReportKind.Requests, source.Token);
+        Assert(query.Calls == requestCalls + 1);
         await handler.HttpRequestReportAsync(filtered, HttpRequestReportKind.Summary, default);
         Assert(query.Input!.Page == 1 && query.Input.UserId == "42" && filtered.Page == 2);
+        int summaryCalls = query.Calls;
+        filtered.PageSize = 2;
+        await handler.HttpRequestReportAsync(filtered, HttpRequestReportKind.Summary, default);
+        Assert(query.Calls == summaryCalls);
+
         foreach (HttpRequestReportKind kind in new[] { HttpRequestReportKind.TopUsers, HttpRequestReportKind.SlowRoutes, HttpRequestReportKind.ErrorRates })
         {
             HttpRequestReportInput dashboard = Valid();
             dashboard.PageSize = 20;
+            int queryCalls = query.Calls;
+            HttpRequestReportOutput first = (await handler.HttpRequestReportAsync(dashboard, kind, source.Token)).Single();
+            Assert(query.Calls == queryCalls + 1 && query.Kind == kind && query.Input!.PageSize == 20 && query.Token == source.Token);
+            first.RequestCount = 99;
+            dashboard.FromDate = "۱۴۰۵/۰۱/۰۱";
+            HttpRequestReportOutput second = (await handler.HttpRequestReportAsync(dashboard, kind, source.Token)).Single();
+            Assert(query.Calls == queryCalls + 1 && second.RequestCount == 1);
+
+            dashboard.Page = 2;
             await handler.HttpRequestReportAsync(dashboard, kind, source.Token);
-            Assert(query.Kind == kind && query.Input == dashboard && query.Input.PageSize == 20 && query.Token == source.Token);
+            Assert(query.Calls == queryCalls + 2 && query.Input!.Page == 2);
+            dashboard.RouteTemplate = "/filtered";
+            await handler.HttpRequestReportAsync(dashboard, kind, source.Token);
+            Assert(query.Calls == queryCalls + 3 && query.Input!.RouteTemplate == "/filtered");
+            dashboard.UserId = Guid.Empty.ToString();
+            await handler.HttpRequestReportAsync(dashboard, kind, source.Token);
+            Assert(query.Calls == queryCalls + 4 && query.Input!.UserId == dashboard.UserId);
+            dashboard.ToTime = "01:00";
+            await handler.HttpRequestReportAsync(dashboard, kind, source.Token);
+            Assert(query.Calls == queryCalls + 5 && query.To.Hour == 1);
         }
         Console.WriteLine("All HTTP report handler checks passed (dates, validation, filters, paging, cancellation).");
     }
@@ -61,6 +94,6 @@ sealed class CaptureQuery : IHttpRequestReportQueryService
     public Task<IEnumerable<HttpRequestReportOutput>> Get(DateTime from, DateTime to, HttpRequestReportInput input, HttpRequestReportKind kind, CancellationToken cancellationToken)
     {
         From = from; To = to; Input = input; Kind = kind; Token = cancellationToken; Calls++;
-        return Task.FromResult<IEnumerable<HttpRequestReportOutput>>(Array.Empty<HttpRequestReportOutput>());
+        return Task.FromResult<IEnumerable<HttpRequestReportOutput>>([new() { RequestCount = 1 }]);
     }
 }

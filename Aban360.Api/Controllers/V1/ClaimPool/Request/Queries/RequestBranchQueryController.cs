@@ -98,13 +98,12 @@ namespace Aban360.Api.Controllers.V1.ClaimPool.Request.Queries
             return Ok(result);
         }
 
-        [HttpPost]
-        [Route("broker-reffer-send-sms/{trackId}")]
-        [ProducesResponseType(typeof(ApiResponseEnvelope<Guid>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> BrokerRefferSendSms([FromBody]GuidInput input, CancellationToken cancellationToken)
+        [HttpPost("broker-reffer-send-sms")]
+        [ProducesResponseType(typeof(ApiResponseEnvelope<GuidInput>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> BrokerRefferSendSms([FromBody] BrokerSmsInput input, CancellationToken cancellationToken)
         {
-            await _requestDisplayService.SendBrokerSms(input.Input, CurrentUser, cancellationToken);
-            return Ok(input);
+            await _requestDisplayService.SendBrokerSms(input.Input, input.MobileNumber, CurrentUser, cancellationToken);
+            return Ok(new GuidInput { Input = input.Input });
         }
 
         [HttpPost("broker-reffer-send-sms-by-date")]

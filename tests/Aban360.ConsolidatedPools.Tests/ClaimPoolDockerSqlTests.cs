@@ -1,4 +1,5 @@
 using Aban360.ClaimPool.Persistence.Extensions;
+using Aban360.ClaimPool.Persistence.Features.Request.Queries.Contracts;
 using Aban360.ClaimPool.Persistence.Migrations;
 using Aban360.Common.BaseEntities;
 using Aban360.Common.Contracts;
@@ -19,8 +20,11 @@ internal static class ClaimPoolDockerSqlTests
             await create.ExecuteNonQueryAsync();
         }
         await using (SqlCommand seed = new("""
-            CREATE TABLE [AbAndFazelab].dbo.Status (StatusID int, NextTitle nvarchar(50), IsKartable bit);
-            INSERT INTO [AbAndFazelab].dbo.Status VALUES (11, N'Visible', 1), (12, N'Hidden', 0);
+            CREATE TABLE [AbAndFazelab].dbo.Status
+                (StatusID int, NextTitle nvarchar(50), SummaryDescription nvarchar(50), [Description] nvarchar(50), IsKartable bit);
+            INSERT INTO [AbAndFazelab].dbo.Status VALUES
+                (0, N'Next step', N'Registered', N'Request registered', 1),
+                (12, N'Hidden', N'Hidden', N'Hidden', 0);
             CREATE TABLE [Db70].dbo.T51 (C0 int, C2 nvarchar(50));
             INSERT INTO [Db70].dbo.T51 VALUES (131420, N'Test zone');
             """, connection))
@@ -39,7 +43,11 @@ internal static class ClaimPoolDockerSqlTests
         await using AsyncServiceScope scope = provider.CreateAsyncScope();
         IKartableStatusQueryService statuses = scope.ServiceProvider.GetRequiredService<IKartableStatusQueryService>();
         ILegacyZoneLookup zones = scope.ServiceProvider.GetRequiredService<ILegacyZoneLookup>();
-        Assert.Equal("Visible", Assert.Single(await statuses.GetIsKartable()).Title);
+        Assert.Equal("Next step", Assert.Single(await statuses.GetIsKartable()).Title);
+        IRequestStatusQueryService requestStatuses = scope.ServiceProvider.GetRequiredService<IRequestStatusQueryService>();
+        NumericDictionary status = Assert.Single(await requestStatuses.GetKartableStatusesAsync(default));
+        Assert.Equal(0, status.Id);
+        Assert.Equal("Registered", status.Title);
         NumericDictionary zone = Assert.Single(await zones.Get());
         Assert.Equal(131420, zone.Id);
         Assert.Equal("Test zone", zone.Title);
